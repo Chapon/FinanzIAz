@@ -54,16 +54,16 @@ from analysis.exit_replay import (
     replay_event,
 )
 from analysis.impact_score import exit_veto_block, imminent_catalyst
-from analysis.surprise_score import make_surprise_loader
-from database.readonly import readonly_uri
-from scripts.baseline_metrics import load_snapshots, resolve_account_id
 
 # reutilizamos la infraestructura ya probada del runner T6.1
-from scripts.run_exit_replay_t61 import (
+from analysis.investigacion.exit_replay_t61 import (
     _atr_params_from_settings,
     build_sell_events,
     make_bar_loader,
 )
+from analysis.surprise_score import make_surprise_loader
+from database.readonly import readonly_uri
+from scripts.baseline_metrics import load_snapshots, resolve_account_id
 
 DEFAULT_DB = "finanzias.db"
 SURPRISE_JSON = ROOT / "data" / "catalyst" / "surprise_profiles.json"

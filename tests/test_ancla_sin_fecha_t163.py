@@ -38,6 +38,7 @@ import pytest
 
 import analysis.harness_config as hc
 from analysis.harness_config import ArtifactWindow
+from tests.fuente_de_runner import leer
 
 _REPO = Path(__file__).resolve().parent.parent
 
@@ -105,9 +106,7 @@ def test_ningun_runner_importa_un_nombre_retirado(viejo):
     """Extiende a los dos nombres de la 163 el guard que la 68 escribió para el primero.
     Un runner que los nombre no arranca —`ImportError`— pero el mensaje no dice *por qué*,
     y este test sí."""
-    culpables = [
-        p.name for p in sorted((_REPO / "scripts").glob("run_*.py")) if viejo in p.read_text(encoding="utf-8")
-    ]
+    culpables = [p.name for p in sorted((_REPO / "scripts").glob("run_*.py")) if viejo in leer(p)]
     assert not culpables, f"{viejo} ({_NOMBRES_RETIRADOS[viejo]}) aparece en: {culpables}"
 
 

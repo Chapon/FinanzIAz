@@ -33,6 +33,7 @@ from analysis.harness_config import (
     announce,
     deviations_keyed,
 )
+from tests.fuente_de_runner import leer
 
 _REPO = Path(__file__).resolve().parent.parent
 
@@ -128,7 +129,7 @@ def test_la_constante_del_t37_se_renombro_en_vez_de_re_apuntarse():
     **El baseline de una comparación congelada es historia, no configuración.**
     Por eso se renombra, y la política viva de hoy vive en `harness_config`.
     """
-    txt = (_REPO / "scripts" / "run_stop_value_t37.py").read_text(encoding="utf-8")
+    txt = leer(_REPO / "scripts" / "run_stop_value_t37.py")
     codigo = "\n".join(ln for ln in txt.splitlines() if not ln.lstrip().startswith("#"))
     assert "LIVE_STOP" not in codigo and "LIVE_TRAIL" not in codigo
     assert "BASELINE_STOP, BASELINE_TRAIL = 2.0, 2.0" in codigo
@@ -142,7 +143,7 @@ def test_el_t61_lee_las_dos_claves_que_cambiaron():
     """Era el ÚNICO runner que leía la config viva… y leía tres claves ignorando
     justo `atr_hard_stop_enabled` y `atr_trail_mult`. El camino *"leo lo que corre
     en vivo"* mintiendo en silencio es peor que no leerlo."""
-    txt = (_REPO / "scripts" / "run_exit_replay_t61.py").read_text(encoding="utf-8")
+    txt = leer(_REPO / "scripts" / "run_exit_replay_t61.py")
     codigo = "\n".join(ln for ln in txt.splitlines() if not ln.lstrip().startswith("#"))
     assert 'settings.get("atr_hard_stop_enabled"' in codigo
     assert 'settings.get("atr_trail_mult"' in codigo

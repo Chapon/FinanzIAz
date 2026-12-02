@@ -33,6 +33,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fuente_de_runner import leer
 from tests.test_sanity_no_anclado_t164 import INVENTARIO, MAGNITUD
 
 _REPO = Path(__file__).resolve().parent.parent
@@ -43,7 +44,7 @@ def runners_con_veredicto_anclado() -> dict[str, set[str]]:
     """``{runner: {mecanismos}}`` — la población, descubierta por las dos marcas."""
     out: dict[str, set[str]] = {}
     for p in sorted((_REPO / "scripts").glob("run_*.py")):
-        src = p.read_text(encoding="utf-8")
+        src = leer(p)
         if re.search(r"measured_on=WINDOW_\w+", src):
             out.setdefault(p.name, set()).add("ancla_de_reproduccion")
     for clave, clase in INVENTARIO.items():

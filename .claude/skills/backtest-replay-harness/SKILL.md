@@ -14,6 +14,7 @@ Acá se valida si una feature **mejora las decisiones** antes de cablearla. Regl
 - `harness.py`, `harness_walkforward.py` — backtest de estrategia (walk-forward).
 - `run_switcher_validation.py`, `run_cross_sectional_validation.py` — validación de variantes de régimen / cross-sectional.
 - `prefetch_harness_cache.py` — precarga el cache histórico (flag `-b` usa `get_historical_data_batch`) para no pegarle a Yahoo durante el backtest.
+- `analysis/investigacion/` — lo que un runner le presta a otros (`load_bars_signals` de la T23, `SimCache` y `FOLDS` de la T37, `NO_STOP` y `summarise` de la T26…), un módulo por runner de origen y mudado tal cual (tarea 462). **Un runner nuevo importa de ahí, nunca de otro `run_*.py`** (lo frena `tests/test_investigacion_t462.py`); si necesita algo que todavía vive en un runner, lo muda ahí y el runner de origen lo re-exporta.
 
 ## Datos
 

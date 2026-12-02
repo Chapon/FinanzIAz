@@ -54,6 +54,23 @@ from analysis.harness_config import (
     artifact_window,
     reproduction_check,
 )
+from analysis.investigacion.rank_neutral_t39 import aligned_daily
+from analysis.investigacion.regime_power_t46 import _delta_samples, _summarise_samples
+from analysis.investigacion.stop_cal_replay_t26 import summarise
+from analysis.investigacion.stop_price_replay_t26b import (
+    BASELINE_ARM,
+    CANDIDATE_ARM,
+    CAP_DAYS,
+    KILL_DD_TOL,
+    KILL_MIN_CONSISTENT,
+    KILL_MIN_DCAGR,
+    KILL_SHARPE_TOL,
+    build_arms,
+    consistency_across_mults,
+    evaluate_sanity,
+    lineas_sanity_oraculo,
+)
+from analysis.investigacion.tp_cal_replay_t23 import buy_entries, load_bars_signals
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.scaleout_replay import CostModel, ScaleOutParams
 from analysis.walkforward_power import (
@@ -66,26 +83,6 @@ from analysis.walkforward_power import (
     regime_window_returns,
 )
 from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_rank_neutral_t39 import aligned_daily
-from scripts.run_regime_power_t46 import _delta_samples, _summarise_samples
-from scripts.run_stop_cal_replay_t26 import summarise
-from scripts.run_stop_price_replay_t26b import (
-    BASELINE_ARM,
-    CANDIDATE_ARM,
-    CAP_DAYS,
-    KILL_DD_TOL,
-    KILL_MIN_CONSISTENT,
-    KILL_MIN_DCAGR,
-    KILL_SHARPE_TOL,
-    build_arms,
-    consistency_across_mults,
-    evaluate_sanity,
-    # Las dos patas del sanity de oráculo, como texto (tarea 164): vive en el 26b, que es
-    # donde están `evaluate_sanity` y los umbrales, para que el mensaje no pueda
-    # desalinearse del número con el que se compara.
-    lineas_sanity_oraculo,
-)
-from scripts.run_tp_cal_replay_t23 import buy_entries, load_bars_signals
 
 FILL_MODE = "decision"
 LIVE_GATES = True

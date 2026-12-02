@@ -52,48 +52,58 @@ from analysis.harness_config import (
     artifact_window,
     universe_fingerprint,
 )
+
+# Lo que este runner le presta a otros vive en analysis/investigacion/ (tarea 462);
+# se re-exporta para que ``from scripts.run_activo_pasivo_t456 import ...`` siga andando.
+from analysis.investigacion.activo_pasivo_t456 import (
+    C1_MIN_DCAGR,
+    C2_MIN_FOLDS,
+    C4_DD_TOL,
+    CALIBRACION_HASTA,
+    OOS_DESDE,
+    OOS_HASTA,
+    VIVO,
+    VIVO_SIN_REGIMEN,
+    cortar,
+    evaluar,
+    exposicion_media,
+    fraccion_escalada,
+    metricas,
+    mezcla_constante,
+    retornos_diarios,
+    serie_en_calendario,
+    w_por_regla,
+)
+from analysis.investigacion.activo_pasivo_t456 import (
+    ESTRATEGIA_GANA as ESTRATEGIA_GANA,
+)
+from analysis.investigacion.activo_pasivo_t456 import (
+    GRILLA_W as GRILLA_W,
+)
+from analysis.investigacion.activo_pasivo_t456 import (
+    NO_DECIDIBLE as NO_DECIDIBLE,
+)
+from analysis.investigacion.activo_pasivo_t456 import (
+    PASIVO_GANA as PASIVO_GANA,
+)
+from analysis.investigacion.exit_policy_t170 import (
+    BOOT_RESAMPLES,
+)
+from analysis.investigacion.market_regime_r2 import load_spy_bars
+from analysis.investigacion.signal_exit_delay_t219 import BASELINE as T219_BASELINE
+from analysis.investigacion.signal_exit_delay_t219 import _common_kwargs, _so_params, reproduce_t170
+from analysis.investigacion.stop_cal_replay_t26 import NO_STOP, summarise
+from analysis.investigacion.stop_value_t37 import CAP_DAYS, EVAL_MODE, FILL_MODE, LIVE_GATES, SimCache
+from analysis.investigacion.tp_cal_replay_t23 import buy_entries, load_bars_signals
 from analysis.market_regime import build_regime_series, make_entry_filter
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
-from analysis.risk_sizing import cagr, sharpe_annual
 from analysis.scaleout_replay import CostModel
-from analysis.walkforward_power import paired_block_bootstrap, regime_window_returns
+from analysis.walkforward_power import regime_window_returns
 from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_exit_policy_t170 import (
-    BOOT_BLOCK,
-    BOOT_RESAMPLES,
-    BOOT_SEED,
-    D1_MIN_DCAGR_OOS,
-    D2_MIN_FOLDS,
-    D5_DD_TOL,
-)
-from scripts.run_market_regime_r2 import load_spy_bars
-from scripts.run_signal_exit_delay_t219 import BASELINE as T219_BASELINE
-from scripts.run_signal_exit_delay_t219 import _common_kwargs, _so_params, reproduce_t170
-from scripts.run_stop_cal_replay_t26 import NO_STOP, summarise
-from scripts.run_stop_value_t37 import CAP_DAYS, EVAL_MODE, FILL_MODE, FOLDS, LIVE_GATES, SimCache
-from scripts.run_tp_cal_replay_t23 import buy_entries, load_bars_signals
 
-# ── Brazos (CONGELADOS — §3 del pre-registro) ────────────────────────────────
-VIVO = "vivo"  # la config de la T170 + el escalado por régimen vivo: el del gate
-VIVO_SIN_REGIMEN = "vivo_sin_regimen"  # el `soff_t2.0` de la T170: ancla y descriptivo
 SPY_CAJA = "SPY_caja"  # el del gate
 UNIV_CAJA = "UNIV_caja"  # descriptivo: tiene sesgo de supervivencia
 
-# ── La regla de w (CONGELADA) ────────────────────────────────────────────────
-# El tramo de calibración termina donde termina el train del primer fold de la T170.
-CALIBRACION_HASTA = "2021-07-31"
-GRILLA_W: tuple[float, ...] = tuple(round(0.05 * k, 2) for k in range(1, 21))  # 0,05 … 1,00
-
-# ── El gate (CONGELADO — §4): los umbrales SON los de la T170, importados ─────
-OOS_DESDE = FOLDS[0][1]  # 2021-08-01
-OOS_HASTA = FOLDS[-1][2]  # 2026-07-31
-C1_MIN_DCAGR = D1_MIN_DCAGR_OOS  # ≥ +1,00 pp
-C2_MIN_FOLDS = D2_MIN_FOLDS  # ≥ 4 de 5
-C4_DD_TOL = D5_DD_TOL  # caída OOS ≤ vivo + 1,00 pp
-
-PASIVO_GANA = "EL PASIVO GANA"
-ESTRATEGIA_GANA = "LA ESTRATEGIA LE GANA AL PASIVO"
-NO_DECIDIBLE = "NO DECIDIBLE"
 
 # ── Sanity (§5) — sin «SANITY» en el nombre: son de construcción, no magnitudes ─
 CONTROL_TOL = 1e-9  # §5.2: el pasivo sin costos y con w=1 es el cociente de cierres de SPY
@@ -102,53 +112,6 @@ ESCALADO_MAX = 0.50  # … estrictamente entre las dos
 
 
 # ── El pasivo ────────────────────────────────────────────────────────────────
-
-
-def serie_en_calendario(fechas: list[str], cierres: dict[str, float]) -> dict[str, float]:
-    """Cierres sobre ``fechas``, con el último arrastrado. La primera fecha tiene que tener uno.
-
-    Un ticker que deja de cotizar queda quieto, igual que en la T385; una fecha sin cierre en el
-    medio (un feriado de una sola bolsa) toma el anterior.
-    """
-    out: dict[str, float] = {}
-    ultimo: float | None = None
-    for d in fechas:
-        p = cierres.get(d)
-        if p is not None and p > 0:
-            ultimo = p
-        if ultimo is None:
-            raise ValueError(f"sin cierre en la primera fecha del calendario ({d})")
-        out[d] = ultimo
-    return out
-
-
-def mezcla_constante(
-    fechas: list[str], precio: dict[str, float], w: float, *, costo: float, capital: float
-) -> list[tuple[str, float]]:
-    """Valor diario de ``w`` en el activo y ``1 − w`` en caja al 0%, rebalanceado el primer día
-    hábil de cada mes (y el primero de la serie, que es la compra inicial).
-
-    En cada rebalanceo se paga ``costo`` (comisión + slippage de ``CostModel``) sobre lo operado,
-    y el objetivo se recalcula una vez sobre el valor neto del costo, así que con ``w = 1`` la
-    caja nunca queda negativa. Pura: no lee nada de afuera.
-    """
-    if not 0.0 <= w <= 1.0:
-        raise ValueError(f"w fuera de [0, 1]: {w}")
-    out: list[tuple[str, float]] = []
-    acciones, caja, mes = 0.0, float(capital), None
-    for d in fechas:
-        p = precio[d]
-        valor = acciones * p + caja
-        if d[:7] != mes:
-            mes = d[:7]
-            actual = acciones * p
-            objetivo = w * (valor - abs(w * valor - actual) * costo)
-            gasto = abs(objetivo - actual) * costo
-            acciones = objetivo / p
-            caja = valor - objetivo - gasto
-            valor = acciones * p + caja
-        out.append((d, valor))
-    return out
 
 
 def indice_universo(
@@ -179,140 +142,10 @@ def indice_universo(
     return out
 
 
-def w_por_regla(
-    dd_objetivo: float,
-    fechas_calibracion: list[str],
-    precio: dict[str, float],
-    *,
-    costo: float,
-    capital: float,
-    grilla: tuple[float, ...] = GRILLA_W,
-) -> float | None:
-    """La ``w`` **más alta** de la grilla cuya caída máxima en el tramo de calibración no supera
-    ``dd_objetivo`` (la del vivo en ese mismo tramo). ``None`` si ninguna cumple (§5.5).
-
-    No supone que la caída crezca con ``w``: recorre la grilla entera y se queda con la mayor
-    que cumple.
-    """
-    mejor: float | None = None
-    for w in grilla:
-        curva = mezcla_constante(fechas_calibracion, precio, w, costo=costo, capital=capital)
-        if max_drawdown(curva) <= dd_objetivo + 1e-12:
-            mejor = w if mejor is None else max(mejor, w)
-    return mejor
-
-
 # ── Cortes y métricas ────────────────────────────────────────────────────────
 
 
-def cortar(curva: list[tuple[str, float]], desde: str | None, hasta: str | None) -> list[tuple[str, float]]:
-    return [(d, v) for d, v in curva if (desde is None or d >= desde) and (hasta is None or d <= hasta)]
-
-
-def retornos_diarios(curva: list[tuple[str, float]]) -> list[tuple[str, float]]:
-    return [
-        (curva[i][0], curva[i][1] / curva[i - 1][1] - 1.0)
-        for i in range(1, len(curva))
-        if curva[i - 1][1] > 0
-    ]
-
-
-def metricas(curva: list[tuple[str, float]]) -> dict[str, Any]:
-    return {
-        "cagr": cagr(curva),
-        "sharpe": sharpe_annual(curva),
-        "max_dd": max_drawdown(curva),
-        "desde": curva[0][0] if curva else None,
-        "hasta": curva[-1][0] if curva else None,
-        "n": len(curva),
-    }
-
-
-def exposicion_media(res: PortfolioResult, bars_by: dict) -> float:
-    """Fracción media de la equity invertida, con la misma marca a mercado que
-    ``portfolio_sim._build_equity_curve``: una posición cuenta desde su entrada hasta el día
-    anterior a su salida."""
-    curva = dict(res.equity_curve)
-    if not curva:
-        return 0.0
-    fechas = sorted(curva)
-    mtm = dict.fromkeys(fechas, 0.0)
-    for t in res.trades:
-        cierres = {b[0]: b[4] for b in bars_by.get(t.ticker) or []}
-        p0 = cierres.get(t.entry_date)
-        for d in fechas:
-            if t.entry_date <= d < t.exit_date:
-                px = cierres.get(d)
-                mtm[d] += t.invested * (px / p0) if (px and p0) else t.invested
-    return sum(mtm[d] / curva[d] for d in fechas if curva[d] > 0) / len(fechas)
-
-
 # ── El gate ──────────────────────────────────────────────────────────────────
-
-
-def evaluar(
-    vivo: list[tuple[str, float]], pasivo: list[tuple[str, float]], *, resamples: int = BOOT_RESAMPLES
-) -> dict[str, Any]:
-    """Las cuatro condiciones del §4 y su espejo. Los dos brazos tienen que venir sobre el
-    mismo calendario: el pasivo se construye sobre las fechas del vivo."""
-    oos_v, oos_p = cortar(vivo, OOS_DESDE, OOS_HASTA), cortar(pasivo, OOS_DESDE, OOS_HASTA)
-    if [d for d, _ in oos_v] != [d for d, _ in oos_p]:
-        raise ValueError("el vivo y el pasivo no están sobre el mismo calendario")
-    d_cagr = cagr(oos_p) - cagr(oos_v)
-
-    folds = []
-    for _train_end, lo, hi in FOLDS:
-        cv, cp = cagr(cortar(vivo, lo, hi)), cagr(cortar(pasivo, lo, hi))
-        folds.append({"test": f"{lo}..{hi}", "vivo": cv, "pasivo": cp, "delta_pp": 100.0 * (cp - cv)})
-    gana_p = sum(1 for f in folds if f["delta_pp"] > 0.0)
-    gana_v = sum(1 for f in folds if f["delta_pp"] < 0.0)
-
-    boot = paired_block_bootstrap(
-        [r for _, r in retornos_diarios(oos_v)],
-        [r for _, r in retornos_diarios(oos_p)],
-        block=BOOT_BLOCK,
-        n_resamples=resamples,
-        seed=BOOT_SEED,
-    )
-    dd_v, dd_p = max_drawdown(oos_v), max_drawdown(oos_p)
-
-    c = {
-        "C1": d_cagr >= C1_MIN_DCAGR,
-        "C2": gana_p >= C2_MIN_FOLDS,
-        "C3": boot.ci_low > 0.0,
-        "C4": dd_p <= dd_v + C4_DD_TOL,
-    }
-    espejo = {
-        "E1": d_cagr <= -C1_MIN_DCAGR,
-        "E2": gana_v >= C2_MIN_FOLDS,
-        "E3": boot.ci_high < 0.0,
-        "E4": dd_v <= dd_p + C4_DD_TOL,
-    }
-    if all(c.values()):
-        veredicto = PASIVO_GANA
-    elif all(espejo.values()):
-        veredicto = ESTRATEGIA_GANA
-    else:
-        veredicto = NO_DECIDIBLE
-    return {
-        "dcagr_oos": d_cagr,
-        "cagr_oos_vivo": cagr(oos_v),
-        "cagr_oos_pasivo": cagr(oos_p),
-        "dd_oos_vivo": dd_v,
-        "dd_oos_pasivo": dd_p,
-        "folds": folds,
-        "folds_gana_pasivo": gana_p,
-        "folds_gana_vivo": gana_v,
-        "boot": {
-            "observed": boot.observed,
-            "ci_low": boot.ci_low,
-            "ci_high": boot.ci_high,
-            "p_value": boot.p_value,
-        },
-        "condiciones": c,
-        "espejo": espejo,
-        "veredicto": veredicto,
-    }
 
 
 # ── Sanity (§5) ──────────────────────────────────────────────────────────────
@@ -340,13 +173,6 @@ def tags_de_corrida(run_tag: str, tajada_del_dia: bool) -> tuple[str, str]:
         f"t456|{VIVO_SIN_REGIMEN}|{run_tag}{sufijo}",
         f"t456|{VIVO}|f{LIVE_REGIME_SCALE_FACTOR}|{run_tag}{sufijo}",
     )
-
-
-def fraccion_escalada(res: PortfolioResult) -> float:
-    """§5.4 — fracción de entradas con ``size_factor < 1`` (la lección de la T38)."""
-    if not res.trades:
-        return 0.0
-    return sum(1 for t in res.trades if t.size_factor < 1.0) / len(res.trades)
 
 
 def evaluar_sanity(sum_sin: dict, sum_vivo: dict, control: dict, escalada: float, w: float | None) -> dict:

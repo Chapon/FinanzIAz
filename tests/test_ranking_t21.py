@@ -36,6 +36,7 @@ from scripts.run_ranking_t21 import (
     evaluate,
     trade_overlap,
 )
+from tests.fuente_de_runner import leer
 
 _D0 = date(2026, 1, 5)
 
@@ -261,9 +262,7 @@ def test_no_gap_when_the_store_reaches_the_signals(tmp_path, monkeypatch):
 
 def test_the_banner_says_pairs_and_names_the_gap():
     """El texto del banner es parte del arreglo: decía «100% de cobertura» a secas."""
-    txt = (Path(__file__).resolve().parent.parent / "scripts" / "run_ranking_t21.py").read_text(
-        encoding="utf-8"
-    )
+    txt = leer(Path(__file__).resolve().parent.parent / "scripts" / "run_ranking_t21.py")
     assert "de cobertura (ticker, fecha)" in txt
     assert "SIN risk_score" in txt and "risk_tail_gap(" in txt
 

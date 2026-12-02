@@ -51,6 +51,7 @@ from analysis.harness_config import (
 from analysis.portfolio_sim import simulate_portfolio
 from config.settings_manager import DEFAULTS
 from data import parquet_cache
+from tests.fuente_de_runner import leer
 
 _REPO = Path(__file__).resolve().parent.parent
 
@@ -124,7 +125,7 @@ def _defaults_de_capital_en_runners() -> dict[str, float]:
     """``--capital`` de cada runner, por AST. La población se descubre, no se enumera."""
     encontrados: dict[str, float] = {}
     for path in sorted((_REPO / "scripts").glob("*.py")):
-        arbol = ast.parse(path.read_text(encoding="utf-8"))
+        arbol = ast.parse(leer(path))
         for nodo in ast.walk(arbol):
             if not (
                 isinstance(nodo, ast.Call)

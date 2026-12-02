@@ -27,6 +27,7 @@ from analysis.harness_config import (
     announce_signal_store,
     signal_store_gaps,
 )
+from tests.fuente_de_runner import leer
 
 _REPO = Path(__file__).resolve().parent.parent
 
@@ -280,7 +281,7 @@ def _runners_del_cohorte() -> list[tuple[str, str]]:
     for p in sorted((_REPO / "scripts").glob("*.py")):
         if p.name in _NO_LEE_EL_STORE or p.name in _PRODUCTORES_DEL_STORE:
             continue
-        txt = p.read_text(encoding="utf-8")
+        txt = leer(p)
         if re.search(r"load_bars_signals|load_bars_and_signals|parquet_cache\.read|artifact_window\(", txt):
             out.append((p.name, txt))
     return out
@@ -293,7 +294,7 @@ def test_lo_excluido_del_store_sigue_sin_leerlo():
         ruta = _REPO / "scripts" / nombre
         assert ruta.exists(), f"excluido inexistente: {nombre}"
         assert len(motivo) > 40, f"exclusión sin motivo escrito: {nombre}"
-        txt = ruta.read_text(encoding="utf-8")
+        txt = leer(ruta)
         codigo = "\n".join(ln for ln in txt.splitlines() if not ln.lstrip().startswith("#"))
         assert "pit_signals" not in codigo, f"{nombre} empezó a leer el store: sacarlo de la lista"
         assert "load_bars_signals" not in codigo, f"{nombre} empezó a leer el store"
@@ -311,9 +312,7 @@ def test_cada_productor_del_store_SIGUE_siendo_un_productor():
         ruta = _REPO / "scripts" / nombre
         assert ruta.exists(), f"productor inexistente: {nombre}"
         assert len(motivo) > 30, f"exclusión sin motivo escrito: {nombre}"
-        codigo = "\n".join(
-            ln for ln in ruta.read_text(encoding="utf-8").splitlines() if not ln.lstrip().startswith("#")
-        )
+        codigo = "\n".join(ln for ln in leer(ruta).splitlines() if not ln.lstrip().startswith("#"))
         assert "pit_" in codigo, f"{nombre} dejó de producir el store: sacarlo de la lista"
 
 

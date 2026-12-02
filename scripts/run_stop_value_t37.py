@@ -37,17 +37,11 @@ Sin red, sin tocar ``finanzias.db``. No toca ``engine.py``.
 from __future__ import annotations
 
 import argparse
-import contextlib
-import hashlib
 import json
 import math
-import os
-import pickle
 import statistics
 import sys
-import time
-import uuid
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -69,9 +63,56 @@ from analysis.harness_config import (
     announce_artifacts,
     announce_signal_store,
     artifact_window,
-    lock_cache_dir,
     reproduction_check,
 )
+from analysis.investigacion.rank_neutral_t39 import aligned_daily
+from analysis.investigacion.ranking_t21 import trade_overlap
+from analysis.investigacion.regime_power_t46 import _delta_samples, _summarise_samples
+from analysis.investigacion.stop_cal_replay_t26 import (
+    NO_STOP,
+    RANDOM_KEEP_PROB,
+    _oracle_stop_filter,
+    random_stop_filter,
+    summarise,
+)
+
+# Lo que este runner le presta a otros vive en analysis/investigacion/ (tarea 462);
+# se re-exporta para que ``from scripts.run_stop_value_t37 import ...`` siga andando.
+from analysis.investigacion.stop_value_t37 import (
+    C9_POINTS,
+    CAP_DAYS,
+    EVAL_MODE,
+    FILL_MODE,
+    FOLDS,
+    LIVE_GATES,
+    ORACLE_ARM,
+    RANDOM_KEEP_ARM,
+    REPRO_TOL,
+    SANITY_ORACLE_VS_RANDOM_CAGR,
+    SANITY_ORACLE_VS_RANDOM_DD,
+    STOP_MULTS,
+    TRAIL_MULTS,
+    BudgetExhausted,
+    SimCache,
+    _m,
+    _prev_day,
+    _repro_targets,
+    arm_name,
+    arm_params,
+    entries_between,
+    grid_cells,
+    tail_stats,
+)
+from analysis.investigacion.stop_value_t37 import (
+    CACHE_VERSION as CACHE_VERSION,
+)
+from analysis.investigacion.stop_value_t37 import (
+    _tmp_for as _tmp_for,
+)
+from analysis.investigacion.stop_value_t37 import (
+    _trade_rets_pts as _trade_rets_pts,
+)
+from analysis.investigacion.tp_cal_replay_t23 import buy_entries, load_bars_signals
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.risk_sizing import cagr
 from analysis.ruin_injection import (
@@ -93,26 +134,7 @@ from analysis.walkforward_power import (
     regime_for_date,
 )
 from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_rank_neutral_t39 import aligned_daily
-from scripts.run_ranking_t21 import trade_overlap
-from scripts.run_regime_power_t46 import _delta_samples, _summarise_samples
-from scripts.run_stop_cal_replay_t26 import (
-    NO_STOP,
-    RANDOM_KEEP_PROB,
-    _oracle_stop_filter,
-    random_stop_filter,
-    summarise,
-)
-from scripts.run_tp_cal_replay_t23 import buy_entries, load_bars_signals
 
-CAP_DAYS = 250
-EVAL_MODE = "touch"
-FILL_MODE = "decision"
-LIVE_GATES = True
-
-# ── §5 — la rejilla 2-D CONGELADA ────────────────────────────────────────────
-STOP_MULTS: tuple[float, ...] = (2.0, 3.0, 4.0, 6.0, NO_STOP)
-TRAIL_MULTS: tuple[float, ...] = (2.0, 3.0, NO_STOP)
 # El BASELINE de esta comparación pre-registrada: la política que estaba viva
 # **cuando esta tarea corrió** (2026-08-27, antes del flip). Se llamaba
 # `LIVE_STOP`/`LIVE_TRAIL` y ese nombre **quedó falso el mismo día que la tarea
@@ -129,8 +151,6 @@ TRAIL_MULTS: tuple[float, ...] = (2.0, 3.0, NO_STOP)
 # (`LIVE_HARD_STOP_ENABLED`, `LIVE_TRAIL_MULT`) y `deviations()` la compara sola.
 BASELINE_STOP, BASELINE_TRAIL = 2.0, 2.0
 
-ORACLE_ARM = "ORACULO_STOP"
-RANDOM_KEEP_ARM = "AZAR_MISMA_TASA"
 
 # `off` en el eje del TRAILING se corre como control, pero NO es shipeable:
 # dejaría la política de salida colgando de un solo mecanismo (§5).
@@ -154,114 +174,20 @@ RUIN_GRID: tuple[tuple[float, tuple[float, ...]], ...] = (
     (0.50, (0.0, 0.005, 0.01, 0.026, 0.05, 0.10)),
     (0.70, (0.0, 0.0047, 0.01, 0.02)),
 )
-# C9 — los dos puntos que deciden: las tasas MEDIDAS dentro del propio universo.
-C9_POINTS: tuple[tuple[float, float], ...] = ((0.026, 0.50), (0.0047, 0.70))
 # C5′-bis (enmienda §3-bis) — el escalón siguiente, ya presente en la rejilla.
 C9_ESCALATION: tuple[float, float] = (0.05, 0.50)
 # §7.5 — la inyección tiene que hacer daño: el baseline cae ≥2.00 pp en r=10%.
 SANITY_RUIN_HIGH_RATE = 0.10
 SANITY_RUIN_MIN_DAMAGE = 0.0200
 
-# ── §7 — sanity del instrumento ──────────────────────────────────────────────
-SANITY_ORACLE_VS_RANDOM_CAGR = 0.0150
-SANITY_ORACLE_VS_RANDOM_DD = 0.0500
 SANITY_MIN_TRADE_DIFF = 0.10  # §7.4 — el desacople muerde
 
 # §7.7 (enmienda §4) — reproducción multi-estado contra tres celdas de la T34.
 REPRO_EXPECTED: dict[str, float] = {}  # se llena en _repro_targets()
-REPRO_TOL = 0.0005
 
 BOOT_BLOCK = 20
 BOOT_RESAMPLES = 2000
 BOOT_SEED = 12345
-
-# ── §6 — walk-forward congelado (idéntico a la T34) ──────────────────────────
-FOLDS: tuple[tuple[str, str, str], ...] = (
-    ("2020-08-01", "2021-08-01", "2022-07-31"),
-    ("2021-08-01", "2022-08-01", "2023-07-31"),
-    ("2022-08-01", "2023-08-01", "2024-07-31"),
-    ("2023-08-01", "2024-08-01", "2025-07-31"),
-    ("2024-08-01", "2025-08-01", "2026-07-31"),
-)
-
-
-# ── Cache reanudable + presupuesto de tiempo ─────────────────────────────────
-#
-# El entorno donde corre esto mata los procesos en background al terminar cada
-# llamada, así que la corrida NO puede ser un solo proceso largo. Cada simulación
-# se memoiza en disco por una clave que describe COMPLETAMENTE su cómputo; el
-# runner corre hasta agotar su presupuesto, sale limpio, y la próxima invocación
-# retoma exactamente donde quedó. Es cache, no atajo: los números son los mismos
-# que daría una corrida de un tirón (el harness es determinista).
-CACHE_VERSION = "t37-v1"
-
-
-class BudgetExhausted(Exception):
-    """Se acabó el presupuesto de esta invocación. Volver a correr para seguir."""
-
-
-def _tmp_for(f: Path) -> Path:
-    """Temporal **único por proceso y por llamada** para publicar ``f``.
-
-    Era ``f.with_suffix(".tmp")`` —nombre fijo por tag— y ahí estaba el punto
-    filoso de la tarea 59: dos procesos que calculan el mismo tag escriben el
-    mismo archivo y el ``replace`` publica lo que quede, sin que nada lo detecte
-    después. Mismo patrón que ``parquet_cache.write``.
-    """
-    return f.with_name(f"{f.name}.tmp.{os.getpid()}.{uuid.uuid4().hex[:8]}")
-
-
-class SimCache:
-    """Memoización de simulaciones por tag, reanudable entre invocaciones.
-
-    Tarea 59 (HARNESS-CONCURRENT): dos corridas sobre el mismo ``--cache-dir`` se
-    pisaban en silencio y podían publicar un pickle mezclado que después se lee
-    como un ``PortfolioResult`` cualquiera. Dos defensas, y las dos viven acá
-    porque acá pasan **los tres** runners de la serie — que la protección no
-    dependa de que quien escriba el próximo se acuerde:
-
-    * **El cache-dir tiene un solo dueño.** ``lock_cache_dir`` toma un lock de
-      archivo exclusivo en el constructor; si hay otra corrida viva, esta muere
-      temprano y con el culpable nombrado, en vez de mezclarse con ella.
-    * **El temporal es único por proceso.** El ``.tmp`` de nombre fijo era el
-      punto filoso: dos procesos con el mismo tag escribían el mismo archivo y el
-      ``replace`` publicaba lo que quedara. Mismo patrón que
-      ``parquet_cache.write``.
-    """
-
-    def __init__(self, path: Path | None, budget_s: float | None):
-        self.path = path
-        self.deadline = (time.monotonic() + budget_s) if budget_s else None
-        self.hits = 0
-        self.misses = 0
-        if self.path:
-            lock_cache_dir(self.path)
-
-    def _file(self, tag: str) -> Path | None:
-        if not self.path:
-            return None
-        h = hashlib.sha256(f"{CACHE_VERSION}|{tag}".encode()).hexdigest()[:32]
-        return self.path / f"{h}.pkl"
-
-    def run(self, tag: str, fn):
-        f = self._file(tag)
-        if f is not None and f.exists():
-            self.hits += 1
-            return pickle.loads(f.read_bytes())
-        if self.deadline is not None and time.monotonic() > self.deadline:
-            raise BudgetExhausted(tag)
-        res = fn()
-        self.misses += 1
-        if f is not None:
-            tmp = _tmp_for(f)
-            try:
-                tmp.write_bytes(pickle.dumps(res))
-                tmp.replace(f)
-            finally:
-                if tmp.exists():
-                    with contextlib.suppress(OSError):
-                        tmp.unlink()
-        return res
 
 
 _CACHE = SimCache(None, None)
@@ -274,31 +200,7 @@ def _sim(tag: str, entries, bars_by, sigs_by, **kw) -> PortfolioResult:
 # ── Brazos ───────────────────────────────────────────────────────────────────
 
 
-def _m(mult: float) -> str:
-    return "off" if mult >= NO_STOP else f"{mult:.1f}"
-
-
-def arm_name(stop: float, trail: float) -> str:
-    return f"s{_m(stop)}_t{_m(trail)}"
-
-
 BASELINE_ARM = arm_name(BASELINE_STOP, BASELINE_TRAIL)
-
-
-def grid_cells() -> list[tuple[float, float]]:
-    return [(s, t) for s in STOP_MULTS for t in TRAIL_MULTS]
-
-
-def arm_params(stop: float, trail: float) -> dict:
-    """kwargs del brazo. ``trail_mult`` SIEMPRE explícito: dejarlo en ``None``
-    haría que el trailing siga al stop, que es exactamente el acople que esta
-    tarea existe para romper."""
-    return {
-        "atr_p": AtrParams(stop_mult=stop, trail_mult=trail),
-        "eval_mode": EVAL_MODE,
-        "fill_mode": FILL_MODE,
-        "live_gates": LIVE_GATES,
-    }
 
 
 def build_arms() -> dict[str, dict]:
@@ -320,45 +222,7 @@ def is_shippable(stop: float, trail: float) -> bool:
     return not (TRAIL_OFF_NOT_SHIPPABLE and trail >= NO_STOP)
 
 
-def _repro_targets() -> dict[str, float]:
-    """§7.7 — las tres celdas de la T34, **re-medidas sobre la ventana actual**.
-
-    **Re-ancladas en la tarea 68**, y el cambio de significado hay que decirlo: la
-    T34 publicó ``0.0201 / 0.0917 / 0.0952`` sobre la ventana
-    ``2016-07-11..2026-08-07``, y **esos números siguen siendo los suyos** — no se
-    re-publica ningún veredicto. Lo que estas constantes anclan es *"¿esta corrida
-    reproduce la cañería sobre la muestra de HOY?"*, así que cuando el cohorte de
-    artefactos se refresca hay que re-medirlas (T48 §4.2). Si se dejaran las viejas,
-    el sanity saldría ``FALLA`` acusando a la cañería por un refresh.
-
-    Los tres valores están cruzados con otros runners sobre la misma muestra y
-    coinciden a ocho decimales (``docs/reanchor_t68_2026-09-01.md`` §5): el
-    ``s2.0_t2.0`` con el ``alpha_cap250`` de la 51 y el ``soff_t2.0`` con el
-    baseline de la 54.
-    """
-    return {
-        arm_name(2.0, 2.0): 0.0498,  # `touch_2.0` — el BASELINE, lo vivo (re-anclado T157, era 0.0137)
-        arm_name(NO_STOP, 2.0): 0.0878,  # `D1` (T34 §4) — stop off, trail 2.0 (re-anclado T157, era 0.0798)
-        arm_name(NO_STOP, NO_STOP): 0.1044,  # `touch_off` — las dos apagadas (re-anclado T157, era 0.0860)
-    }
-
-
 # ── Cola (C6) y descriptivo del trailing (§5) ────────────────────────────────
-
-
-def _trade_rets_pts(res: PortfolioResult) -> list[float]:
-    return sorted(100.0 * t.ret for t in res.trades)
-
-
-def tail_stats(res: PortfolioResult) -> dict:
-    rets = _trade_rets_pts(res)
-    if not rets:
-        return {"worst": 0.0, "p1": 0.0, "p5": 0.0, "n": 0}
-
-    def _q(q: float) -> float:
-        return rets[max(0, min(len(rets) - 1, int(q * len(rets))))]
-
-    return {"worst": rets[0], "p1": _q(0.01), "p5": _q(0.05), "n": len(rets)}
 
 
 def never_armed_trailing(
@@ -486,25 +350,6 @@ def regime_criterion(base: PortfolioResult, cand: PortfolioResult, *, n_resample
 
 def entry_date_of(bars_by: dict, ticker: str, idx: int) -> str:
     return bars_by[ticker][idx][0]
-
-
-def entries_between(entries, bars_by, lo: str | None, hi: str | None):
-    out = []
-    for tk, idx in entries:
-        bars = bars_by.get(tk)
-        if not bars or idx >= len(bars):
-            continue
-        d = bars[idx][0]
-        if lo is not None and d < lo:
-            continue
-        if hi is not None and d > hi:
-            continue
-        out.append((tk, idx))
-    return out
-
-
-def _prev_day(iso10: str) -> str:
-    return date.fromordinal(date.fromisoformat(iso10).toordinal() - 1).isoformat()
 
 
 def walk_forward(entries, bars_by, sigs_by, common: dict, *, tag: str = "", log=sys.stdout) -> dict:

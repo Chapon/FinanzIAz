@@ -24,6 +24,7 @@ from scripts.run_exit_replay_t61 import (
     render_table,
     sin_datos_del_todo,
 )
+from tests.fuente_de_runner import leer
 
 _REPO = Path(__file__).resolve().parent.parent
 
@@ -148,7 +149,7 @@ def test_el_mensaje_dice_el_costo_y_la_salida():
 def test_el_runner_NO_lee_de_la_tabla_vacia():
     """`historical_data_cache` tiene 0 filas y es el backend viejo. Que el nombre
     vuelva a aparecer en una consulta es el defecto entero de esta tarea."""
-    txt = (_REPO / "scripts" / "run_exit_replay_t61.py").read_text(encoding="utf-8")
+    txt = leer(_REPO / "scripts" / "run_exit_replay_t61.py")
     codigo = "\n".join(ln for ln in txt.splitlines() if not ln.lstrip().startswith("#"))
     assert "SELECT data_json FROM historical_data_cache" not in codigo
     assert "parquet_cache.read(" in codigo

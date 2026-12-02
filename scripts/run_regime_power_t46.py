@@ -56,6 +56,11 @@ from analysis.harness_config import (
     announce_signal_store,
     artifact_window,
 )
+from analysis.investigacion.rank_neutral_t39 import aligned_daily
+
+# Lo que este runner le presta a otros vive en analysis/investigacion/ (tarea 462);
+# se re-exporta para que ``from scripts.run_regime_power_t46 import ...`` siga andando.
+from analysis.investigacion.regime_power_t46 import _delta_samples, _summarise_samples
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.rank_policy import neutral_rank
 from analysis.scaleout_replay import CostModel, ScaleOutParams
@@ -71,7 +76,6 @@ from analysis.walkforward_power import (
     sign_stability,
 )
 from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_rank_neutral_t39 import aligned_daily
 
 EVAL_MODE = "touch"
 LIVE_GATES = True
@@ -186,38 +190,6 @@ def analyse(res_a: PortfolioResult, res_b: PortfolioResult, *, n_resamples: int,
     return out
 
 
-def _delta_samples(xs: list[float], ys: list[float], *, n_resamples: int, seed: int) -> list[float]:
-    """Distribución bootstrap de la **diferencia de medias** entre dos brazos.
-
-    Los brazos no comparten trades (cambian cuáles se toman), así que la
-    diferencia **no es pareada trade a trade**: se remuestrea cada brazo por
-    separado y se resta.
-    """
-    import numpy as np
-
-    a = np.asarray(xs, dtype=float)
-    b = np.asarray(ys, dtype=float)
-    rng = np.random.default_rng(seed)
-    ia = rng.integers(0, a.size, size=(n_resamples, a.size))
-    ib = rng.integers(0, b.size, size=(n_resamples, b.size))
-    return list(b[ib].mean(axis=1) - a[ia].mean(axis=1))
-
-
-def _summarise_samples(samples: list[float], observed: float) -> dict:
-    """IC95% + fracción de resamples que conserva el signo de lo observado."""
-    import numpy as np
-
-    arr = np.asarray(samples, dtype=float)
-    same = float(np.mean(np.sign(arr) == np.sign(observed))) if observed != 0 else 0.5
-    return {
-        "n": int(arr.size),
-        "mean": observed,
-        "ci_low": float(np.percentile(arr, 2.5)),
-        "ci_high": float(np.percentile(arr, 97.5)),
-        "p_same_sign": same,
-    }
-
-
 # ── Poblaciones ──────────────────────────────────────────────────────────────
 
 
@@ -225,9 +197,9 @@ def population_anomaly(
     universe: str, period: str, warmup: int, common: dict, *, strict: bool = True, log=None
 ):
     """Entradas del detector de ruptura (T11b/T38). Contraste: con gate de régimen."""
+    from analysis.investigacion.anomaly_replay_t11b import load_bars_signals_volume
+    from analysis.investigacion.market_regime_r2 import load_spy_bars
     from analysis.market_regime import build_regime_series, make_entry_filter
-    from scripts.run_anomaly_replay_t11b import load_bars_signals_volume
-    from scripts.run_market_regime_r2 import load_spy_bars
 
     tickers = parse_universe_file(_HERE.parent / universe)
     bars_by, sigs_by, vol_by, _m, _i = load_bars_signals_volume(tickers, period, warmup)
@@ -263,8 +235,8 @@ def population_analyze(
     universe: str, period: str, warmup: int, common: dict, *, strict: bool = True, log=None
 ):
     """Eventos ``analyze BUY`` PIT (26b/34/T39). Contraste: ranking aleatorio rotado."""
-    from scripts.run_ranking_t21 import load_bars_signals_scores
-    from scripts.run_tp_cal_replay_t23 import buy_entries
+    from analysis.investigacion.ranking_t21 import load_bars_signals_scores
+    from analysis.investigacion.tp_cal_replay_t23 import buy_entries
 
     tickers = parse_universe_file(_HERE.parent / universe)
     bars_by, sigs_by, score_by, _missing = load_bars_signals_scores(tickers, period, warmup)

@@ -129,10 +129,10 @@ def main(argv: list[str] | None = None) -> int:
         announce_signal_store,
         artifact_window,
     )
+    from analysis.investigacion.tp_cal_replay_t23 import load_bars_signals
     from data import fundamentos_pit as fp
     from data import parquet_cache
     from scripts.precompute_pit_signals import parse_universe_file
-    from scripts.run_tp_cal_replay_t23 import load_bars_signals
 
     p = argparse.ArgumentParser(description="PUNTAJE-DE-CALIDAD (tarea 384)")
     p.add_argument("--allow-stale-artifacts", action="store_true")

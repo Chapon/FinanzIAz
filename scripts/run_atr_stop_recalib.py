@@ -39,12 +39,9 @@ from analysis.exit_replay import (
     build_report,
     replay_atr_recalib,
 )
+from analysis.investigacion.exit_replay_t61 import build_sell_events, make_bar_loader
 from database.readonly import readonly_uri
 from scripts.baseline_metrics import load_snapshots, resolve_account_id
-from scripts.run_exit_replay_t61 import (
-    build_sell_events,
-    make_bar_loader,
-)
 
 DEFAULT_DB = "finanzias.db"
 

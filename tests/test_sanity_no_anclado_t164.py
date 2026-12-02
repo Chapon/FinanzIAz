@@ -42,6 +42,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fuente_de_runner import leer
+
 _REPO = Path(__file__).resolve().parent.parent
 _RUNNERS = _REPO / "scripts"
 
@@ -118,7 +120,7 @@ def _constantes_de_sanity() -> dict[str, object]:
     """
     out: dict[str, object] = {}
     for p in sorted(_RUNNERS.glob("run_*.py")):
-        arbol = ast.parse(p.read_text(encoding="utf-8"))
+        arbol = ast.parse(leer(p))
         for n in arbol.body:
             if not isinstance(n, ast.Assign):
                 continue

@@ -51,6 +51,8 @@ from analysis.harness_config import (
     artifact_window,
     costo_del_runner,
 )
+from analysis.investigacion.ranking_t21 import load_bars_signals_scores
+from analysis.investigacion.tp_cal_replay_t23 import buy_entries
 from analysis.orden_del_dia import ORDEN_ALFABETICO, ORDEN_VIVO, rank_del_orden
 from analysis.portfolio_sim import simulate_portfolio
 from analysis.sanity_oraculo import (
@@ -65,8 +67,6 @@ from analysis.sanity_oraculo import (
 from analysis.scaleout_replay import CostModel, ScaleOutParams
 from analysis.walkforward_power import regime_for_date
 from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_ranking_t21 import load_bars_signals_scores
-from scripts.run_tp_cal_replay_t23 import buy_entries
 
 CAPITAL = 50_000.0  # el default de `--capital` en los ocho runners
 

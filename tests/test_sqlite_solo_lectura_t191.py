@@ -31,6 +31,7 @@ from pathlib import Path
 import pytest
 
 from database.readonly import readonly_uri
+from tests.fuente_de_runner import leer
 
 _REPO = Path(__file__).resolve().parent.parent
 
@@ -166,7 +167,7 @@ def connects_sin_readonly(raiz: Path) -> set[tuple[str, str]]:
     """``(archivo, función)`` de cada ``sqlite3.connect`` que NO pasa por ``readonly_uri``."""
     encontrados: set[tuple[str, str]] = set()
     for path in sorted((raiz / "scripts").glob("*.py")):
-        arbol = ast.parse(path.read_text(encoding="utf-8"))
+        arbol = ast.parse(leer(path))
         rel = path.relative_to(raiz).as_posix()
 
         def _visitar(nodo: ast.AST, funcion: str) -> None:

@@ -53,12 +53,7 @@ from analysis.harness_config import (
     live_cost_model,
     universe_fingerprint,
 )
-from analysis.market_regime import build_regime_series, make_entry_filter
-from analysis.orden_del_dia import ORDEN_ALFABETICO, ORDEN_VIVO, ORDENES, rank_del_orden
-from analysis.overlay_sim import OverlayDeVolatilidad
-from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
-from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_activo_pasivo_t456 import (
+from analysis.investigacion.activo_pasivo_t456 import (
     CALIBRACION_HASTA,
     cortar,
     evaluar,
@@ -68,18 +63,23 @@ from scripts.run_activo_pasivo_t456 import (
     serie_en_calendario,
     w_por_regla,
 )
+from analysis.investigacion.market_regime_r2 import load_spy_bars
+from analysis.investigacion.ranking_t21 import load_bars_signals_scores
+from analysis.investigacion.signal_exit_delay_t219 import BASELINE as T219_BASELINE
+from analysis.investigacion.signal_exit_delay_t219 import _common_kwargs, _so_params
+from analysis.investigacion.stop_cal_replay_t26 import NO_STOP
+from analysis.investigacion.stop_value_t37 import CAP_DAYS, EVAL_MODE, FILL_MODE, LIVE_GATES, SimCache
+from analysis.investigacion.tp_cal_replay_t23 import buy_entries
+from analysis.investigacion.vol_overlay_t457 import alinear, w_caja_equivalente
+from analysis.investigacion.vol_overlay_t457 import evaluar_gate as evaluar_457
+from analysis.market_regime import build_regime_series, make_entry_filter
+from analysis.orden_del_dia import ORDEN_ALFABETICO, ORDEN_VIVO, ORDENES, rank_del_orden
+from analysis.overlay_sim import OverlayDeVolatilidad
+from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
+from scripts.precompute_pit_signals import parse_universe_file
 from scripts.run_blackout_t458 import evaluar_gate as evaluar_458
-from scripts.run_market_regime_r2 import load_spy_bars
-from scripts.run_ranking_t21 import load_bars_signals_scores
 from scripts.run_regimen_caja_t465 import TRAMOS, evaluar_tramo
 from scripts.run_regimen_caja_t465 import veredicto as veredicto_465
-from scripts.run_signal_exit_delay_t219 import BASELINE as T219_BASELINE
-from scripts.run_signal_exit_delay_t219 import _common_kwargs, _so_params
-from scripts.run_stop_cal_replay_t26 import NO_STOP
-from scripts.run_stop_value_t37 import CAP_DAYS, EVAL_MODE, FILL_MODE, LIVE_GATES, SimCache
-from scripts.run_tp_cal_replay_t23 import buy_entries
-from scripts.run_vol_overlay_t457 import alinear, w_caja_equivalente
-from scripts.run_vol_overlay_t457 import evaluar_gate as evaluar_457
 
 SIN, REG, OV, BLOQ = "sin", "regimen", "overlay", "bloqueo"
 

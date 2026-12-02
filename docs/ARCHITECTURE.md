@@ -64,7 +64,7 @@ yfinance ──> data/yahoo_finance.py ──> data/parquet/ (ARQ1, desde 2026-0
 - Tabs en `ui/` con patrón **worker en background + card**: cada tab tiene un `*Worker(BaseWorker)` que hace el fetch y emite `done(...)`, y la tab renderiza. Ejemplo: `ui/analysis/worker.py` + `ui/analysis_tab.py` + `ui/analysis/recommendations_card.py` (card silenciosa cuando faltan datos).
 
 ### `scripts/` — tooling
-Harness de backtest (`run_exit_replay_t61.py`, `run_catalyst_exit_veto_backtest.py`, `harness_walkforward.py`), harvest de catalysts, builders (`build_surprise_profiles.py`, `build_historical_reaction.py`), mantenimiento. Ver skills `backtest-replay-harness` y `catalyst-pipeline`.
+Harness de backtest (`run_exit_replay_t61.py`, `run_catalyst_exit_veto_backtest.py`, `harness_walkforward.py`; lo que los runners comparten vive en `analysis/investigacion/`, un módulo por runner de origen, y ningún `run_*.py` importa de otro — tarea 462), harvest de catalysts, builders (`build_surprise_profiles.py`, `build_historical_reaction.py`), mantenimiento. Ver skills `backtest-replay-harness` y `catalyst-pipeline`.
 
 ## Subsistemas transversales
 - **Catalyst Engine (T-CAT)** — pipeline append-only de noticias → clasificación → señal. Ver skill `catalyst-pipeline`.

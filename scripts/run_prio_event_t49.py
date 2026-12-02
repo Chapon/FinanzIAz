@@ -63,6 +63,15 @@ from analysis.harness_config import (
     artifact_window,
     reproduction_check,
 )
+from analysis.investigacion.anom_profile_t45 import merge_entries, regime_criterion
+from analysis.investigacion.anomaly_replay_t11b import _pct, load_bars_signals_volume
+
+# Lo que este runner le presta a otros vive en analysis/investigacion/ (tarea 462);
+# se re-exporta para que ``from scripts.run_prio_event_t49 import ...`` siga andando.
+from analysis.investigacion.prio_event_t49 import candidates_by_date, count_by_date, keys_of, restrict_to_pool
+from analysis.investigacion.rank_neutral_t39 import aligned_daily, policy_series
+from analysis.investigacion.ranking_t21 import precompute_realized, summarise, trade_overlap
+from analysis.investigacion.tp_cal_replay_t23 import buy_entries
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.rank_policy import rate_matched_priority
 from analysis.scaleout_replay import CostModel, ScaleOutParams
@@ -71,18 +80,6 @@ from analysis.walkforward_power import (
     regime_for_date,
 )
 from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_anom_profile_t45 import (
-    merge_entries,
-    regime_criterion,
-)
-from scripts.run_anomaly_replay_t11b import _pct, load_bars_signals_volume
-from scripts.run_rank_neutral_t39 import aligned_daily, policy_series
-from scripts.run_ranking_t21 import (
-    precompute_realized,
-    summarise,
-    trade_overlap,
-)
-from scripts.run_tp_cal_replay_t23 import buy_entries
 
 # ── §3 — población y config congeladas ───────────────────────────────────────
 CAP_DAYS = 250  # la tenencia del engine (familia T21/T23/T26/T39)
@@ -138,37 +135,6 @@ def control_name(k: int) -> str:
 
 
 # ── Brazos (§2) ──────────────────────────────────────────────────────────────
-
-
-def candidates_by_date(entries, bars_by) -> dict[str, list[str]]:
-    """``{fecha: [tickers candidatos ese día]}`` — idéntico entre brazos."""
-    out: dict[str, list[str]] = {}
-    for t, idx in entries:
-        out.setdefault(bars_by[t][idx][0], []).append(t)
-    return out
-
-
-def keys_of(entries, bars_by) -> set[tuple[str, str]]:
-    return {(t, bars_by[t][idx][0]) for t, idx in entries}
-
-
-def restrict_to_pool(anom_entries, pool_entries) -> list[tuple[str, int]]:
-    """§2 — el candidato es una **re-ordenación pura**: sólo puede priorizar lo que
-    el engine ya ofrece.
-
-    Es la corrección al descriptivo de la 45, que corría sobre el pool **unido** y
-    por eso mezclaba *"prioriza 1.236"* con *"agrega ~316 candidatos nuevos"*. Acá
-    los candidatos nuevos se descartan a propósito: agregarlos es la fuente de
-    señal que la 45 rechazó por C8."""
-    pool = set(pool_entries)
-    return [ti for ti in anom_entries if ti in pool]
-
-
-def count_by_date(keys: set[tuple[str, str]]) -> dict[str, int]:
-    out: dict[str, int] = {}
-    for _t, d in keys:
-        out[d] = out.get(d, 0) + 1
-    return out
 
 
 def make_prio(prio_keys: set[tuple[str, str]], score_by) -> Callable[[str, str], float]:
@@ -366,7 +332,7 @@ def main(argv: list[str] | None = None) -> int:
         print("Sin datos PIT: corré scripts/precompute_pit_signals.py primero.", file=sys.stderr)
         return 1
     # El score vive en el mismo artefacto PIT que la señal.
-    from scripts.run_ranking_t21 import load_bars_signals_scores
+    from analysis.investigacion.ranking_t21 import load_bars_signals_scores
 
     _b, _s, score_by, _m = load_bars_signals_scores(tickers, args.period, args.warmup)
 

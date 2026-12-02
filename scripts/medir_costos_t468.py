@@ -50,12 +50,7 @@ from analysis.harness_config import (
     live_cost_model,
     universe_fingerprint,
 )
-from analysis.market_regime import build_regime_series, make_entry_filter
-from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
-from analysis.scaleout_replay import CostModel
-from scripts.medir_tajada_t464 import caja_hasta_la_caida
-from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_activo_pasivo_t456 import (
+from analysis.investigacion.activo_pasivo_t456 import (
     CALIBRACION_HASTA,
     cortar,
     evaluar,
@@ -65,12 +60,17 @@ from scripts.run_activo_pasivo_t456 import (
     serie_en_calendario,
     w_por_regla,
 )
-from scripts.run_market_regime_r2 import load_spy_bars
-from scripts.run_signal_exit_delay_t219 import BASELINE as T219_BASELINE
-from scripts.run_signal_exit_delay_t219 import _common_kwargs, _so_params, reproduce_t170
-from scripts.run_stop_cal_replay_t26 import NO_STOP, summarise
-from scripts.run_stop_value_t37 import CAP_DAYS, EVAL_MODE, FILL_MODE, LIVE_GATES, SimCache
-from scripts.run_tp_cal_replay_t23 import buy_entries, load_bars_signals
+from analysis.investigacion.market_regime_r2 import load_spy_bars
+from analysis.investigacion.signal_exit_delay_t219 import BASELINE as T219_BASELINE
+from analysis.investigacion.signal_exit_delay_t219 import _common_kwargs, _so_params, reproduce_t170
+from analysis.investigacion.stop_cal_replay_t26 import NO_STOP, summarise
+from analysis.investigacion.stop_value_t37 import CAP_DAYS, EVAL_MODE, FILL_MODE, LIVE_GATES, SimCache
+from analysis.investigacion.tp_cal_replay_t23 import buy_entries, load_bars_signals
+from analysis.market_regime import build_regime_series, make_entry_filter
+from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
+from analysis.scaleout_replay import CostModel
+from scripts.medir_tajada_t464 import caja_hasta_la_caida
+from scripts.precompute_pit_signals import parse_universe_file
 
 CERO, VIVO, HARNESS = "cero", "vivo", "harness"
 ANCLA_464_CAGR_PCT = 6.41  # el brazo de la cuenta en la 464, al costo del harness

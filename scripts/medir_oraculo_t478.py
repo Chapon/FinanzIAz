@@ -41,21 +41,16 @@ from analysis.harness_config import (
     artifact_window,
     costo_del_runner,
 )
-from analysis.orden_del_dia import ORDEN_ALFABETICO, ORDEN_VIVO, rank_del_orden
-from analysis.portfolio_sim import simulate_portfolio
-from analysis.scaleout_replay import ScaleOutParams
-from analysis.walkforward_power import regime_for_date
-from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_exit_policy_t170 import CHALLENGER_CELL
-from scripts.run_ranking_t21 import load_bars_signals_scores
-from scripts.run_stop_cal_replay_t26 import (
+from analysis.investigacion.exit_policy_t170 import CHALLENGER_CELL
+from analysis.investigacion.ranking_t21 import load_bars_signals_scores
+from analysis.investigacion.stop_cal_replay_t26 import (
     RANDOM_KEEP_PROB,
     RANDOM_KEEP_SEED,
     _oracle_stop_filter,
     random_stop_filter,
     summarise,
 )
-from scripts.run_stop_value_t37 import (
+from analysis.investigacion.stop_value_t37 import (
     CAP_DAYS,
     EVAL_MODE,
     FILL_MODE,
@@ -64,7 +59,12 @@ from scripts.run_stop_value_t37 import (
     SANITY_ORACLE_VS_RANDOM_DD,
     arm_params,
 )
-from scripts.run_tp_cal_replay_t23 import buy_entries
+from analysis.investigacion.tp_cal_replay_t23 import buy_entries
+from analysis.orden_del_dia import ORDEN_ALFABETICO, ORDEN_VIVO, rank_del_orden
+from analysis.portfolio_sim import simulate_portfolio
+from analysis.scaleout_replay import ScaleOutParams
+from analysis.walkforward_power import regime_for_date
+from scripts.precompute_pit_signals import parse_universe_file
 
 
 class Contador:

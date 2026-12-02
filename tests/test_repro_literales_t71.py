@@ -24,6 +24,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fuente_de_runner import leer
+
 _SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 
 # Un "esperado"/"expected" seguido de un número **literal** dentro de una f-string.
@@ -62,7 +64,7 @@ def test_ningun_runner_imprime_un_esperado_hardcodeado(runner: Path):
     """
     ofensivas = [
         f"{runner.name}:{i}: {linea.strip()[:100]}"
-        for i, linea in _lineas_de_codigo(runner.read_text(encoding="utf-8"))
+        for i, linea in _lineas_de_codigo(leer(runner))
         if _LITERAL.search(linea)
     ]
     assert not ofensivas, "esperado con literal en vez de la constante:\n  " + "\n  ".join(ofensivas)
@@ -70,7 +72,7 @@ def test_ningun_runner_imprime_un_esperado_hardcodeado(runner: Path):
 
 def test_el_t49_interpola_sus_tres_constantes():
     """Regresión puntual del caso que abrió la tarea: las tres, por nombre."""
-    texto = (_SCRIPTS / "run_prio_event_t49.py").read_text(encoding="utf-8")
+    texto = leer(_SCRIPTS / "run_prio_event_t49.py")
     for constante in ("SANITY_T45_ANALYZE", "SANITY_T45_MERGED_PRIO", "SANITY_T33_CAGR"):
         assert f"100 * {constante}:.2f" in texto, constante
     # y los literales viejos no volvieron **como código** (el comentario del arreglo
@@ -84,7 +86,7 @@ def test_los_docstrings_de_los_runners_no_fijan_el_numero_re_anclado():
     """`run_rank_neutral_t39` fijaba el 1.97% en su docstring de cabecera. Un
     docstring que repite una constante re-anclable caduca igual que un `print`,
     sólo que sin que nadie lo corra."""
-    texto = (_SCRIPTS / "run_rank_neutral_t39.py").read_text(encoding="utf-8")
+    texto = leer(_SCRIPTS / "run_rank_neutral_t39.py")
     cabecera = texto.split('"""')[1]
     assert "1.97%" not in cabecera
     assert "SANITY_T33_CAGR" in cabecera  # nombra la constante, no el valor

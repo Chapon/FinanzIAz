@@ -53,6 +53,17 @@ from analysis.harness_config import (
     artifact_window,
     reproduction_check,
 )
+
+# Lo que este runner le presta a otros vive en analysis/investigacion/ (tarea 462);
+# se re-exporta para que ``from scripts.run_rank_neutral_t39 import ...`` siga andando.
+from analysis.investigacion.rank_neutral_t39 import aligned_daily, policy_series
+from analysis.investigacion.ranking_t21 import (
+    load_bars_signals_scores,
+    precompute_realized,
+    summarise,
+    trade_overlap,
+)
+from analysis.investigacion.tp_cal_replay_t23 import buy_entries
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.rank_policy import fixed_rank, neutral_rank
 from analysis.scaleout_replay import CostModel, ScaleOutParams
@@ -68,13 +79,6 @@ from analysis.walkforward_power import (
     regime_window_returns,
 )
 from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_ranking_t21 import (
-    load_bars_signals_scores,
-    precompute_realized,
-    summarise,
-    trade_overlap,
-)
-from scripts.run_tp_cal_replay_t23 import buy_entries
 
 # ── §3 — población y config congeladas ───────────────────────────────────────
 CAP_DAYS = 250  # lección T13 §2 (el engine no tiene tope de tenencia)
@@ -145,53 +149,6 @@ def build_arms(score_by, realized, *, n_seeds: int = N_SEEDS) -> dict:
 
 
 # ── Series diarias ───────────────────────────────────────────────────────────
-
-
-def aligned_daily(results: dict[str, PortfolioResult], arms: list[str]) -> dict[str, list[tuple[str, float]]]:
-    """``{brazo: [(fecha, retorno_diario)]}`` sobre el calendario **unión**.
-
-    Misma mecánica que ``run_tp_cal_replay_t23.aligned_returns`` (forward-fill de
-    la equity y mismo guard de ``filled[i-1] > 0``), pero conservando la fecha —
-    que es lo que necesita el retorno por ventana de régimen del C5. El test
-    ``test_aligned_daily_coincide_con_aligned_returns`` fija esa equivalencia.
-    """
-    eq_by: dict[str, dict[str, float]] = {}
-    cal: set[str] = set()
-    for name in arms:
-        d = {dt: v for dt, v in results[name].equity_curve}
-        eq_by[name] = d
-        cal |= set(d)
-    dates = sorted(cal)
-    out: dict[str, list[tuple[str, float]]] = {}
-    for name in arms:
-        d = eq_by[name]
-        last = results[name].initial_capital
-        filled: list[float] = []
-        for dt in dates:
-            if dt in d:
-                last = d[dt]
-            filled.append(last)
-        out[name] = [
-            (dates[i], filled[i] / filled[i - 1] - 1.0) for i in range(1, len(filled)) if filled[i - 1] > 0
-        ]
-    return out
-
-
-def policy_series(daily: dict[str, list[tuple[str, float]]], names: list[str]) -> list[tuple[str, float]]:
-    """Serie diaria **promedio de las semillas** — el retorno esperado de la política (§4.1).
-
-    Promediar sobre semillas saca el ruido de la realización, que es exactamente
-    lo que hundió a C3 en la T21 (allá el Δ mezclaba el déficit del score con la
-    suerte del alfabético).
-    """
-    if not names:
-        return []
-    series = [daily[n] for n in names]
-    n = min(len(s) for s in series)
-    out: list[tuple[str, float]] = []
-    for i in range(n):
-        out.append((series[0][i][0], statistics.fmean(s[i][1] for s in series)))
-    return out
 
 
 # ── §4.2 — dónde cae el score dentro del bracket de persistencia ─────────────

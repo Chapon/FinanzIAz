@@ -63,14 +63,12 @@ from typing import Any
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE.parent))
 
+from analysis.exit_replay import max_drawdown
 from analysis.harness_config import (
     COSTO_HARNESS,
     COSTO_VIVO,
     COSTOS_DEL_RUNNER,
-    LIVE_HARD_STOP_ENABLED,
     LIVE_MAX_POSITIONS,
-    LIVE_STOP_MULT,
-    LIVE_TRAIL_MULT,
     LIVE_UNIVERSE_FILE,
     POPULATION_LIVE_ACCT2,
     REPRO_OK,
@@ -84,21 +82,30 @@ from analysis.harness_config import (
     costo_del_runner,
     reproduction_check,
 )
-from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
-from analysis.risk_sizing import cagr
-from analysis.ruin_injection import ticker_years
-from analysis.scaleout_replay import ScaleOutParams
-from analysis.walkforward_power import paired_block_bootstrap, regime_for_date
-from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_rank_neutral_t39 import aligned_daily
-from scripts.run_stop_cal_replay_t26 import (
-    NO_STOP,
+
+# Lo que este runner le presta a otros vive en analysis/investigacion/ (tarea 462);
+# se re-exporta para que ``from scripts.run_exit_policy_t170 import ...`` siga andando.
+from analysis.investigacion.exit_policy_t170 import (
+    BOOT_BLOCK,
+    BOOT_RESAMPLES,
+    BOOT_SEED,
+    CHALLENGER_CELL,
+    D1_MIN_DCAGR_OOS,
+    D2_MIN_FOLDS,
+    D3_TAIL_TOL_PTS,
+    D5_DD_TOL,
+    POLICY_ARM,
+    POLICY_CELL,
+    arm_fingerprint,
+)
+from analysis.investigacion.rank_neutral_t39 import aligned_daily
+from analysis.investigacion.stop_cal_replay_t26 import (
     RANDOM_KEEP_PROB,
     _oracle_stop_filter,
     random_stop_filter,
     summarise,
 )
-from scripts.run_stop_value_t37 import (
+from analysis.investigacion.stop_value_t37 import (
     CAP_DAYS,
     EVAL_MODE,
     FILL_MODE,
@@ -116,67 +123,20 @@ from scripts.run_stop_value_t37 import (
     arm_params,
     entries_between,
     grid_cells,
-    max_drawdown,
     tail_stats,
 )
-from scripts.run_tp_cal_replay_t23 import buy_entries, load_bars_signals
+from analysis.investigacion.tp_cal_replay_t23 import buy_entries, load_bars_signals
+from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
+from analysis.risk_sizing import cagr
+from analysis.ruin_injection import ticker_years
+from analysis.scaleout_replay import ScaleOutParams
+from analysis.walkforward_power import paired_block_bootstrap, regime_for_date
+from scripts.precompute_pit_signals import parse_universe_file
 
-# ── Los dos brazos del gate (CONGELADOS — §3 del pre-registro) ───────────────
-# Se eligen por PROCEDENCIA, no por su número: uno es lo que corre hoy en la cuenta 2 y
-# el otro es lo que tenía evidencia antes del 2026-08-27. No se agrega, saca ni re-nombra
-# ninguno después de congelar.
-#
-# **La celda de la política se DERIVA de los espejos, no se clava** (regla de la tarea 134,
-# y el guard me cazó clavándola). Acá decía `(NO_STOP, 2.0)`, que hoy es correcto y habría
-# quedado viejo exactamente como el rótulo que la **169** acaba de arreglar: si Chapa mueve
-# la política, el brazo la sigue, y `test_los_espejos_siguen_al_settings_VIVO` (tarea 130)
-# mantiene los espejos honestos contra el `settings.json`.
-POLICY_CELL = ((LIVE_STOP_MULT if LIVE_HARD_STOP_ENABLED else NO_STOP), LIVE_TRAIL_MULT)
-CHALLENGER_CELL = (2.0, 2.0)  # `s2.0_t2.0` — la que tenía evidencia antes del 2026-08-27
-POLICY_ARM = arm_name(*POLICY_CELL)
 CHALLENGER_ARM = arm_name(*CHALLENGER_CELL)
 
-# ── Umbrales (CONGELADOS — son los del T37, sin tocar uno) ───────────────────
-D1_MIN_DCAGR_OOS = 0.0100  # ≥ +1.00 pp
-D2_MIN_FOLDS = 4  # de 5
-D3_TAIL_TOL_PTS = 2.00  # Δ(peor) y Δ(p1) ≥ −2.00 pp
-D5_DD_TOL = 0.0100  # maxDD ≤ vivo +1.00 pp
-
-BOOT_BLOCK = 20
-BOOT_RESAMPLES = 2000
-BOOT_SEED = 12345
 
 _CACHE = SimCache(None, None)
-
-
-def arm_fingerprint(kw: dict) -> str:
-    """Huella de **lo que el brazo computa**, para que entre en la clave de cache.
-
-    El tag de las simulaciones identificaba al brazo por **nombre**, y eso tiene un
-    agujero en el que me caí: al corregir sobre qué celda se montan los brazos de sanity
-    (el `stop_filter` sólo gatea el stop duro, así que montados sobre el stop **apagado**
-    eran un no-op), el nombre siguió siendo `ORACULO_STOP` y la corrida **reusó el
-    resultado viejo del cache** — salió `ΔCAGR +0.00` y la corrida quedó inválida por un
-    brazo que ya estaba arreglado.
-
-    Es textual lo que el T37 dice de su propio tag: *«un cache que sobrevive a un cambio de
-    config es un bug de reproducibilidad, no una optimización»*. Acá la clave pasa a
-    incluir los multiplicadores, los modos y **qué filtro** se le puso.
-    """
-    a = kw["atr_p"]
-    sf = kw.get("stop_filter")
-    if sf is None:
-        sf_id = "-"
-    else:
-        # El closure de `random_stop_filter` no expone su tasa, así que se agrega explícita:
-        # dos controles con distinta `keep_prob` son dos cómputos distintos.
-        sf_id = getattr(sf, "__qualname__", type(sf).__name__).split(".")[0]
-        if sf_id == "random_stop_filter":
-            sf_id += f"@{RANDOM_KEEP_PROB}"
-    return (
-        f"s{a.stop_mult:g}|t{a.trail_mult:g}|{kw['eval_mode']}|{kw['fill_mode']}"
-        f"|g{int(kw['live_gates'])}|{sf_id}"
-    )
 
 
 def _sim(tag: str, entries, bars_by, sigs_by, **kw) -> PortfolioResult:

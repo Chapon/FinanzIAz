@@ -34,6 +34,7 @@ import ast
 from pathlib import Path
 
 import analysis.harness_config as hc
+from tests.fuente_de_runner import leer
 
 _SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 
@@ -48,7 +49,7 @@ PERMITIDOS: dict[str, str] = {
 def _live_definidos(path: Path) -> list[str]:
     """Los ``LIVE_*`` asignados **a nivel de módulo** en un script, por AST."""
     try:
-        arbol = ast.parse(path.read_text(encoding="utf-8"))
+        arbol = ast.parse(leer(path))
     except SyntaxError:  # pragma: no cover — un script roto ya lo caza la suite
         return []
     out = []
@@ -113,7 +114,7 @@ def test_los_cuatro_runners_siguen_declarando_su_baseline():
         "run_stop_price_replay_t26b.py": ("BASELINE_STOP_MULT",),
     }
     for nombre, constantes in esperados.items():
-        txt = (_SCRIPTS / nombre).read_text(encoding="utf-8")
+        txt = leer(_SCRIPTS / nombre)
         for c in constantes:
             assert f"{c} = " in txt, f"{nombre} perdió {c}"
 

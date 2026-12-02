@@ -35,6 +35,7 @@ from typing import NamedTuple
 import pytest
 
 from scripts.baseline_metrics import NoLiveAccount, resolve_account_id
+from tests.fuente_de_runner import leer
 
 _SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 
@@ -227,7 +228,7 @@ def _defaults_de_cuenta(path: Path, raiz: Path | None = None) -> list[DefaultDeC
     """
     raiz = raiz if raiz is not None else _ROOT
     try:
-        arbol = ast.parse(path.read_text(encoding="utf-8"))
+        arbol = ast.parse(leer(path))
     except SyntaxError:  # pragma: no cover — un script roto ya lo caza la suite
         return []
     out: list[DefaultDeCuenta] = []
@@ -443,7 +444,7 @@ def test_el_validador_del_screen_resuelve_contra_is_active():
     assert all(d.valor is None for d in defaults), (
         f"el default tiene que ser None y resolverse contra is_active: {defaults}"
     )
-    assert "resolve_account_id(" in py.read_text(encoding="utf-8")
+    assert "resolve_account_id(" in leer(py)
 
 
 def test_los_siete_runners_declaran_el_flag_y_lo_resuelven():
@@ -466,6 +467,6 @@ def test_los_siete_runners_declaran_el_flag_y_lo_resuelven():
         py = _SCRIPTS / nombre
         assert py.exists(), f"{nombre} desapareció — actualizá esta lista si fue a propósito"
         assert _defaults_de_cuenta(py), f"{nombre} dejó de declarar --account"
-        assert "resolve_account_id(" in py.read_text(encoding="utf-8"), (
+        assert "resolve_account_id(" in leer(py), (
             f"{nombre} declara --account pero no lo resuelve contra `is_active` (tarea 99)"
         )

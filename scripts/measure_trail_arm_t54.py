@@ -63,13 +63,13 @@ from analysis.harness_config import (
     announce_signal_store,
     artifact_window,
 )
+from analysis.investigacion.ranking_t21 import summarise
+from analysis.investigacion.stop_cal_replay_t26 import NO_STOP
+from analysis.investigacion.tp_cal_replay_t23 import buy_entries, load_bars_signals
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.scaleout_replay import CostModel, ScaleOutParams
 from analysis.walkforward_power import regime_for_date
 from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_ranking_t21 import summarise
-from scripts.run_stop_cal_replay_t26 import NO_STOP
-from scripts.run_tp_cal_replay_t23 import buy_entries, load_bars_signals
 
 # La config de la cuenta viva, la misma de la 37/51 (touch/decision/live_gates).
 EVAL_MODE = "touch"

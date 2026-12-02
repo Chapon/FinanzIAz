@@ -52,18 +52,18 @@ from analysis.harness_config import (
     live_cost_model,
     universe_fingerprint,
 )
+from analysis.investigacion.activo_pasivo_t456 import OOS_DESDE, OOS_HASTA, cortar, metricas
+from analysis.investigacion.market_regime_r2 import load_spy_bars
+from analysis.investigacion.ranking_t21 import load_bars_signals_scores
+from analysis.investigacion.signal_exit_delay_t219 import BASELINE as T219_BASELINE
+from analysis.investigacion.signal_exit_delay_t219 import _common_kwargs, _so_params
+from analysis.investigacion.stop_cal_replay_t26 import NO_STOP
+from analysis.investigacion.stop_value_t37 import CAP_DAYS, EVAL_MODE, FILL_MODE, LIVE_GATES, SimCache
+from analysis.investigacion.tp_cal_replay_t23 import buy_entries
 from analysis.market_regime import build_regime_series, make_entry_filter
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.risk_sizing import cagr
 from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_activo_pasivo_t456 import OOS_DESDE, OOS_HASTA, cortar, metricas
-from scripts.run_market_regime_r2 import load_spy_bars
-from scripts.run_ranking_t21 import load_bars_signals_scores
-from scripts.run_signal_exit_delay_t219 import BASELINE as T219_BASELINE
-from scripts.run_signal_exit_delay_t219 import _common_kwargs, _so_params
-from scripts.run_stop_cal_replay_t26 import NO_STOP
-from scripts.run_stop_value_t37 import CAP_DAYS, EVAL_MODE, FILL_MODE, LIVE_GATES, SimCache
-from scripts.run_tp_cal_replay_t23 import buy_entries
 
 MARCOS = ("gates_5_5b", "mas_gate_6", "cuenta")
 ORDENES = ("alfabetico", "vivo")

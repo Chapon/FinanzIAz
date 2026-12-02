@@ -51,6 +51,7 @@ from analysis.harness_config import (
     POPULATION_LIVE_ACCT2,
     REPRO_OK,
     WINDOW_LIVE,
+    CacheDirBusy,
     EffectivePopulation,
     SignalStoreGapError,
     StaleArtifactError,
@@ -63,6 +64,12 @@ from analysis.harness_config import (
     effective_population,
     reproduction_check,
 )
+from analysis.investigacion.event_timestop_t51 import dose_response, regime_pooled
+from analysis.investigacion.rank_neutral_t39 import aligned_daily
+from analysis.investigacion.ranking_t21 import summarise, trade_overlap
+from analysis.investigacion.stop_cal_replay_t26 import NO_STOP
+from analysis.investigacion.stop_value_t37 import SimCache, _prev_day, entries_between
+from analysis.investigacion.tp_cal_replay_t23 import buy_entries, load_bars_signals
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.risk_sizing import cagr
 from analysis.scaleout_replay import CostModel, ScaleOutParams
@@ -72,17 +79,6 @@ from analysis.walkforward_power import (
 )
 from scripts.measure_trail_arm_t54 import trade_excess_atrs
 from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_event_timestop_t51 import (
-    _prev_day,
-    dose_response,
-    entries_between,
-    regime_pooled,
-)
-from scripts.run_rank_neutral_t39 import aligned_daily
-from scripts.run_ranking_t21 import summarise, trade_overlap
-from scripts.run_stop_cal_replay_t26 import NO_STOP
-from scripts.run_stop_value_t37 import CacheDirBusy, SimCache
-from scripts.run_tp_cal_replay_t23 import buy_entries, load_bars_signals
 
 # ── Config congelada (§3) ────────────────────────────────────────────────────
 

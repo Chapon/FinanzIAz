@@ -84,6 +84,7 @@ from analysis.harness_config import (
     reproduction_check,
     stale_artifacts,
 )
+from tests.fuente_de_runner import leer
 
 _REPO = Path(__file__).resolve().parent.parent
 
@@ -109,7 +110,7 @@ def _llama_a(path: Path, nombre: str) -> bool:
     assert de texto acusó a la prosa que **citaba** el defecto arreglado.
     """
     try:
-        arbol = ast.parse(path.read_text(encoding="utf-8"))
+        arbol = ast.parse(leer(path))
     except SyntaxError:  # pragma: no cover — un script roto ya lo caza la suite
         return False
     for n in ast.walk(arbol):
@@ -384,7 +385,7 @@ def test_mut_un_runner_nuevo_que_simula_cartera_ENTRA_a_la_poblacion(tmp_path, m
 def test_runner_defaults_to_the_live_slot_count(script):
     """El defecto que esta tarea arregla: siete harness con ``default=5`` heredado
     de una cuenta pausada. Si alguien vuelve a clavar un literal, esto falla."""
-    txt = (_REPO / "scripts" / script).read_text(encoding="utf-8")
+    txt = leer(_REPO / "scripts" / script)
     assert '"--max-positions", type=int, default=LIVE_MAX_POSITIONS' in txt
     assert '"--max-positions", type=int, default=5' not in txt
 
@@ -395,7 +396,7 @@ def test_runner_announces_its_config(script):
     # exige es que el runner **declare su config**, no cómo quedó envuelta la
     # llamada. Con el substring, `ruff format` partiendo `announce(` en varias
     # líneas rompía diez runners sin que ninguno dejara de declarar nada (tarea 65).
-    txt = (_REPO / "scripts" / script).read_text(encoding="utf-8")
+    txt = leer(_REPO / "scripts" / script)
     assert re.search(r"announce\(\s*args\.max_positions", txt), (
         f"{script} dejó de declarar su config con announce(args.max_positions, …)"
     )
@@ -408,7 +409,7 @@ def _fill_modes_pasados(path: Path) -> list[str]:
     docstring para explicar por qué no lo usan.
     """
     try:
-        arbol = ast.parse(path.read_text(encoding="utf-8"))
+        arbol = ast.parse(leer(path))
     except SyntaxError:  # pragma: no cover
         return []
     return [
@@ -438,7 +439,7 @@ def test_ningun_runner_corre_con_el_fill_LEGACY(script):
     * nadie puede pasarlo a mano.
     """
     path = _REPO / "scripts" / script
-    txt = path.read_text(encoding="utf-8")
+    txt = leer(path)
 
     if '"--fill-mode"' in txt:
         assert f"default={LEGACY_FILL_MODE!r}" not in txt
@@ -464,7 +465,7 @@ GATE_RUNNERS = (
 def test_live_gates_flag_is_off_by_default(script):
     """El default OFF es lo que hace que agregar el flag no cambie ningún veredicto
     publicado — mismo patrón que ``eval_mode`` (26b) y ``fill_mode`` (33)."""
-    txt = (_REPO / "scripts" / script).read_text(encoding="utf-8")
+    txt = leer(_REPO / "scripts" / script)
     assert '"--live-gates"' in txt
     # `action="store_true"` ⇒ default False. Un `default=True` seria un cambio de
     # comportamiento para todo lo publicado, silencioso.
@@ -483,7 +484,7 @@ def test_live_gates_reaches_BOTH_the_sim_and_the_banner(script):
     Por AST y no por grep: `ruff format` parte las llamadas en varias lineas y un
     substring literal se rompe sin que nada deje de estar cableado (leccion de la 65).
     """
-    txt = (_REPO / "scripts" / script).read_text(encoding="utf-8")
+    txt = leer(_REPO / "scripts" / script)
     pasado = [
         nodo
         for nodo in ast.walk(ast.parse(txt))
@@ -815,7 +816,7 @@ def test_every_runner_anchors_to_a_window_that_declares_its_universe():
     propósito** — dejarlo como alias habría dejado pasar la elección equivocada en
     silencio, que es justo el modo de falla."""
     for script in sorted((_REPO / "scripts").glob("run_*.py")):
-        txt = script.read_text(encoding="utf-8")
+        txt = leer(script)
         assert "WINDOW_REFRESH_2026_08_09" not in txt, script.name
 
 
@@ -962,7 +963,7 @@ def test_a_runner_with_live_anchors_declares_its_population(script):
     """Regresión del barrido de la 52: un runner que ancla contra un número
     publicado tiene que declarar **sobre qué población** se midió ese número. Sin
     ``measured_over`` el chequeo vuelve a ser ciego a la muestra."""
-    txt = (_REPO / "scripts" / script).read_text(encoding="utf-8")
+    txt = leer(_REPO / "scripts" / script)
     assert txt.count("reproduction_check(") == txt.count("measured_over="), script
     assert txt.count("reproduction_check(") == txt.count("population="), script
 
@@ -1069,7 +1070,7 @@ def test_the_grid_runner_declares_its_grid_population():
     tiene que **declararla**, igual que declara ventana (48) y población (52). Sin
     esto el instrumento existe pero no lo llama nadie, que es exactamente cómo la
     51 llegó a correr dos brazos inertes."""
-    txt = (_REPO / "scripts" / "run_event_timestop_t51.py").read_text(encoding="utf-8")
+    txt = leer(_REPO / "scripts" / "run_event_timestop_t51.py")
     assert "announce_grid(" in txt
 
 
@@ -1187,7 +1188,7 @@ def test_the_exit_runner_declares_its_effective_population():
     """Regresión del cableado de la 62, con el mismo criterio que la 58: si el
     instrumento existe pero no lo llama nadie, la próxima corrida vuelve a publicar
     la cota superior como si fuera la muestra."""
-    txt = (_REPO / "scripts" / "run_trail_arm_t54.py").read_text(encoding="utf-8")
+    txt = leer(_REPO / "scripts" / "run_trail_arm_t54.py")
     assert "announce_effective(" in txt
     assert '"effective_population": eff_pop.as_dict()' in txt
 
@@ -1467,7 +1468,7 @@ def _scripts_que_leen_el_cohorte() -> list[tuple[str, str]]:
     for p in sorted((_REPO / "scripts").glob("*.py")):
         if p.name in _NO_LE_CORRESPONDE_EL_GUARD:
             continue
-        txt = p.read_text(encoding="utf-8")
+        txt = leer(p)
         if _re.search(r"load_bars_signals|load_bars_and_signals|parquet_cache\.read|artifact_window\(", txt):
             out.append((p.name, txt))
     return out
@@ -1652,7 +1653,7 @@ def test_los_runners_espaciados_declaran_su_spacing(script):
     (El T7 tambien espacia y **no** esta en esta lista a proposito: no llama a
     `announce` — no simula cartera, replaya por trade. Es la tarea 116.)
     """
-    txt = (_REPO / "scripts" / script).read_text(encoding="utf-8")
+    txt = leer(_REPO / "scripts" / script)
     pasado = [
         nodo
         for nodo in ast.walk(ast.parse(txt))
@@ -1718,7 +1719,7 @@ def test_el_banner_sin_cartera_no_miente_con_un_max_positions_inventado():
 def test_el_T7_usa_el_anuncio_sin_cartera():
     """Fijado por AST: si alguien vuelve a dejarlo imprimiendo dos prints sueltos,
     el T7 vuelve a no declarar nada."""
-    txt = (_REPO / "scripts" / "run_scaleout_replay_t7.py").read_text(encoding="utf-8")
+    txt = leer(_REPO / "scripts" / "run_scaleout_replay_t7.py")
     llamadas = [
         n
         for n in ast.walk(ast.parse(txt))
@@ -1825,7 +1826,7 @@ def test_los_tres_measure_declaran_el_cohorte_historico(script):
     """Los tres leen una población más ancha que el universo vivo. Si alguno deja de
     declararlo, vuelve a abortar por default y a correrse con `--allow-stale-artifacts`,
     que es apagar el guard entero en vez de reclasificar un caso."""
-    txt = (_REPO / "scripts" / script).read_text(encoding="utf-8")
+    txt = leer(_REPO / "scripts" / script)
     pasado = [
         n
         for n in ast.walk(ast.parse(txt))

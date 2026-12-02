@@ -32,11 +32,9 @@ import argparse
 import json
 import statistics
 import sys
-from collections.abc import Mapping
 from datetime import datetime, timezone
-from itertools import pairwise
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any
 
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE.parent))
@@ -50,6 +48,7 @@ from analysis.harness_config import (
     POPULATION_LIVE_ACCT2,
     REPRO_OK,
     WINDOW_LIVE,
+    CacheDirBusy,
     SignalStoreGapError,
     StaleArtifactError,
     announce,
@@ -59,40 +58,57 @@ from analysis.harness_config import (
     artifact_window,
     reproduction_check,
 )
-from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
-from analysis.rank_policy import rate_matched_priority
-from analysis.risk_sizing import cagr
-from analysis.scaleout_replay import CostModel, ScaleOutParams
-from analysis.walkforward_power import (
-    STRESS_REGIMES,
-    paired_block_bootstrap,
-    regime_for_date,
+from analysis.investigacion.anomaly_replay_t11b import _pct, load_bars_signals_volume
+
+# Lo que este runner le presta a otros vive en analysis/investigacion/ (tarea 462);
+# se re-exporta para que ``from scripts.run_event_timestop_t51 import ...`` siga andando.
+from analysis.investigacion.event_timestop_t51 import (
+    KILL_REGIME_TOL_PTS as KILL_REGIME_TOL_PTS,
 )
-from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_anom_profile_t45 import _delta_samples_pooled, per_trade_pts
-from scripts.run_anomaly_replay_t11b import _pct, load_bars_signals_volume
-from scripts.run_prio_event_t49 import (
-    candidates_by_date,
-    count_by_date,
-    keys_of,
-    restrict_to_pool,
+from analysis.investigacion.event_timestop_t51 import (
+    NEIGHBOUR_SHARE as NEIGHBOUR_SHARE,
 )
-from scripts.run_rank_neutral_t39 import aligned_daily
-from scripts.run_ranking_t21 import (
+from analysis.investigacion.event_timestop_t51 import (
+    POOLED as POOLED,
+)
+from analysis.investigacion.event_timestop_t51 import (
+    REGIME_RESAMPLES as REGIME_RESAMPLES,
+)
+from analysis.investigacion.event_timestop_t51 import (
+    REGIME_SEED as REGIME_SEED,
+)
+from analysis.investigacion.event_timestop_t51 import (
+    STRESS_NAMES as STRESS_NAMES,
+)
+from analysis.investigacion.event_timestop_t51 import (
+    UNIMODAL_TOL as UNIMODAL_TOL,
+)
+from analysis.investigacion.event_timestop_t51 import (
+    _GridKey as _GridKey,
+)
+from analysis.investigacion.event_timestop_t51 import (
+    dose_response,
+    regime_pooled,
+)
+from analysis.investigacion.prio_event_t49 import candidates_by_date, count_by_date, keys_of, restrict_to_pool
+from analysis.investigacion.rank_neutral_t39 import aligned_daily
+from analysis.investigacion.ranking_t21 import (
     load_bars_signals_scores,
     precompute_realized,
     summarise,
     trade_overlap,
 )
-from scripts.run_regime_power_t46 import _summarise_samples
-from scripts.run_stop_value_t37 import (
-    BudgetExhausted,
-    CacheDirBusy,
-    SimCache,
-    _prev_day,
-    entries_between,
+from analysis.investigacion.stop_value_t37 import BudgetExhausted, SimCache, _prev_day, entries_between
+from analysis.investigacion.tp_cal_replay_t23 import buy_entries
+from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
+from analysis.rank_policy import rate_matched_priority
+from analysis.risk_sizing import cagr
+from analysis.scaleout_replay import CostModel, ScaleOutParams
+from analysis.walkforward_power import (
+    paired_block_bootstrap,
+    regime_for_date,
 )
-from scripts.run_tp_cal_replay_t23 import buy_entries
+from scripts.precompute_pit_signals import parse_universe_file
 
 # ── §3 — población y config CONGELADAS ───────────────────────────────────────
 BASE_CAP = 250  # la tenencia del engine: sin tope efectivo
@@ -117,9 +133,6 @@ KILL_MIN_DCAGR = 0.0050  # C1: ≥ +0.50 pp sobre B_base
 KILL_DD_TOL = 0.0300  # C3: maxDD ≤ base + 3.00 pp
 KILL_CONTROL_PCTILE = 95  # C2: > p95 de las 20 semillas
 KILL_A_OVER_B = 0.0050  # C9: A − B ≥ +0.50 pp
-UNIMODAL_TOL = 0.0020  # C6: ±0.20 pp no cuenta como cambio de dirección
-NEIGHBOUR_SHARE = 0.50  # C6: los vecinos conservan ≥50% del ΔCAGR de N*
-KILL_REGIME_TOL_PTS = -1.00  # C8: el IC95% no entero por debajo de −1.00 pt
 SENS_MAX_POSITIONS = 5  # C7
 
 # ── §5 — sanity del instrumento ──────────────────────────────────────────────
@@ -140,8 +153,6 @@ REPRO_TOL = 0.0005
 BOOT_BLOCK = 20
 BOOT_RESAMPLES = 2000
 BOOT_SEED = 12345
-REGIME_RESAMPLES = 2000
-REGIME_SEED = 777
 
 # §6 — el walk-forward que elige N* (los folds de la T37).
 FOLDS: tuple[tuple[str, str, str], ...] = (
@@ -152,8 +163,6 @@ FOLDS: tuple[tuple[str, str, str], ...] = (
     ("2024-08-01", "2025-08-01", "2026-07-31"),
 )
 
-STRESS_NAMES = tuple(r.name for r in STRESS_REGIMES)
-POOLED = "stress_POOLED"
 
 _CACHE = SimCache(None, None)
 
@@ -239,49 +248,6 @@ def population_share(base_res: PortfolioResult, n: int, keys: set[tuple[str, str
 
 
 # ── §4 — dosis-respuesta ─────────────────────────────────────────────────────
-
-
-_GridKey = TypeVar("_GridKey", int, float)
-
-
-def dose_response(deltas: Mapping[_GridKey, float], n_star: _GridKey) -> dict:
-    """C6: la curva ΔCAGR vs N tiene que ser **unimodal** y sin **pico aislado**.
-
-    Unimodal con tolerancia: un tramo con |Δ| ≤ ``UNIMODAL_TOL`` no cuenta como
-    cambio de dirección. Sin pico aislado: los vecinos de ``N*`` en la grilla
-    conservan ≥``NEIGHBOUR_SHARE`` del ΔCAGR de ``N*``.
-    """
-    ns = sorted(deltas)
-    seq = [deltas[n] for n in ns]
-    dirs = []
-    for a, b in pairwise(seq):
-        d = b - a
-        dirs.append(0 if abs(d) <= UNIMODAL_TOL else (1 if d > 0 else -1))
-    nz = [d for d in dirs if d != 0]
-    changes = sum(1 for a, b in pairwise(nz) if a != b)
-    unimodal = changes <= 1
-
-    i = ns.index(n_star)
-    neigh = [ns[j] for j in (i - 1, i + 1) if 0 <= j < len(ns)]
-    peak = deltas[n_star]
-    if peak <= 0.0:
-        # Sin efecto positivo que sostener no hay nada que llamar dosis-respuesta.
-        no_isolated = False
-        kept = 0.0
-    else:
-        kept = min((deltas[m] / peak) for m in neigh) if neigh else 0.0
-        no_isolated = bool(neigh) and kept >= NEIGHBOUR_SHARE
-
-    return {
-        "n_star": n_star,
-        "deltas": {str(n): deltas[n] for n in ns},
-        "directions": dirs,
-        "direction_changes": changes,
-        "unimodal": unimodal,
-        "neighbour_kept": kept,
-        "no_isolated_peak": no_isolated,
-        "passes": bool(unimodal and no_isolated),
-    }
 
 
 # ── §6 — regla de decisión ───────────────────────────────────────────────────
@@ -530,32 +496,6 @@ def walk_forward(entries, bars_by, sigs_by, common: dict, caps_of: dict, *, tag:
 
 
 # ── §6 C8 — régimen con potencia ─────────────────────────────────────────────
-
-
-def regime_pooled(base_res: PortfolioResult, cand_res: PortfolioResult) -> dict:
-    """Δ pts/trade contra el baseline en el **agregado** de las tres ventanas de
-    stress, con IC95% por bootstrap (el §4 de la 46, como lo usó la 45)."""
-    pb, pc = per_trade_pts(base_res), per_trade_pts(cand_res)
-    xs = [v for r in STRESS_NAMES for v in pb.get(r, [])]
-    ys = [v for r in STRESS_NAMES for v in pc.get(r, [])]
-    if not xs or not ys:
-        return {
-            "passes": False,
-            "n_base": len(xs),
-            "n_cand": len(ys),
-            "reason": "sin trades en las ventanas de stress",
-        }
-    observed = statistics.fmean(ys) - statistics.fmean(xs)
-    samples = _delta_samples_pooled(xs, ys, n_resamples=REGIME_RESAMPLES, seed=REGIME_SEED)
-    summ = _summarise_samples(samples, observed)
-    ci_high = summ.get("ci_high", observed)
-    return {
-        **summ,
-        "n_base": len(xs),
-        "n_cand": len(ys),
-        "pooled": POOLED,
-        "passes": bool(ci_high >= KILL_REGIME_TOL_PTS),
-    }
 
 
 # ── Main ─────────────────────────────────────────────────────────────────────

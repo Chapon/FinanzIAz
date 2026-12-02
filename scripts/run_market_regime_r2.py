@@ -50,12 +50,16 @@ from analysis.harness_config import (
     announce_spy_coverage,
     artifact_window,
 )
+
+# Lo que este runner le presta a otros vive en analysis/investigacion/ (tarea 462);
+# se re-exporta para que ``from scripts.run_market_regime_r2 import ...`` siga andando.
+from analysis.investigacion.market_regime_r2 import check_exit_invariant, load_spy_bars
+from analysis.investigacion.scaleout_replay_t7 import build_entries, load_bars_and_signals
 from analysis.market_regime import build_regime_series, make_entry_filter
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.scaleout_replay import CostModel, ScaleOutParams
 from analysis.walkforward_power import STRESS_REGIMES, regime_for_date
 from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_scaleout_replay_t7 import build_entries, load_bars_and_signals
 
 # Cohorte legacy **congelado**: es la población del veredicto publicado, no un
 # default que se pueda actualizar (tarea 158 lo hizo explícito por símbolo).
@@ -75,23 +79,6 @@ BASELINE_ARM = "B0_baseline"
 KILL_MIN_PL_PTS = 1.5  # OR: mejora de P/L
 KILL_MIN_DD_RELIEF = 0.20  # OR: reduccion relativa de max DD en stress
 KILL_MAX_NORMAL_COST = 1.0  # AND: tope de recorte en ventanas normales
-
-
-def load_spy_bars(period: str = "10y"):
-    from data import parquet_cache
-
-    df = parquet_cache.read("SPY", period, "1d", None)
-    if df is None or df.empty:
-        return None
-    df = df.sort_index()
-    bars = []
-    for ts, row in df.iterrows():
-        try:
-            o, h, lo, c = (float(row["Open"]), float(row["High"]), float(row["Low"]), float(row["Close"]))
-        except (KeyError, TypeError, ValueError):
-            continue
-        bars.append((ts.strftime("%Y-%m-%d"), o, h, lo, c))
-    return bars
 
 
 def stress_window_metrics(res: PortfolioResult) -> dict:
@@ -115,24 +102,6 @@ def stress_window_metrics(res: PortfolioResult) -> dict:
             "max_dd": dd,
         }
     return out
-
-
-def check_exit_invariant(base: PortfolioResult, arm: PortfolioResult) -> tuple[bool, str]:
-    """El gate NUNCA toca exits: una posicion abierta en ambos brazos, en el mismo
-    ticker y fecha de entrada, debe salir en la misma fecha y con el mismo retorno.
-    """
-    base_by = {(t.ticker, t.entry_date): t for t in base.trades}
-    checked = mismatched = 0
-    for t in arm.trades:
-        b = base_by.get((t.ticker, t.entry_date))
-        if b is None:
-            continue
-        checked += 1
-        if b.exit_date != t.exit_date or abs(b.ret - t.ret) > 1e-9:
-            mismatched += 1
-    if mismatched:
-        return False, f"{mismatched}/{checked} posiciones con salida distinta"
-    return True, f"{checked} posiciones compartidas, todas con salida idéntica"
 
 
 def summarise(name: str, res: PortfolioResult, base: PortfolioResult | None) -> dict:

@@ -19,6 +19,7 @@ import pytest
 from analysis.harness_config import LIVE_VOL_PENALTY_COEF
 from analysis.ml_signals import VOL_PENALTY_COEF_DEFAULT, _vol_penalty_coef
 from config.settings_manager import DEFAULTS, SCHEMA, settings
+from tests.fuente_de_runner import leer
 
 
 def test_el_default_NO_cambia_el_comportamiento():
@@ -90,9 +91,7 @@ def test_el_harness_de_la_T21_NO_duplica_el_coeficiente():
     from scripts.run_ranking_t21 import VOL_PENALTY_COEF
 
     assert VOL_PENALTY_COEF == LIVE_VOL_PENALTY_COEF
-    src = (Path(__file__).resolve().parent.parent / "scripts" / "run_ranking_t21.py").read_text(
-        encoding="utf-8"
-    )
+    src = leer(Path(__file__).resolve().parent.parent / "scripts" / "run_ranking_t21.py")
     assert "VOL_PENALTY_COEF = 0.08" not in src, "volvio el literal duplicado"
 
 

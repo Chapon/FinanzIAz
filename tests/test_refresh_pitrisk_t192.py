@@ -36,6 +36,7 @@ from pathlib import Path
 import pytest
 
 import analysis.harness_config as hc
+from tests.fuente_de_runner import leer
 
 _REPO = Path(__file__).resolve().parent.parent
 _REFRESH = _REPO / "scripts" / "refresh_cohort.py"
@@ -49,7 +50,7 @@ def productores_de_stores(scripts: Path) -> dict[str, str]:
     out: dict[str, str] = {}
     for path in sorted(scripts.glob("*.py")):
         try:
-            arbol = ast.parse(path.read_text(encoding="utf-8"))
+            arbol = ast.parse(leer(path))
         except SyntaxError:  # pragma: no cover
             continue
         for nodo in arbol.body:
@@ -75,7 +76,7 @@ def _checklist(path: Path = _REFRESH) -> str:
     Se lee por AST y no con un substring sobre el archivo entero: el docstring o un
     comentario que nombrara el script dejarían pasar un checklist que no lo nombra.
     """
-    arbol = ast.parse(path.read_text(encoding="utf-8"))
+    arbol = ast.parse(leer(path))
     for nodo in ast.walk(arbol):
         if isinstance(nodo, ast.Call) and isinstance(nodo.func, ast.Name) and nodo.func.id == "print":
             texto = "".join(

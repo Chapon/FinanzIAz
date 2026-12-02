@@ -52,6 +52,8 @@ from analysis.harness_config import (
     announce_spy_coverage,
     artifact_window,
 )
+from analysis.investigacion.market_regime_r2 import check_exit_invariant, load_spy_bars
+from analysis.investigacion.scaleout_replay_t7 import build_entries, load_bars_and_signals
 from analysis.market_regime import build_regime_series, make_entry_filter
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.risk_sizing import (
@@ -71,8 +73,6 @@ from analysis.walkforward_power import (
     regime_for_date,
 )
 from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_market_regime_r2 import check_exit_invariant, load_spy_bars
-from scripts.run_scaleout_replay_t7 import build_entries, load_bars_and_signals
 
 # Cohorte legacy **congelado**: es la población del veredicto publicado, no un
 # default que se pueda actualizar (tarea 158 lo hizo explícito por símbolo).

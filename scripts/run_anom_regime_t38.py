@@ -56,6 +56,18 @@ from analysis.harness_config import (
     announce_spy_coverage,
     artifact_window,
 )
+from analysis.investigacion.anomaly_replay_t11b import (
+    _median,
+    _month,
+    _pct,
+    load_bars_signals_volume,
+    operable_entries,
+    random_baseline,
+    regime_trade_breakdown,
+    summarise,
+)
+from analysis.investigacion.market_regime_r2 import load_spy_bars
+from analysis.investigacion.rank_neutral_t39 import aligned_daily
 from analysis.market_regime import build_regime_series, make_entry_filter
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.risk_sizing import precompute_oracle_returns
@@ -69,18 +81,6 @@ from analysis.walkforward_power import (
     regime_window_returns,
 )
 from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_anomaly_replay_t11b import (
-    _median,
-    _month,
-    _pct,
-    load_bars_signals_volume,
-    operable_entries,
-    random_baseline,
-    regime_trade_breakdown,
-    summarise,
-)
-from scripts.run_market_regime_r2 import load_spy_bars
-from scripts.run_rank_neutral_t39 import aligned_daily
 
 # ── §2/§3 — señal, brazos y config congelados ────────────────────────────────
 SIGNAL_K = 2.0  # A_k2.0_m1.5: el brazo de DECISIÓN de T11b, no su primario

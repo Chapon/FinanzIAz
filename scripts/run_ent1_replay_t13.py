@@ -52,6 +52,7 @@ from analysis.harness_config import (
     announce_signal_store,
     artifact_window,
 )
+from analysis.investigacion.tp_cal_replay_t23 import aligned_returns, buy_entries, load_bars_signals
 from analysis.meta_labeling import MAX_DAYS
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.risk_sizing import cagr, sharpe_annual
@@ -66,7 +67,6 @@ from analysis.walkforward_power import (
     regime_for_date,
 )
 from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_tp_cal_replay_t23 import aligned_returns, buy_entries, load_bars_signals
 
 # Cohorte legacy **congelado**: es la población del veredicto publicado, no un
 # default que se pueda actualizar (tarea 158 lo hizo explícito por símbolo).

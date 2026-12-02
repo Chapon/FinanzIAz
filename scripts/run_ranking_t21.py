@@ -64,9 +64,21 @@ from analysis.harness_config import (
     announce_signal_store,
     artifact_window,
 )
+
+# Lo que este runner le presta a otros vive en analysis/investigacion/ (tarea 462);
+# se re-exporta para que ``from scripts.run_ranking_t21 import ...`` siga andando.
+from analysis.investigacion.ranking_t21 import (
+    _accounting_ok as _accounting_ok,
+)
+from analysis.investigacion.ranking_t21 import (
+    load_bars_signals_scores,
+    precompute_realized,
+    summarise,
+    trade_overlap,
+)
+from analysis.investigacion.tp_cal_replay_t23 import aligned_returns, buy_entries
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
-from analysis.risk_sizing import cagr, sharpe_annual
-from analysis.scaleout_replay import CostModel, ScaleOutParams, replay_cycle
+from analysis.scaleout_replay import CostModel, ScaleOutParams
 from analysis.walkforward_power import (
     STRESS_REGIMES,
     _sharpe,
@@ -78,8 +90,7 @@ from analysis.walkforward_power import (
 )
 from scripts.precompute_pit_risk_score import load_existing as _load_risk
 from scripts.precompute_pit_risk_score import out_path as _risk_path
-from scripts.precompute_pit_signals import _load_existing, _out_path, parse_universe_file
-from scripts.run_tp_cal_replay_t23 import aligned_returns, buy_entries
+from scripts.precompute_pit_signals import parse_universe_file
 
 CAP_DAYS = 250  # lección T13 §2 (el engine no tiene tope de tenencia)
 # Tarea 42: sale del espejo de la config viva, no de un literal con una referencia
@@ -108,41 +119,6 @@ BOOT_SEED = 12345
 
 
 # ── Carga ────────────────────────────────────────────────────────────────────
-
-
-def load_bars_signals_scores(tickers, period: str, warmup: int):
-    """{ticker: [Bar]}, {ticker: {iso: signal}}, {ticker: {iso: score}}, faltantes."""
-    from data import parquet_cache
-
-    bars_by: dict[str, list] = {}
-    sigs_by: dict[str, dict] = {}
-    score_by: dict[str, dict] = {}
-    missing: list[str] = []
-    for t in tickers:
-        blob = _load_existing(_out_path(t, period, warmup))
-        if not blob or not blob.get("complete"):
-            missing.append(t)
-            continue
-        df = parquet_cache.read(t, period, "1d", None)
-        if df is None or df.empty:
-            missing.append(t)
-            continue
-        df = df.sort_index()
-        bars = []
-        for ts, row in df.iterrows():
-            try:
-                o, h, lo, c = (float(row["Open"]), float(row["High"]), float(row["Low"]), float(row["Close"]))
-            except (KeyError, TypeError, ValueError):
-                continue
-            bars.append((ts.strftime("%Y-%m-%d"), o, h, lo, c))
-        if not bars:
-            missing.append(t)
-            continue
-        bars_by[t] = bars
-        sig_rows = blob.get("signals") or {}
-        sigs_by[t] = {d: sv[0] for d, sv in sig_rows.items() if sv[0]}
-        score_by[t] = {d: sv[1] for d, sv in sig_rows.items() if len(sv) > 1 and sv[1] is not None}
-    return bars_by, sigs_by, score_by, missing
 
 
 # El brazo B2 sólo es válido si el precómputo cubre **toda la población que el
@@ -256,50 +232,7 @@ def build_rank_fns(score_by, risk_by, realized, *, n_random: int, seed: int):
     return arms
 
 
-def precompute_realized(entries, bars_by, sigs_by, common) -> dict:
-    """Retorno realizado del ciclo de cada entrada — alimenta el oráculo (§5.2)."""
-    out: dict[tuple[str, str], float] = {}
-    for ticker, idx in entries:
-        bars = bars_by.get(ticker)
-        if not bars or idx >= len(bars):
-            continue
-        cyc = replay_cycle(
-            bars,
-            idx,
-            sigs_by.get(ticker) or {},
-            params=common["so_params"],
-            atr_p=AtrParams(),
-            cap_days=common["cap_days"],
-            costs=common["costs"],
-            notional=10_000.0,
-            eval_mode=common.get("eval_mode", "close"),
-            fill_mode=common["fill_mode"],
-        )
-        if cyc is not None and cyc.entry_cost > 0:
-            out[(ticker, bars[idx][0])] = cyc.total_proceeds / cyc.entry_cost - 1.0
-    return out
-
-
 # ── Métricas ─────────────────────────────────────────────────────────────────
-
-
-def _accounting_ok(res: PortfolioResult) -> bool:
-    if not res.equity_curve or res.final_equity <= 0:
-        return True
-    return abs(res.equity_curve[-1][1] - res.final_equity) / res.final_equity <= 1e-6
-
-
-def summarise(res: PortfolioResult) -> dict:
-    return {
-        "cagr": cagr(res.equity_curve),
-        "sharpe": sharpe_annual(res.equity_curve),
-        "max_dd": res.max_dd,
-        "n_taken": res.n_taken,
-        "n_offered": res.n_offered,
-        "final_equity": res.final_equity,
-        "mean_held_days": (statistics.fmean([t.held_days for t in res.trades]) if res.trades else 0.0),
-        "accounting_ok": _accounting_ok(res),
-    }
 
 
 def regime_breakdown(res: PortfolioResult) -> dict:
@@ -311,16 +244,6 @@ def regime_breakdown(res: PortfolioResult) -> dict:
             "mean_ret_pts": 100.0 * statistics.fmean([t.ret for t in tr]) if tr else 0.0,
         }
     return out
-
-
-def trade_overlap(a: PortfolioResult, b: PortfolioResult) -> float:
-    """Fracción de trades que **difieren** entre dos brazos (§5.4)."""
-    sa = {(t.ticker, t.entry_date) for t in a.trades}
-    sb = {(t.ticker, t.entry_date) for t in b.trades}
-    union = sa | sb
-    if not union:
-        return 0.0
-    return len(union - (sa & sb)) / len(union)
 
 
 # ── Regla de decisión (§4) ───────────────────────────────────────────────────

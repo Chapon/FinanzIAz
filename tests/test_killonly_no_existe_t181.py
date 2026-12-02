@@ -44,6 +44,7 @@ import pytest
 
 from analysis.harness_config import HARNESS_MODEL_TOGGLES, apply_model_toggles
 from config.settings_manager import DEFAULTS, _SettingsManager
+from tests.fuente_de_runner import leer
 
 _REPO = Path(__file__).resolve().parent.parent
 
@@ -55,7 +56,7 @@ def _scripts_que_llaman_analyze() -> dict[str, bool]:
     """
     out: dict[str, bool] = {}
     for p in sorted((_REPO / "scripts").glob("*.py")):
-        src = p.read_text(encoding="utf-8")
+        src = leer(p)
         try:
             tree = ast.parse(src)
         except SyntaxError:  # pragma: no cover

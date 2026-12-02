@@ -37,6 +37,7 @@ from typing import Any
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE.parent))
 
+from analysis.exit_replay import max_drawdown
 from analysis.harness_config import (
     COSTO_HARNESS,
     COSTO_VIVO,
@@ -51,15 +52,7 @@ from analysis.harness_config import (
     artifact_window,
     costo_del_runner,
 )
-from analysis.orden_del_dia import ORDEN_ALFABETICO, ORDEN_VIVO, ORDENES, rank_del_orden
-from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
-from analysis.risk_sizing import cagr
-from analysis.ruin_injection import DECIDING_SHAPE, bars_digest, inject_ruin, ticker_years
-from analysis.ruin_injection import seeds as ruin_seeds
-from analysis.scaleout_replay import ScaleOutParams
-from analysis.walkforward_power import RomanoWolfResult, regime_for_date, romano_wolf_stepdown
-from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_exit_policy_t170 import (
+from analysis.investigacion.exit_policy_t170 import (
     BOOT_BLOCK,
     BOOT_RESAMPLES,
     BOOT_SEED,
@@ -72,16 +65,16 @@ from scripts.run_exit_policy_t170 import (
     POLICY_CELL,
     arm_fingerprint,
 )
-from scripts.run_rank_neutral_t39 import aligned_daily
-from scripts.run_ranking_t21 import load_bars_signals_scores
-from scripts.run_stop_cal_replay_t26 import (
+from analysis.investigacion.rank_neutral_t39 import aligned_daily
+from analysis.investigacion.ranking_t21 import load_bars_signals_scores
+from analysis.investigacion.stop_cal_replay_t26 import (
     NO_STOP,
     RANDOM_KEEP_PROB,
     _oracle_stop_filter,
     random_stop_filter,
     summarise,
 )
-from scripts.run_stop_value_t37 import (
+from analysis.investigacion.stop_value_t37 import (
     C9_POINTS,
     CAP_DAYS,
     EVAL_MODE,
@@ -98,10 +91,17 @@ from scripts.run_stop_value_t37 import (
     arm_params,
     entries_between,
     grid_cells,
-    max_drawdown,
     tail_stats,
 )
-from scripts.run_tp_cal_replay_t23 import buy_entries
+from analysis.investigacion.tp_cal_replay_t23 import buy_entries
+from analysis.orden_del_dia import ORDEN_ALFABETICO, ORDEN_VIVO, ORDENES, rank_del_orden
+from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
+from analysis.risk_sizing import cagr
+from analysis.ruin_injection import DECIDING_SHAPE, bars_digest, inject_ruin, ticker_years
+from analysis.ruin_injection import seeds as ruin_seeds
+from analysis.scaleout_replay import ScaleOutParams
+from analysis.walkforward_power import RomanoWolfResult, regime_for_date, romano_wolf_stepdown
+from scripts.precompute_pit_signals import parse_universe_file
 
 # ── §3 — la familia (CONGELADA): las 14 celdas de la rejilla menos la viva ───
 FAMILIA: tuple[tuple[float, float], ...] = tuple(c for c in grid_cells() if c != POLICY_CELL)

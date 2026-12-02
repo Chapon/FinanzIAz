@@ -26,6 +26,7 @@ import analysis.sanity_oraculo as so
 from analysis.exit_replay import AtrParams
 from analysis.scaleout_replay import CostModel, ScaleOutParams, replay_cycle
 from scripts.run_stop_cal_replay_t26 import NO_STOP, RANDOM_KEEP_PROB, random_stop_filter
+from tests.fuente_de_runner import leer
 
 _REPO = Path(__file__).resolve().parent.parent
 
@@ -274,7 +275,7 @@ def _usuarios() -> dict[str, str]:
     out = {}
     for carpeta in ("scripts", "analysis"):
         for p in sorted((_REPO / carpeta).glob("*.py")):
-            src = p.read_text(encoding="utf-8")
+            src = leer(p)
             if usa_el_control(src):
                 out[p.relative_to(_REPO).as_posix()] = src
     return out

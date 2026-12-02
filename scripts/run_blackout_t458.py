@@ -48,14 +48,7 @@ from analysis.harness_config import (
     live_cost_model,
     universe_fingerprint,
 )
-from analysis.market_regime import build_regime_series, make_entry_filter
-from analysis.overlay_sim import OverlayDeVolatilidad
-from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
-from analysis.risk_sizing import cagr
-from analysis.scaleout_replay import CostModel
-from analysis.walkforward_power import paired_block_bootstrap
-from scripts.precompute_pit_signals import parse_universe_file
-from scripts.run_activo_pasivo_t456 import (
+from analysis.investigacion.activo_pasivo_t456 import (
     CALIBRACION_HASTA,
     OOS_DESDE,
     OOS_HASTA,
@@ -63,7 +56,7 @@ from scripts.run_activo_pasivo_t456 import (
     metricas,
     retornos_diarios,
 )
-from scripts.run_exit_policy_t170 import (
+from analysis.investigacion.exit_policy_t170 import (
     BOOT_BLOCK,
     BOOT_RESAMPLES,
     BOOT_SEED,
@@ -72,13 +65,28 @@ from scripts.run_exit_policy_t170 import (
     D3_TAIL_TOL_PTS,
     D5_DD_TOL,
 )
-from scripts.run_market_regime_r2 import load_spy_bars
-from scripts.run_signal_exit_delay_t219 import BASELINE as T219_BASELINE
-from scripts.run_signal_exit_delay_t219 import _common_kwargs, _so_params, reproduce_t170
-from scripts.run_stop_cal_replay_t26 import NO_STOP, summarise
-from scripts.run_stop_value_t37 import CAP_DAYS, EVAL_MODE, FILL_MODE, FOLDS, LIVE_GATES, SimCache, tail_stats
-from scripts.run_tp_cal_replay_t23 import buy_entries, load_bars_signals
-from scripts.run_vol_overlay_t457 import alinear
+from analysis.investigacion.market_regime_r2 import load_spy_bars
+from analysis.investigacion.signal_exit_delay_t219 import BASELINE as T219_BASELINE
+from analysis.investigacion.signal_exit_delay_t219 import _common_kwargs, _so_params, reproduce_t170
+from analysis.investigacion.stop_cal_replay_t26 import NO_STOP, summarise
+from analysis.investigacion.stop_value_t37 import (
+    CAP_DAYS,
+    EVAL_MODE,
+    FILL_MODE,
+    FOLDS,
+    LIVE_GATES,
+    SimCache,
+    tail_stats,
+)
+from analysis.investigacion.tp_cal_replay_t23 import buy_entries, load_bars_signals
+from analysis.investigacion.vol_overlay_t457 import alinear
+from analysis.market_regime import build_regime_series, make_entry_filter
+from analysis.overlay_sim import OverlayDeVolatilidad
+from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
+from analysis.risk_sizing import cagr
+from analysis.scaleout_replay import CostModel
+from analysis.walkforward_power import paired_block_bootstrap
+from scripts.precompute_pit_signals import parse_universe_file
 
 # ── Brazos (CONGELADOS — §3) ─────────────────────────────────────────────────
 VIVO = "vivo"
