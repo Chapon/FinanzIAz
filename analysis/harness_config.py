@@ -1501,6 +1501,33 @@ def announce_continuity(
     cola = tuple(s for s in todas if s.cola)
     de_mas: dict[str, int] = {}
 
+    # Tarea 463: la cola POSTERIOR al congelamiento declarado no es atraso. El cohorte se
+    # congeló a propósito el día que dice `parquet_cache.COHORTE_CONGELADO_AL`, y el hermano
+    # sigue refrescándose con la app, así que esa cola crece una rueda por día sin que nada
+    # esté mal. Se declara aparte y NO aborta. Lo que sigue siendo atraso —y sigue abortando—
+    # es una rueda que el hermano tiene ANTES de esa fecha: un frame que se quedó atrás del
+    # propio cohorte congelado. Hasta la 463 las dos cosas eran una, toda corrida pedía
+    # `--allow-stale-artifacts`, y con la bandera puesta la segunda pasaba sin que se viera.
+    from data.parquet_cache import COHORTE_CONGELADO_AL, COHORTE_DISPARADOR
+
+    congelada = tuple(s for s in cola if s.date > COHORTE_CONGELADO_AL)
+    cola = tuple(s for s in cola if s.date <= COHORTE_CONGELADO_AL)
+    if congelada:
+        despues: dict[str, int] = {}
+        for s in congelada:
+            despues[s.ticker] = despues.get(s.ticker, 0) + 1
+        print(
+            f"Cohorte CONGELADO a propósito al {COHORTE_CONGELADO_AL} (tarea 463): "
+            f"{len(despues)} ticker(s) tienen otro frame que sigue hasta el "
+            f"{max(s.date for s in congelada)} (peor caso {max(despues.values())} rueda(s) "
+            "después del congelamiento).",
+            file=salida,
+        )
+        print(
+            f"  No es atraso y no aborta: se refresca sólo con su disparador — {COHORTE_DISPARADOR}.\n",
+            file=salida,
+        )
+
     if cola:
         por_ticker: dict[str, int] = {}
         for s in cola:

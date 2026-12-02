@@ -153,6 +153,32 @@ FRAME_MAX_ATRASO_RUEDAS = 5
 _atraso_lock = threading.Lock()
 _atraso_avisado = False
 
+# ── El cohorte del harness está CONGELADO a propósito (tarea 463) ─────────────
+#
+# Los frames ``10y`` que leen los runners terminan el 2026-09-09 **a propósito**, no por un
+# refresh que falló: las constantes de reproducción de los runners están ancladas a esa ventana
+# (``WINDOW_LIVE``/``WINDOW_LEGACY`` de ``analysis/harness_config.py``, re-ancladas por la 157), y
+# refrescar obliga a re-anclarlas y a recalcular el store de señales PIT (horas) para sumar poca
+# muestra, porque la ventana ``10y`` rueda (T48). Hasta la 463 no lo decía nadie: el banner de
+# cada corrida acusaba *«126 ticker(s) con el frame ATRASADO»* y toda corrida pedía
+# ``--allow-stale-artifacts``, con lo que un ticker atrasado de verdad pasaba igual.
+#
+# Vive acá y no en ``harness_config`` porque los dos avisos que lo leen están en capas distintas
+# y ``data/`` no importa de ``analysis/``. Que coincida con el fin de las anclas lo fija
+# ``tests/test_cohorte_congelado_t463.py``: un refresh que re-ancle tiene que revisar esto.
+COHORTE_PERIODO = "10y"
+COHORTE_CONGELADO_AL = "2026-09-09"
+COHORTE_DISPARADOR = (
+    "un pre-registro que necesite muestra posterior al 2026-09-09; entonces se refresca con "
+    "`scripts/refresh_cohort.py`, se recalcula el store PIT y se re-anclan las constantes de "
+    "reproducción (tarea 157), y esta fecha se mueve con ellas"
+)
+
+
+def es_el_cohorte_congelado(period: str, fin) -> bool:
+    """¿Es un frame del cohorte del harness que termina justo el día del congelamiento?"""
+    return period == COHORTE_PERIODO and str(fin)[:10] == COHORTE_CONGELADO_AL
+
 
 def _hoy() -> datetime:
     return datetime.now(timezone.utc)
@@ -175,7 +201,21 @@ def _avisar_si_atrasado(ticker: str, period: str, df: pd.DataFrame) -> None:
         primero = not _atraso_avisado
         _atraso_avisado = True
     fin = pd.Timestamp(df.index.max()).date()
-    if primero:
+    if primero and es_el_cohorte_congelado(period, fin):
+        # El cohorte del harness: lo mismo que se mida no llega a hoy, pero no se refresca
+        # por este aviso, sino con su disparador (tarea 463).
+        log.warning(
+            "parquet_cache: %s %s termina el %s, hace %d ruedas: es el cohorte del harness, "
+            "CONGELADO a propósito (tarea 463), y lo que se mida sobre él no llega a hoy. Se "
+            "refresca sólo con su disparador: %s. Los siguientes frames atrasados de este "
+            "proceso van a DEBUG.",
+            ticker,
+            period,
+            fin,
+            atraso,
+            COHORTE_DISPARADOR,
+        )
+    elif primero:
         log.warning(
             "parquet_cache: %s %s se lee directo (sin TTL) y termina el %s, hace %d ruedas: lo "
             "que se mida sobre él no llega a hoy. Refrescalo (`python scripts/refresh_cohort.py`) "
