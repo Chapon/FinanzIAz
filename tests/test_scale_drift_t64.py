@@ -235,10 +235,13 @@ def test_the_scan_wires_the_declaration_after_the_warm_up():
     """Regresión del cableado, con el mismo criterio que la 58 y la 62: si el
     instrumento existe pero no lo llama nadie, el drift sigue siendo invisible. Y
     el orden importa — antes del warm-up leería el cache viejo."""
-    from pathlib import Path
+    import inspect
 
-    txt = (Path(__file__).resolve().parent.parent / "paper_trading" / "engine.py").read_text(encoding="utf-8")
-    assert "_declare_scale_drift(tickers)" in txt
-    assert txt.index("_warm_up_history_cache(tickers)") < txt.index(
-        "scan_warnings.extend(_declare_scale_drift"
-    )
+    from paper_trading import engine
+
+    # Tarea 461: `run_scan` es un orquestador de fases. El orden que importa es el de las
+    # llamadas: la fase que hace el warm-up corre antes que la que declara el drift.
+    orquestador = inspect.getsource(engine.run_scan)
+    assert orquestador.index("_scan_abrir(") < orquestador.index("_scan_precios(")
+    assert "_warm_up_history_cache(" in inspect.getsource(engine._scan_abrir)
+    assert "scan_warnings.extend(_declare_scale_drift(" in inspect.getsource(engine._scan_precios)

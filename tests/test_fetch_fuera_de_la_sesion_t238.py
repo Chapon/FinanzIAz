@@ -16,10 +16,12 @@ hasta la 235. La lección vivía en un archivo; el que escribió el otro no ten�
    declara acá con el motivo y el test que fija su orden o lo corre contra un lock real
    (`tests/lock_real.py`). El guard verifica que ese test exista.
 
-**Lo que NO ve, dicho:** un fetch llamado a través de un helper que no esté en `_FETCH` (por
-ejemplo `self._pedir_precios()` que adentro llama a `get_current_price`). El barrido es
-léxico. Por eso la lista incluye los providers inyectables del engine, que son el camino por
-el que el scan pide red, y cada excepción apunta a un test que corre el código de verdad.
+**Lo que NO ve, dicho:** un fetch llamado a través de un helper **de otro archivo** que no
+esté en `_FETCH`. Desde la 461 sigue las funciones y métodos del mismo archivo llamados con la
+sesión abierta (`self._pedir_precios()` que adentro llama a `get_current_price` ahora se ve):
+partir `run_scan` en fases había dejado sus fetches fuera de la vista. Por eso la lista incluye
+los providers inyectables del engine, que son el camino por el que el scan pide red, y cada
+excepción apunta a un test que corre el código de verdad.
 """
 
 from __future__ import annotations
@@ -70,8 +72,10 @@ _SESIONES = frozenset({"session_scope", "get_session"})
 # Llamador → (motivo, test que lo cubre como `archivo::función`).
 EXCEPCIONES: dict[str, tuple[str, str]] = {
     "paper_trading/engine.py::run_scan": (
-        "lee cuenta, watchlist y posiciones en la misma sesión; precios, earnings e history se "
-        "piden ANTES del primer flush (prefetch del incidente 2026-07-13)",
+        "lee cuenta, watchlist y posiciones en la misma sesión; el warm-up, precios, earnings e "
+        "history se piden ANTES del primer fill (prefetch del incidente 2026-07-13). Desde la 461 "
+        "el barrido sigue las fases de `run_scan`; que los precios se pidan después de acreditar "
+        "dividendos y aplicar splits es la tarea 482",
         "tests/test_scan_lock_window.py::test_providers_run_before_first_fill",
     ),
     "paper_trading/engine.py::approve_order": (
@@ -97,37 +101,68 @@ def _abre_sesion(nodo: ast.With) -> bool:
     )
 
 
-def fetches_en_sesion(fuente: str) -> list[tuple[str, int, str]]:
-    """(función de nivel superior, línea, fetch) de cada fetch adentro de una sesión abierta."""
+_FUNCS = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+
+def _definiciones(arbol: ast.Module) -> dict[str, list[ast.AST]]:
+    """Las funciones de nivel módulo y los métodos de clase del archivo, por nombre."""
+    defs: dict[str, list[ast.AST]] = {}
+    for nodo in arbol.body:
+        if isinstance(nodo, _FUNCS):
+            defs.setdefault(nodo.name, []).append(nodo)
+        elif isinstance(nodo, ast.ClassDef):
+            for m in nodo.body:
+                if isinstance(m, _FUNCS):
+                    defs.setdefault(m.name, []).append(m)
+    return defs
+
+
+def _visitar(nodo, funcion: str, en_sesion: bool, defs, pila: frozenset[str], hallados: list) -> None:
+    for hijo in ast.iter_child_nodes(nodo):
+        dentro = en_sesion or (isinstance(hijo, ast.With) and _abre_sesion(hijo))
+        if dentro and isinstance(hijo, ast.Call):
+            nombre = _nombre(hijo)
+            if nombre in _FETCH:
+                hallados.append((funcion, hijo.lineno, nombre))
+            elif nombre in defs and nombre not in pila:
+                # **Tarea 461.** Una función del mismo archivo llamada con la sesión abierta
+                # corre con la sesión abierta. Sin seguirla, partir `run_scan` en fases sacaba
+                # sus fetches de la vista del guard: el código hacía lo mismo y el guard dejaba
+                # de verlo.
+                for d in defs[nombre]:
+                    _visitar(d, funcion, True, defs, pila | {nombre}, hallados)
+        _visitar(hijo, funcion, dentro, defs, pila, hallados)
+
+
+def _barrer(fuente: str, *, con_clase: bool) -> list[tuple[str, int, str]]:
+    arbol = ast.parse(fuente)
+    defs = _definiciones(arbol)
     hallados: list[tuple[str, int, str]] = []
-
-    def visitar(nodo, funcion: str | None, en_sesion: bool) -> None:
-        for hijo in ast.iter_child_nodes(nodo):
-            f = funcion
-            if isinstance(hijo, (ast.FunctionDef, ast.AsyncFunctionDef)) and funcion is None:
-                f = hijo.name
-            dentro = en_sesion or (isinstance(hijo, ast.With) and _abre_sesion(hijo))
-            if dentro and isinstance(hijo, ast.Call) and _nombre(hijo) in _FETCH:
-                hallados.append((f or "<módulo>", hijo.lineno, _nombre(hijo)))
-            visitar(hijo, f, dentro)
-
-    visitar(ast.parse(fuente), None, False)
+    for nodo in arbol.body:
+        if isinstance(nodo, ast.ClassDef):
+            for m in nodo.body:
+                if isinstance(m, _FUNCS):
+                    nombre = f"{nodo.name}.{m.name}" if con_clase else m.name
+                    _visitar(m, nombre, False, defs, frozenset({m.name}), hallados)
+        elif isinstance(nodo, _FUNCS):
+            _visitar(nodo, nodo.name, False, defs, frozenset({nodo.name}), hallados)
+        else:
+            _visitar(ast.Module(body=[nodo], type_ignores=[]), "<módulo>", False, defs, frozenset(), hallados)
     return hallados
+
+
+def fetches_en_sesion(fuente: str) -> list[tuple[str, int, str]]:
+    """(función de nivel superior, línea, fetch) de cada fetch adentro de una sesión abierta.
+
+    Cuenta las funciones anidadas definidas adentro de la sesión y, desde la 461, las
+    funciones y métodos **del mismo archivo** llamados con la sesión abierta (transitivo).
+    """
+    return _barrer(fuente, con_clase=False)
 
 
 def _metodo_de_clase(fuente: str) -> list[tuple[str, int, str]]:
     """Igual que `fetches_en_sesion`, pero nombrando `Clase.metodo` para los métodos."""
-    arbol = ast.parse(fuente)
-    out: list[tuple[str, int, str]] = []
-    for nodo in arbol.body:
-        if isinstance(nodo, ast.ClassDef):
-            for m in nodo.body:
-                if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    for _f, ln, fe in fetches_en_sesion(ast.unparse(m)):
-                        out.append((f"{nodo.name}.{m.name}", m.lineno + ln - 1, fe))
-        elif isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            out.extend(fetches_en_sesion(ast.unparse(nodo)))
-    return out
+    return _barrer(fuente, con_clase=True)
 
 
 @functools.cache
@@ -193,6 +228,38 @@ def test_el_barrido_VE_un_fetch_en_una_funcion_ANIDADA_adentro_de_la_sesion():
     """La forma de `run_scan._earnings_date_for`: la closure corre con la sesión abierta."""
     fuente = "def f():\n    with session_scope() as s:\n        def g(t):\n            return earnings_provider(t)\n"
     assert [(fn, fe) for fn, _ln, fe in fetches_en_sesion(fuente)] == [("f", "earnings_provider")]
+
+
+def test_el_barrido_SIGUE_una_fase_del_mismo_archivo_llamada_con_la_sesion_abierta():
+    """La forma de `run_scan` después de la 461: la sesión se abre en el orquestador y el
+    fetch está en una fase, o en un método de un objeto que la fase usa."""
+    fuente = """
+def f():
+    with session_scope() as s:
+        _fase(s)
+
+def _fase(s):
+    m = Memo()
+    return m.leer("A")
+
+class Memo:
+    def leer(self, t):
+        return self.history_provider(t)
+"""
+    assert [(fn, fe) for fn, _ln, fe in fetches_en_sesion(fuente)] == [("f", "history_provider")]
+
+
+def test_el_barrido_NO_acusa_una_fase_llamada_FUERA_de_la_sesion():
+    fuente = """
+def f():
+    with session_scope() as s:
+        x = 1
+    _fase()
+
+def _fase():
+    return prices_provider([])
+"""
+    assert fetches_en_sesion(fuente) == []
 
 
 def test_el_barrido_NO_acusa_un_fetch_DESPUES_de_la_sesion():

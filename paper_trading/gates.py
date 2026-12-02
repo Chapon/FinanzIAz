@@ -31,7 +31,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TypeGuard
+from typing import Any, TypeGuard
 
 import numpy as np
 import pandas as pd
@@ -590,22 +590,228 @@ def adv_capped_notional(
     return ceiling, True
 
 
+# ── Los gates del loop de ``run_scan`` (tarea 461) ─────────────────────────────
+#
+# Hasta la 461 vivían en línea adentro de ``run_scan`` (864 líneas). Acá están en el
+# mismo orden en que el motor los aplica, y cada uno devuelve el aviso del scan (con el
+# ticker adelante) o ``None`` si deja pasar. Los que necesitan la DB (el último ciclo
+# del Gate 5, los ciclos del 5b) reciben el dato ya calculado: el motor lo pide sólo
+# cuando el gate aplica, como antes. Los textos son los de siempre, al byte —
+# ``tests/test_run_scan_paridad_t461.py`` lo verifica contra lo que el motor decía
+# antes del refactor—.
+
+
+@dataclass(frozen=True)
+class GateConfig:
+    """Los umbrales de los gates del loop, leídos una vez por scan."""
+
+    enforce_hours: bool
+    min_holding_min: int
+    signal_sell_min_age: int
+    signal_sell_bypass: float
+    anti_flap_min: int
+    min_trade_usd: float
+    adv_cap_pct: float
+    adv_lookback_days: int
+    whipsaw_days: int
+    whipsaw_min_loss: float
+    churn_max_cycles: int
+    churn_lookback_days: int
+    earnings_blackout_days: int
+    earnings_block_sells: bool
+    catalyst_veto_enabled: bool
+    catalyst_veto_min_score: float
+    catalyst_veto_gray_high: float
+
+
+def gate_config(get: Callable[[str, Any], Any]) -> GateConfig:
+    """``GateConfig`` desde un lector de settings (``settings.get``), con los defaults de siempre.
+
+    El lector entra por argumento para que este módulo siga sin leer settings por su cuenta.
+    """
+    return GateConfig(
+        enforce_hours=bool(get("paper_enforce_market_hours", True)),
+        min_holding_min=max(0, int(get("paper_min_holding_minutes", 60))),
+        # T6.4 score-hysteresis: edad mínima (días hábiles) para SELLs de señal.
+        signal_sell_min_age=max(0, int(get("paper_signal_sell_min_age_bdays", 3))),
+        signal_sell_bypass=float(get("paper_signal_sell_bypass_score", 0.25)),
+        anti_flap_min=max(0, int(get("paper_anti_flap_minutes", 30))),
+        min_trade_usd=max(0.0, float(get("paper_min_trade_dollars", 50.0))),
+        # T10 ADV liquidity cap. 0.0 = disabled (default). When >0 a BUY's
+        # notional is trimmed to cap_pct of the ticker's recent ADV$.
+        adv_cap_pct=max(0.0, float(get("paper_adv_cap_pct", 0.0))),
+        adv_lookback_days=max(1, int(get("paper_adv_lookback_days", 20))),
+        whipsaw_days=max(0, int(get("paper_whipsaw_lookback_days", 7))),
+        whipsaw_min_loss=max(0.0, float(get("paper_whipsaw_min_loss_pct", 0.0))),
+        # T6.5 anti-churn v2: frecuencia de ciclos, independiente del P/L.
+        churn_max_cycles=max(0, int(get("paper_churn_max_cycles", 3))),
+        churn_lookback_days=max(0, int(get("paper_churn_lookback_days", 10))),
+        earnings_blackout_days=max(0, int(get("earnings_blackout_days", 2))),
+        # T08 (Sprint 0): SELLs señaladas por estrategia pasan por default durante
+        # el blackout — el setting permite restaurar el comportamiento legacy.
+        earnings_block_sells=bool(get("earnings_blackout_block_sells", False)),
+        # T-CAT-4 exit-veto (Gate 2c). DEFAULT OFF: solo se activa cuando el
+        # backtest de T-CAT-6 lo valide (ver docs\catalyst_t_cat_4_design.md §7).
+        catalyst_veto_enabled=bool(get("paper_catalyst_exit_veto_enabled", False)),
+        catalyst_veto_min_score=float(get("paper_catalyst_veto_min_score", 0.30)),
+        catalyst_veto_gray_high=float(get("paper_catalyst_veto_gray_high", 0.50)),
+    )
+
+
+def market_closed_warning(n_trades: int) -> str:
+    """Gate 1 — el aviso del scan cuando el mercado está cerrado y hay señales."""
+    return (
+        "Mercado cerrado y paper_enforce_market_hours=True — "
+        f"se generaron {n_trades} señales pero no se ejecutarán."
+    )
+
+
+def min_holding_block(
+    ticker: str,
+    side: str,
+    *,
+    risk_exit: bool,
+    opened_at: datetime | None,
+    scan_at: datetime,
+    min_holding_min: int,
+) -> str | None:
+    """Gate 2 — tenencia mínima: un SELL que no es de riesgo espera ``min_holding_min`` minutos.
+
+    Las salidas de riesgo (ATR, ``vol_trim``) no esperan: una posición recién abierta que se
+    derrumba se tiene que poder cortar.
+    """
+    if side != "SELL" or min_holding_min <= 0 or risk_exit or opened_at is None:
+        return None
+    age_min = (scan_at - opened_at).total_seconds() / 60.0
+    if age_min >= min_holding_min:
+        return None
+    return f"{ticker} SELL bloqueado: posición abierta hace {age_min:.1f} min < min_holding={min_holding_min} min."
+
+
+def anti_flap_block(
+    ticker: str, side: str, *, recent_sell_tickers: set[str], anti_flap_min: int
+) -> str | None:
+    """Gate 3 — anti-flap: no recomprar un ticker vendido hace menos de ``anti_flap_min``."""
+    if side != "BUY" or ticker not in recent_sell_tickers:
+        return None
+    return f"{ticker} BUY bloqueado: anti-flap activo (SELL en últimos {anti_flap_min} min)."
+
+
+def adv_cap_gate(
+    ticker: str,
+    target_dollars: float,
+    adv: float | None,
+    *,
+    cap_pct: float,
+    lookback_days: int,
+) -> tuple[float | None, str | None]:
+    """Gate 3b — techo por liquidez (T10): ``(nuevo notional o None si no cambia, aviso)``.
+
+    No frena: recorta, y el Gate 4 decide si lo que queda es polvo. Sin ADV medible falla
+    abierto **y lo dice** (tarea 103): ``was_capped=False`` es ambiguo entre «entraba bajo el
+    techo» y «no pude medir», y el caso que importa es el segundo.
+    """
+    capped, was_capped = adv_capped_notional(float(target_dollars), adv, cap_pct)
+    if adv is None or adv <= 0:
+        return None, (
+            f"{ticker} BUY SIN cap por ADV: no se pudo medir la liquidez "
+            f"({lookback_days} ruedas) — gate 3b NO evaluado, orden intacta "
+            f"por ${float(target_dollars):,.0f}."
+        )
+    if was_capped:
+        return capped, (
+            f"{ticker} BUY recortado por ADV: "
+            f"${float(target_dollars):,.0f} → ${capped:,.0f} "
+            f"({cap_pct:.0%} de ADV ${adv:,.0f})."
+        )
+    return None, None
+
+
+def min_trade_block(
+    ticker: str, side: str, target_dollars: float | None, *, min_trade_usd: float
+) -> str | None:
+    """Gate 4 — tamaño mínimo: una compra de polvo no paga su ida y vuelta."""
+    if side != "BUY" or min_trade_usd <= 0:
+        return None
+    td = float(target_dollars or 0.0)
+    if not 0 < td < min_trade_usd:
+        return None
+    return f"{ticker} BUY bloqueado: tamaño ${td:.2f} < mínimo ${min_trade_usd:.2f}."
+
+
+def whipsaw_block(ticker: str, pnl_pct: float | None, *, whipsaw_days: int, min_loss: float) -> str | None:
+    """Gate 5 — anti-whipsaw: no recomprar si el último ciclo cerrado en la ventana perdió."""
+    if pnl_pct is None or not pnl_pct < -min_loss:
+        return None
+    return (
+        f"{ticker} BUY bloqueado: anti-whipsaw — último ciclo "
+        f"cerró con {pnl_pct:+.2f}% (umbral -{min_loss:.2f}%) "
+        f"dentro de {whipsaw_days}d."
+    )
+
+
+def churn_block(ticker: str, n_cycles: int, *, max_cycles: int, lookback_days: int) -> str | None:
+    """Gate 5b — anti-churn (T6.5): ``max_cycles`` ciclos cerrados en la ventana, sin mirar el P/L."""
+    if n_cycles < max_cycles:
+        return None
+    return (
+        f"{ticker} BUY bloqueado: anti-churn — {n_cycles} ciclos "
+        f"cerrados en {lookback_days}d (máx {max_cycles - 1}). "
+        f"Cooldown hasta que expire la ventana."
+    )
+
+
+def earnings_gate_outcome(
+    ticker: str,
+    side: str,
+    earnings_date: datetime | None,
+    *,
+    provider_failed: bool,
+    scan_at: datetime,
+    blackout_days: int,
+) -> tuple[str, str | None]:
+    """Gate 6 — ``(clave del contador del scan, aviso si bloquea)``.
+
+    La clave es la de la tarea 215: ``sin_dato`` (no hay fecha, lo normal),
+    ``sin_dato_por_error`` (el provider se cayó: un outage que se veía igual que una vía
+    libre), ``bloqueo`` o ``evaluado`` (corrió, tenía la fecha y no aplica).
+    """
+    if earnings_date is None:
+        return ("sin_dato_por_error" if provider_failed else "sin_dato"), None
+    if is_within_earnings_blackout(earnings_date, scan_at, blackout_days):
+        return "bloqueo", (
+            f"{ticker} {side} bloqueado: earnings el "
+            f"{earnings_date:%Y-%m-%d} dentro de ±{blackout_days}d (blackout)."
+        )
+    return "evaluado", None
+
+
 __all__ = [
     "ATR_EXIT_REASONS",
     "DEFAULT_ADV_LOOKBACK_DAYS",
     "DEFAULT_TRAIL_MIN_EXCESS_ATRS",
     "VOL_TRIM_REASON_PREFIX",
     "CorrelationSkip",
+    "GateConfig",
     "ReturnsProvider",
     "VolOverlayResult",
+    "adv_cap_gate",
     "adv_capped_notional",
+    "anti_flap_block",
     "atr_exit_decision",
+    "churn_block",
     "compute_vol_overlay",
+    "earnings_gate_outcome",
     "effective_trail_mult",
+    "gate_config",
     "is_atr_forced_exit_reason",
     "is_vol_trim_reason",
     "is_within_earnings_blackout",
+    "market_closed_warning",
+    "min_holding_block",
+    "min_trade_block",
     "recent_adv_dollars",
     "select_uncorrelated_picks",
     "signal_sell_min_age_block",
+    "whipsaw_block",
 ]

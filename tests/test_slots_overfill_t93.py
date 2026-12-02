@@ -76,6 +76,14 @@ def test_las_ventas_de_senal_son_gateables_y_por_eso_no_liberan_slot():
 def test_el_engine_puede_frenar_esa_venta():
     """La otra mitad del mecanismo, del lado del engine: el Gate 2b existe y mira
     la edad de la posición. Sin esto, el arreglo de arriba no tendría motivo."""
-    eng = (_REPO / "paper_trading" / "engine.py").read_text(encoding="utf-8")
-    assert "paper_signal_sell_min_age_bdays" in eng
-    assert "Gate 2b" in eng
+    import inspect
+
+    from paper_trading import engine, gates
+
+    # Tarea 461: los umbrales se leen en `gates.gate_config` y el Gate 2b vive en
+    # `engine._frena_antes_del_fill`. Lo que se fija es lo mismo: la setting existe, se lee, y
+    # el gate le pasa esa edad mínima a `signal_sell_min_age_block`.
+    assert "paper_signal_sell_min_age_bdays" in inspect.getsource(gates.gate_config)
+    gate = inspect.getsource(engine._frena_antes_del_fill)
+    assert "Gate 2b" in gate
+    assert "min_age_bdays=cfg.signal_sell_min_age" in gate

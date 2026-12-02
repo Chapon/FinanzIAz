@@ -27,7 +27,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from time import perf_counter
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
@@ -500,14 +500,23 @@ def _closed_cycles_count(
 from analysis.impact_score import exit_veto_block
 from paper_trading.gates import (
     ATR_EXIT_REASONS,  # noqa: F401 — re-export retrocompatible, ver el comentario de arriba
-    adv_capped_notional,
+    GateConfig,
+    adv_cap_gate,
+    anti_flap_block,
     atr_exit_decision,
+    churn_block,
+    earnings_gate_outcome,
+    gate_config,
     is_atr_forced_exit_reason,
     is_vol_trim_reason,
     is_within_earnings_blackout,
+    market_closed_warning,
+    min_holding_block,
+    min_trade_block,
     model_exit_fill_price,
     recent_adv_dollars,
     signal_sell_min_age_block,
+    whipsaw_block,
 )
 
 if TYPE_CHECKING:  # import solo para tipos: en runtime crearia un ciclo
@@ -843,6 +852,100 @@ def _un_aviso_de_barra_provisional_por_scan(fn):
     return envuelto
 
 
+@dataclass
+class _Scan:
+    """El estado de un scan, compartido entre las fases de ``run_scan`` (tarea 461).
+
+    Hasta la 461 todo esto eran variables locales de una sola función de 864 líneas. Las
+    fases se llaman en el mismo orden, dentro de la misma transacción, y leen y escriben
+    acá lo que antes leían y escribían en el scope de ``run_scan``.
+    """
+
+    session: Any
+    acct: PaperAccount
+    account_id: int
+    account_name: str
+    account_slack_notify: bool
+    watchlist: list[str]
+    positions: list[PaperPosition]
+    tickers: list[str]
+    scan_warnings: list[str] = field(default_factory=list)
+    factores_raros: list = field(default_factory=list)
+    factores_msgs: list[str] = field(default_factory=list)
+    prices: dict[str, float] = field(default_factory=dict)
+    disputes: dict = field(default_factory=dict)
+    dispute_sells_seen: set[str] = field(default_factory=set)
+    missing_tickers: list[str] = field(default_factory=list)
+    equity_before: float = 0.0
+    t_after_fetch: float = 0.0
+    t_after_analyze: float = 0.0
+    atr_exit_tickers: set[str] = field(default_factory=set)
+    trades: list[TargetTrade] = field(default_factory=list)
+    candidatos: Any = None
+    result: Any = None  # ScanResult, creado en `_scan_decidir`
+    market_blocked: bool = False
+    any_monthly: bool = False
+    positions_after: list[PaperPosition] = field(default_factory=list)
+
+
+class _MemosDelScan:
+    """Earnings e historia, pedidos a lo sumo una vez por ticker y por scan.
+
+    Fail-open los dos: un provider que revienta se trata como «no hay dato» y se loguea, así
+    que una API de calendario inestable nunca frena el trading.
+    """
+
+    def __init__(self, history_provider: HistoryProvider, earnings_provider: EarningsProvider):
+        self.history_provider = history_provider
+        self.earnings_provider = earnings_provider
+        self.earnings_seen: dict[str, datetime | None] = {}
+        # Tickers cuyo provider de earnings **reventó** (tarea 215). Se guarda aparte de
+        # `earnings_seen` porque los dos terminan en `None` y significan cosas
+        # distintas: "no hay fecha" es normal y frecuente, "el fetch se cayó" es un
+        # outage. Mismo criterio que la 210 usó para `_getattr`: levantar != devolver
+        # vacío, y meterlos en la misma bolsa es lo que hace ciego al reporte.
+        self.earnings_rotos: set[str] = set()
+        self.history_seen: dict[str, pd.DataFrame | None] = {}
+
+    def earnings_date_for(self, ticker: str) -> datetime | None:
+        if ticker in self.earnings_seen:
+            return self.earnings_seen[ticker]
+        try:
+            edt = self.earnings_provider(ticker)
+        except Exception:
+            from config.logging_config import get_logger
+
+            get_logger(__name__).warning(
+                "earnings gate: provider failed for %s — failing open (no block).",
+                ticker,
+                exc_info=True,
+            )
+            edt = None
+            self.earnings_rotos.add(ticker)
+        self.earnings_seen[ticker] = edt
+        return edt
+
+    def history_for(self, ticker: str) -> pd.DataFrame | None:
+        # Tarea 103: fallar abierto está bien —es la política— pero **en silencio no**.
+        # El `except` de acá no logueaba nada, así que un scan que no podía medir la
+        # liquidez quedaba indistinguible de uno donde todas las órdenes entraban bajo
+        # el techo. El Gate 6 ya hacía lo correcto: falla abierto **y lo dice**. Éste
+        # ahora también.
+        if ticker not in self.history_seen:
+            try:
+                self.history_seen[ticker] = self.history_provider(ticker)
+            except Exception:
+                from config.logging_config import get_logger
+
+                get_logger(__name__).warning(
+                    "adv gate: history provider failed for %s — failing open (no cap).",
+                    ticker,
+                    exc_info=True,
+                )
+                self.history_seen[ticker] = None
+        return self.history_seen[ticker]
+
+
 @_un_aviso_de_barra_provisional_por_scan
 def run_scan(
     account_id: int,
@@ -853,7 +956,11 @@ def run_scan(
     catalyst_signal_provider: CatalystSignalProvider | None = None,
     slack_notifier: SlackNotifier | None = None,
 ) -> ScanResult | None:
-    """Scan the market once, execute trades (or queue them), snapshot equity."""
+    """Scan the market once, execute trades (or queue them), snapshot equity.
+
+    Orquestador (tarea 461): las fases van en el orden de siempre y dentro de la misma
+    transacción. Los gates del loop viven en ``paper_trading/gates.py``.
+    """
     prices_provider = prices_provider or _default_prices_provider
     # Recordar si el history_provider fue inyectado (tests): en ese caso el
     # warm-up batch de abajo NO debe tocar la red.
@@ -864,360 +971,724 @@ def run_scan(
     t_scan_start = perf_counter()  # OPS1(c): timing por fase
 
     with session_scope() as session:
-        # `.first()` devuelve Optional y la linea de abajo ya lo contempla: la
-        # anotacion estricta era una promesa que el codigo no hacia.
-        acct: PaperAccount | None = session.query(PaperAccount).filter(PaperAccount.id == account_id).first()
-        if acct is None or not acct.is_active:
+        scan = _scan_abrir(session, account_id, history_was_injected)
+        if scan is None:
             return None
-        account_name = acct.name
-        # Per-account Slack opt-out (T12). NULL (legacy) → True (notify).
-        account_slack_notify = bool(acct.slack_notify) if acct.slack_notify is not None else True
+        _scan_precios(scan, prices_provider)
+        _scan_decidir(scan, history_provider)
+        _scan_procesar(scan, history_provider, earnings_provider, catalyst_signal_provider)
+        _scan_cerrar(scan)
+        # session_scope commits automatically on successful exit
 
-        watchlist = [
-            w.ticker
-            for w in (
-                session.query(PaperWatchlistItem).filter(PaperWatchlistItem.account_id == account_id).all()
-            )
-        ]
-        positions: list[PaperPosition] = (
-            session.query(PaperPosition)
-            .filter(PaperPosition.account_id == account_id)
-            .filter(PaperPosition.shares > 0)
+    _scan_despues_del_commit(scan, history_provider, slack_notifier, t_scan_start)
+    return scan.result
+
+
+def _scan_abrir(session, account_id: int, history_was_injected: bool) -> _Scan | None:
+    """La cuenta, el universo, el warm-up, los dividendos y los splits. ``None`` si la cuenta no corre."""
+    # `.first()` devuelve Optional y la linea de abajo ya lo contempla: la
+    # anotacion estricta era una promesa que el codigo no hacia.
+    acct: PaperAccount | None = session.query(PaperAccount).filter(PaperAccount.id == account_id).first()
+    if acct is None or not acct.is_active:
+        return None
+    account_name = acct.name
+    watchlist = [
+        w.ticker
+        for w in (session.query(PaperWatchlistItem).filter(PaperWatchlistItem.account_id == account_id).all())
+    ]
+    positions: list[PaperPosition] = (
+        session.query(PaperPosition)
+        .filter(PaperPosition.account_id == account_id)
+        .filter(PaperPosition.shares > 0)
+        .all()
+    )
+    scan = _Scan(
+        session=session,
+        acct=acct,
+        account_id=account_id,
+        account_name=account_name,
+        # Per-account Slack opt-out (T12). NULL (legacy) → True (notify).
+        account_slack_notify=bool(acct.slack_notify) if acct.slack_notify is not None else True,
+        watchlist=watchlist,
+        positions=positions,
+        tickers=sorted(set(watchlist) | {p.ticker for p in positions}),
+    )
+
+    # Warm-up de la cache OHLCV (+ fallback per-ticker de SPY, tarea 22) en
+    # una sola descarga batch antes de las llamadas per-ticker. Best-effort:
+    # si falla, el provider per-ticker sigue andando. Solo con el provider por
+    # defecto — si se inyectó uno (tests), no tocar la red.
+    if scan.tickers and not history_was_injected:
+        _warm_up_history_cache(scan.tickers)
+        # Tarea 350: también los vendidos hace poco. Yahoo publica el ex-date días tarde, y
+        # un ticker vendido entre el ex-date y la publicación dejaba de refrescarse.
+        vendidos_hace_poco = {
+            o.ticker
+            for o in session.query(PaperOrder.ticker)
+            .filter(PaperOrder.account_id == account_id)
+            .filter(PaperOrder.side == "SELL")
+            .filter(PaperOrder.status == "filled")
+            .filter(PaperOrder.filled_at >= utcnow_naive() - timedelta(days=DIAS_ATRASO_CALENDARIO))
+            .all()
+        }
+        _warm_up_dividend_calendar(sorted({p.ticker for p in positions} | vendidos_hace_poco))
+        _warm_up_split_events(sorted({p.ticker for p in positions}))
+
+    # ── Dividendos al ex-date (tarea 222) ───────────────────────────────
+    # Va ANTES de la estrategia porque el efectivo tiene que participar del sizing
+    # de ESTE scan: con `equal_weight` el target es `available / len(picks)` y
+    # `available` sale de `account.cash`. Acreditar después sería acreditar a una
+    # cuenta que ya decidió, que es medio camino y el peor de los dos.
+    #
+    # El límite izquierdo es un PISO FIJO, no el último scan (tarea 350). Con
+    # `(último scan, hoy]` el motor no acreditó NINGÚN dividendo desde la 222: Yahoo
+    # publica el ex-date días tarde y para entonces la ventana ya lo había pasado. Lo
+    # que evita el doble crédito es el ledger; el piso conserva el «sólo hacia
+    # adelante» de la 222 (nada anterior a su puesta en marcha se cobra).
+    dividend_credits = acreditar_dividendos(
+        session,
+        acct,
+        PISO_DIVIDENDOS,
+        _dia_iso(utcnow_naive()) or "",
+    )
+    # Los mensajes entran a `scan_warnings`: el crédito tiene que pasar ANTES de la
+    # estrategia. Un crédito no es un problema, pero se reporta por el mismo canal
+    # que todo lo que el scan quiere que se vea.
+    dividend_msgs = [
+        f"{c['ticker']}: dividendo del {c['ex_date']} acreditado — "
+        f"{c['shares']:.0f} acciones × ${c['cash'] / c['shares']:.4f} = ${c['cash']:,.2f}"
+        for c in dividend_credits
+    ]
+
+    # ── Splits de las posiciones abiertas (tarea 262) ───────────────────
+    # Antes de la equity, de los stops ATR y del máximo: un split sin ajustar se lee
+    # como una caída de (1−1/N) y el trailing vende. Sin red: los eventos salen del
+    # memo que el warm-up de arriba llenó. Un ajuste que la historia de órdenes no
+    # reproduce NO se aplica y se avisa (ver `paper_trading/splits.py`).
+    split_adjustments, split_alerts, factores_raros = aplicar_splits(
+        session, acct, positions, _split_events_for([p.ticker for p in positions])
+    )
+    split_msgs = [
+        f"{a['ticker']}: split {a['ratio']:g}:1 del {a['ex_date']} aplicado — "
+        f"{a['shares_before']:g} → {a['shares_after']:g} acciones, costo ${a['avg_cost_after']:,.2f}"
+        for a in split_adjustments
+    ] + split_alerts
+    if split_msgs:
+        from config.logging_config import get_logger
+
+        for m in split_msgs:
+            get_logger(__name__).warning("Scan %s (cuenta %d): %s", account_name, account_id, m)
+    # Tarea 297: un factor que no es un split (un spin-off, o un dato podrido como el
+    # 2,793 de AVB) en el ex-date de una posición abierta. No se ajusta —un factor solo no
+    # separa un spin-off real de un dato podrido ni dice si hubo un split el mismo día;
+    # ver `splits.py` y la 298—, pero se avisa: el scan lo reporta mientras dure la
+    # ventana, y el log y Slack una sola vez por evento.
+    factores_msgs = [_texto_factor_sin_tratar(f) for f in factores_raros]
+    for f, m in zip(factores_raros, factores_msgs, strict=True):
+        if (account_id, f.ticker, f.ex_date) not in _factores_announced:
+            from config.logging_config import get_logger
+
+            get_logger(__name__).warning("Scan %s (cuenta %d): %s", account_name, account_id, m)
+    split_msgs += factores_msgs
+    scan.factores_raros = list(factores_raros)
+    scan.factores_msgs = factores_msgs
+    scan.scan_warnings = list(dividend_msgs) + split_msgs  # tareas 222 y 262: se reportan
+    return scan
+
+
+def _scan_precios(scan: _Scan, prices_provider: PricesProvider) -> None:
+    """Los precios, las disputas de la segunda opinión, la cobertura y la equity de antes."""
+    tickers, positions = scan.tickers, scan.positions
+    scan.prices = prices = prices_provider(tickers) if tickers else {}
+    # Tarea 201: qué tickers llegaron con el precio de la segunda opinión, y cuáles
+    # quedaron sin precio porque la fuente independiente no avaló a nadie.
+    scan.disputes = _scan_price_disputes(tickers, prices)
+
+    scan.t_after_fetch = perf_counter()  # OPS1(c): fin de fetch (warm-up + precios)
+
+    # ── Telemetría de cobertura de precios (B3) ──────────────────────────
+    # Si Yahoo throttlea, varios tickers vuelven sin precio: las decisiones
+    # corren sobre un universo reducido (ATR exits y la strategy ya saltean
+    # los tickers sin precio, no operan a ciegas). Lo hacemos VISIBLE en vez
+    # de silencioso, y avisamos fuerte si una POSICIÓN abierta quedó sin
+    # precio — ahí un stop que debería evaluarse no pudo correr este scan.
+    scan.missing_tickers = missing_tickers = [t for t in tickers if t not in prices]
+    held_without_price = sorted(p.ticker for p in positions if p.ticker not in prices)
+    # T64 — drift de escala por DEBAJO de la banda: acá, después del warm-up,
+    # porque es el cache más fresco que va a haber este scan.
+    scan.scan_warnings.extend(_declare_scale_drift(tickers))
+    if missing_tickers:
+        from config.logging_config import get_logger
+
+        msg = f"{len(missing_tickers)}/{len(tickers)} tickers sin precio este scan"
+        if held_without_price:
+            msg += f" — posiciones SIN evaluar (stops no corridos): {', '.join(held_without_price)}"
+        get_logger(__name__).warning("Scan %s (cuenta %d): %s", scan.account_name, scan.account_id, msg)
+        scan.scan_warnings.append(msg)
+
+    # Equity before any trades. Para los tickers sin precio se mark-to-avg_cost
+    # (snapshot de equity tolerante); las DECISIONES de trade no usan ese
+    # fallback (ver guards en _compute_atr_forced_exits y la strategy).
+    scan.equity_before = scan.acct.cash + sum(p.shares * prices.get(p.ticker, p.avg_cost) for p in positions)
+
+
+def _scan_decidir(scan: _Scan, history_provider: HistoryProvider) -> None:
+    """Las salidas ATR forzadas, la estrategia, y el ``ScanResult`` del scan."""
+    acct, positions, prices = scan.acct, scan.positions, scan.prices
+    # ── ATR-stop gate (T01) ──────────────────────────────────────────
+    # Runs BEFORE the strategy so a stopped-out position can free up
+    # its slot in the same scan. The returned trades use reason starting
+    # with ``atr_`` so downstream gates can recognize them as forced
+    # exits and bypass min-holding.
+    atr_exits: list[TargetTrade] = _compute_atr_forced_exits(positions, prices, history_provider)
+    scan.atr_exit_tickers = atr_exit_tickers = {t.ticker for t in atr_exits}
+
+    # Advance HWM *after* reading it for the trailing check, so the
+    # trailing stop uses the pre-update high. New positions get their
+    # HWM seeded here.
+    _update_high_water_marks(positions, prices)
+
+    # Run the strategy (reads detached attributes, so safe)
+    strategy_fn = get_strategy_fn(acct.strategy)
+    # Tarea 256 — la estrategia anota sus candidatos a compra en este colector.
+    with scan_candidates.collecting() as candidatos:
+        strategy_trades: list[TargetTrade] = strategy_fn(
+            acct, scan.watchlist, positions, prices, history_provider
+        )
+    scan.candidatos = candidatos
+
+    # Dedup: if ATR forces a SELL for a ticker, drop any strategy-emitted
+    # SELL for the same ticker — the ATR trigger wins (more specific +
+    # has signal_score=1.0 for downstream consumers).
+    strategy_trades = [t for t in strategy_trades if not (t.side == "SELL" and t.ticker in atr_exit_tickers)]
+    scan.trades = atr_exits + strategy_trades
+
+    scan.t_after_analyze = perf_counter()  # OPS1(c): fin de analyze (ATR exits + strategy)
+
+    # LOG-HYGIENE (tarea 25a): los entrenamientos XGBoost de la fase analyze
+    # se resumen en una línea. Best-effort — la telemetría de log nunca puede
+    # tumbar un scan.
+    try:
+        from analysis.ml_signals import drain_training_summary
+
+        ml_training = drain_training_summary()
+    except Exception:
+        ml_training = None
+
+    # T67: mismo patrón, y también best-effort.
+    try:
+        from analysis.garch_signals import drain_no_fit_summary
+
+        garch_no_fit = drain_no_fit_summary()
+    except Exception:
+        garch_no_fit = None
+
+    scan.result = ScanResult(
+        account_id=scan.account_id,
+        scan_at=utcnow_naive(),
+        mode=acct.mode,
+        strategy=acct.strategy,
+        prices=prices,
+        generated=len(scan.trades),
+        prices_requested=len(scan.tickers),
+        prices_missing=len(scan.missing_tickers),
+        equity_before=float(scan.equity_before),
+        warnings=list(scan.scan_warnings),
+        ml_training=ml_training,
+        garch_no_fit=garch_no_fit,
+        price_disputes=list(scan.disputes.values()),
+        factores_sin_tratar=[
+            {"ticker": f.ticker, "ex_date": f.ex_date, "ratio": f.ratio, "texto": m}
+            for f, m in zip(scan.factores_raros, scan.factores_msgs, strict=True)
+        ],
+    )
+
+
+def _scan_procesar(
+    scan: _Scan,
+    history_provider: HistoryProvider,
+    earnings_provider: EarningsProvider,
+    catalyst_signal_provider: CatalystSignalProvider | None,
+) -> None:
+    """Los gates y el fill de cada trade, SELLs primero."""
+    trades, result = scan.trades, scan.result
+    # Process trades in a deterministic order: SELLs first (free up cash), then BUYs.
+    trades.sort(key=lambda t: 0 if t.side == "SELL" else 1)
+
+    # ── Lite-pro guardrails ──────────────────────────────────────────────
+    # Los umbrales configurables (con defaults seguros) se leen una vez por scan.
+    cfg = gate_config(settings.get)
+    memos = _MemosDelScan(history_provider, earnings_provider)
+
+    scan.market_blocked = cfg.enforce_hours and not _is_market_open_safe()
+    if scan.market_blocked and trades:
+        result.warnings.append(market_closed_warning(len(trades)))
+
+    # ── Prefetch de red ANTES de abrir la ventana de escritura ───────────
+    # Desde el primer flush (updates de HWM al autoflush de la próxima
+    # query, o el primer fill) esta transacción retiene el write lock de
+    # SQLite hasta el commit. Cualquier llamada de red dentro del loop de
+    # gates (earnings del Gate 6, history del Gate 3b / nota R:R) estira
+    # esa ventana a decenas de segundos, y peor: la escritura de
+    # earnings_cache abre su PROPIA conexión y choca contra nuestro propio
+    # lock → 30s de busy_timeout + "database is locked" (incidente
+    # 2026-07-13: process=99s; harvest, price_cache y earnings_cache
+    # muertos a los 30s). Memoizar acá — con la sesión todavía sin flushes
+    # pendientes de escritura emitidos — deja el loop de abajo 100% sobre
+    # datos locales; los gates leen estos mismos dicts vía los helpers.
+    # Fail-open igual que los gates; costo extra: a lo sumo un lookup por
+    # ticker que un gate previo hubiese salteado (cacheado con TTL, inocuo).
+    if not scan.market_blocked:
+        for _t in trades:
+            if _t.side == "BUY":
+                memos.history_for(_t.ticker)  # Gate 3b (ADV cap) + nota R:R
+            if (
+                cfg.earnings_blackout_days > 0
+                and not _is_atr_forced_exit(_t.reason)
+                and (_t.side == "BUY" or cfg.earnings_block_sells)
+            ):
+                memos.earnings_date_for(_t.ticker)
+
+    existing_pending = _pendientes_existentes(scan)
+    _cancelar_avisos_de_riesgo_sin_gatillo(scan, existing_pending)
+
+    # Index positions by ticker for the min-holding check.
+    pos_by_ticker: dict[str, PaperPosition] = {p.ticker: p for p in scan.positions}
+    recent_sell_tickers = _ventas_recientes(scan, cfg.anti_flap_min)
+
+    for trade in trades:
+        if "monthly" in (trade.reason or ""):
+            scan.any_monthly = True
+
+        # Gate 1 — market hours. Hardest no-op.
+        if scan.market_blocked:
+            result.skipped += 1
+            continue
+
+        # Las salidas de riesgo (ATR, vol_trim) se saltean los gates de SELL: una posición
+        # recién abierta que se derrumba (stop) o que sobra en un libro muy volátil (T09) se
+        # tiene que poder cortar. ATR empieza con ``atr_``; los trims con ``vol_trim``.
+        risk_exit = _is_atr_forced_exit(trade.reason) or is_vol_trim_reason(trade.reason)
+        if _frena_antes_del_fill(
+            scan, trade, cfg, memos, catalyst_signal_provider, pos_by_ticker, recent_sell_tickers, risk_exit
+        ):
+            continue
+
+        # R:R ex-ante (V2): para cada BUY, estampar los niveles stop/TP + R:R
+        # que el engine define, en notes (persistente) y visible en la UI de
+        # Paper. Display-only, fail-open, no toca la decisión (regla 3).
+        buy_note = None
+        if trade.side == "BUY":
+            _px = scan.prices.get(trade.ticker)
+            if _px is not None and np.isfinite(_px) and _px > 0:
+                buy_note = _buy_risk_note(trade.ticker, float(_px), memos.history_for)
+
+        _enrutar_trade(scan, trade, risk_exit, buy_note, existing_pending)
+
+
+def _pendientes_existentes(scan: _Scan) -> set[tuple[str, str]]:
+    """Los (ticker, lado) que ya tienen una orden pendiente, para no duplicar la intención.
+
+    En modo manual, y —desde la tarea 201— en toda cuenta donde la segunda opinión encoló
+    una venta.
+    """
+    if not (scan.acct.mode == "manual" or scan.disputes):
+        return set()
+    return {
+        (o.ticker, o.side)
+        for o in (
+            scan.session.query(PaperOrder)
+            .filter(PaperOrder.account_id == scan.acct.id)
+            .filter(PaperOrder.status == "pending")
             .all()
         )
+    }
 
-        tickers = sorted(set(watchlist) | {p.ticker for p in positions})
 
-        # Warm-up de la cache OHLCV (+ fallback per-ticker de SPY, tarea 22) en
-        # una sola descarga batch antes de las llamadas per-ticker. Best-effort:
-        # si falla, el provider per-ticker sigue andando. Solo con el provider por
-        # defecto — si se inyectó uno (tests), no tocar la red.
-        if tickers and not history_was_injected:
-            _warm_up_history_cache(tickers)
-            # Tarea 350: también los vendidos hace poco. Yahoo publica el ex-date días tarde, y
-            # un ticker vendido entre el ex-date y la publicación dejaba de refrescarse.
-            vendidos_hace_poco = {
-                o.ticker
-                for o in session.query(PaperOrder.ticker)
-                .filter(PaperOrder.account_id == account_id)
-                .filter(PaperOrder.side == "SELL")
-                .filter(PaperOrder.status == "filled")
-                .filter(PaperOrder.filled_at >= utcnow_naive() - timedelta(days=DIAS_ATRASO_CALENDARIO))
-                .all()
-            }
-            _warm_up_dividend_calendar(sorted({p.ticker for p in positions} | vendidos_hace_poco))
-            _warm_up_split_events(sorted({p.ticker for p in positions}))
+def _cancelar_avisos_de_riesgo_sin_gatillo(scan: _Scan, existing_pending: set[tuple[str, str]]) -> None:
+    """Cancela los avisos de salida ATR cuyo gatillo ya no aplica.
 
-        # ── Dividendos al ex-date (tarea 222) ───────────────────────────────
-        # Va ANTES de la estrategia porque el efectivo tiene que participar del sizing
-        # de ESTE scan: con `equal_weight` el target es `available / len(picks)` y
-        # `available` sale de `account.cash`. Acreditar después sería acreditar a una
-        # cuenta que ya decidió, que es medio camino y el peor de los dos.
-        #
-        # El límite izquierdo es un PISO FIJO, no el último scan (tarea 350). Con
-        # `(último scan, hoy]` el motor no acreditó NINGÚN dividendo desde la 222: Yahoo
-        # publica el ex-date días tarde y para entonces la ventana ya lo había pasado. Lo
-        # que evita el doble crédito es el ledger; el piso conserva el «sólo hacia
-        # adelante» de la 222 (nada anterior a su puesta en marcha se cobra).
-        dividend_credits = acreditar_dividendos(
+    Las salidas de riesgo no expiran por tiempo (reconcile las preserva), pero si el precio
+    se RECUPERA y el ATR ya no dispara para una posición que sigue abierta, el aviso de venta
+    perdió su razón → se cancela para no vender en plena recuperación. Si vuelve a caer, el
+    próximo scan lo re-detecta y re-avisa. No se tocan avisos de tickers cuya posición ya no
+    existe (pudo ejecutarse a mano y falta reconciliar).
+    """
+    open_tickers = {p.ticker for p in scan.positions}
+    for o in (
+        scan.session.query(PaperOrder)
+        .filter(PaperOrder.account_id == scan.acct.id)
+        .filter(PaperOrder.status == "pending")
+        .filter(PaperOrder.side == "SELL")
+        .all()
+    ):
+        if not _is_atr_forced_exit(o.reason):
+            continue
+        if o.ticker in scan.atr_exit_tickers:
+            continue  # sigue gatillado → se mantiene el aviso
+        if o.ticker not in open_tickers:
+            continue  # posición ya no existe → no tocar
+        o.status = "expired"
+        o.decided_at = utcnow_naive()
+        o.notes = (
+            (o.notes or "") + "\n[scan] salida de riesgo cancelada: el precio se recuperó, "
+            "el gatillo ya no aplica."
+        ).strip()
+        existing_pending.discard((o.ticker, o.side))
+        scan.result.warnings.append(
+            f"{o.ticker} SELL (salida de riesgo) cancelada: el precio se recuperó y el gatillo ya no aplica."
+        )
+
+
+def _ventas_recientes(scan: _Scan, anti_flap_min: int) -> set[str]:
+    """Tickers con un SELL lleno en los últimos ``anti_flap_min`` minutos (Gate 3)."""
+    if anti_flap_min <= 0:
+        return set()
+    cutoff = scan.result.scan_at - timedelta(minutes=anti_flap_min)
+    rows = (
+        scan.session.query(PaperOrder.ticker)
+        .filter(PaperOrder.account_id == scan.acct.id)
+        .filter(PaperOrder.side == "SELL")
+        .filter(PaperOrder.status == "filled")
+        .filter(PaperOrder.filled_at >= cutoff)
+        .all()
+    )
+    return {r[0] for r in rows}
+
+
+def _saltear(result: ScanResult, aviso: str) -> bool:
+    result.skipped += 1
+    result.warnings.append(aviso)
+    return True
+
+
+def _frena_antes_del_fill(
+    scan: _Scan,
+    trade: TargetTrade,
+    cfg: GateConfig,
+    memos: _MemosDelScan,
+    catalyst_signal_provider: CatalystSignalProvider | None,
+    pos_by_ticker: dict[str, PaperPosition],
+    recent_sell_tickers: set[str],
+    risk_exit: bool,
+) -> bool:
+    """Los Gates 2 a 6, en orden. ``True`` si alguno frena el trade (y ya contó el salteo).
+
+    Cada gate está en ``paper_trading/gates.py``; acá queda el orden, y los datos que hay que
+    pedirle a la DB sólo cuando el gate aplica (el último ciclo del Gate 5, los ciclos del 5b).
+    """
+    result = scan.result
+    p = pos_by_ticker.get(trade.ticker)
+    opened_at = p.opened_at if p is not None else None
+
+    # Gate 2 — min holding period (block premature SELLs).
+    aviso = min_holding_block(
+        trade.ticker,
+        trade.side,
+        risk_exit=risk_exit,
+        opened_at=opened_at,
+        scan_at=result.scan_at,
+        min_holding_min=cfg.min_holding_min,
+    )
+    if aviso is not None:
+        return _saltear(result, aviso)
+
+    # Gate 2b — T6.4 score-hysteresis: SELLs de señal (con score) en la
+    # zona de convicción media/alta de venta esperan una edad mínima en
+    # días hábiles (validado en T6.1: el modelo predice a 5d y los exits
+    # a 1-3d cortan el rally). Score < bypass ejecuta directo.
+    if trade.side == "SELL" and not risk_exit:
+        block_msg = signal_sell_min_age_block(
+            reason=trade.reason,
+            signal_score=trade.signal_score,
+            opened_at=opened_at,
+            scan_at=result.scan_at,
+            min_age_bdays=cfg.signal_sell_min_age,
+            bypass_score=cfg.signal_sell_bypass,
+        )
+        if block_msg is not None:
+            return _saltear(result, f"{trade.ticker} {block_msg}")
+
+    # Gate 2c — T-CAT-4 exit-veto. Simétrico del earnings-blackout de
+    # BUYs (Gate 6): pospone un SELL de señal en zona gris de score
+    # (mismo universo que T6.4) cuando hay un catalyst positivo inminente
+    # (earnings próximo). DEFAULT OFF + requiere provider inyectado; los
+    # risk-exits (atr_*/vol_trim) nunca se vetan. No toca BUYs.
+    if (
+        trade.side == "SELL"
+        and not risk_exit
+        and cfg.catalyst_veto_enabled
+        and catalyst_signal_provider is not None
+    ):
+        veto_msg = _veto_por_catalyst(trade, result.scan_at, cfg, catalyst_signal_provider)
+        if veto_msg is not None:
+            return _saltear(result, f"{trade.ticker} {veto_msg}")
+
+    # Gate 3 — anti-flap (block BUYs right after a SELL of the same ticker).
+    aviso = anti_flap_block(
+        trade.ticker, trade.side, recent_sell_tickers=recent_sell_tickers, anti_flap_min=cfg.anti_flap_min
+    )
+    if aviso is not None:
+        return _saltear(result, aviso)
+
+    # Gate 3b — ADV liquidity cap (T10). Recorta (no frena) una BUY que pasa
+    # cap_pct del ADV$ reciente, y sigue al Gate 4: un recorte que queda bajo el
+    # piso de polvo se frena ahí. Fail-open, y dicho, si la liquidez no se mide.
+    if trade.side == "BUY" and cfg.adv_cap_pct > 0 and trade.target_dollars:
+        adv = recent_adv_dollars(memos.history_for(trade.ticker), cfg.adv_lookback_days)
+        nuevo, aviso = adv_cap_gate(
+            trade.ticker,
+            float(trade.target_dollars),
+            adv,
+            cap_pct=cfg.adv_cap_pct,
+            lookback_days=cfg.adv_lookback_days,
+        )
+        if aviso is not None:
+            result.warnings.append(aviso)
+        if nuevo is not None:
+            trade.target_dollars = nuevo
+
+    # Gate 4 — minimum trade size (skip dust BUYs whose round-trip cost
+    # would dominate any expected edge).
+    aviso = min_trade_block(trade.ticker, trade.side, trade.target_dollars, min_trade_usd=cfg.min_trade_usd)
+    if aviso is not None:
+        return _saltear(result, aviso)
+
+    # Gate 5 — anti-whipsaw (block re-BUY if last closed cycle was a loss
+    # within the lookback window). Tightens Gate 3, which is time-only.
+    if trade.side == "BUY" and cfg.whipsaw_days > 0:
+        pnl_pct = _last_closed_cycle_pnl_pct(scan.session, scan.acct.id, trade.ticker, cfg.whipsaw_days)
+        aviso = whipsaw_block(
+            trade.ticker, pnl_pct, whipsaw_days=cfg.whipsaw_days, min_loss=cfg.whipsaw_min_loss
+        )
+        if aviso is not None:
+            return _saltear(result, aviso)
+
+    # Gate 5b — anti-churn v2 (T6.5). Block re-BUY by *frequency*,
+    # regardless of P/L: >= N closed cycles within the lookback window
+    # means we keep flip-flopping on the ticker and the cooldown kicks
+    # in. Gate 5 only blocks after losers — KO churned 3 cycles in 7
+    # days starting with a winner and sailed through.
+    if trade.side == "BUY" and cfg.churn_max_cycles > 0 and cfg.churn_lookback_days > 0:
+        n_cycles = _closed_cycles_count(scan.session, scan.acct.id, trade.ticker, cfg.churn_lookback_days)
+        aviso = churn_block(
+            trade.ticker, n_cycles, max_cycles=cfg.churn_max_cycles, lookback_days=cfg.churn_lookback_days
+        )
+        if aviso is not None:
+            return _saltear(result, aviso)
+
+    # Gate 6 — earnings blackout. Block BUY (and SELL only when
+    # earnings_blackout_block_sells=True, legacy behavior) when the
+    # ticker has scheduled earnings within ±earnings_blackout_days.
+    # Rationale for the T08 default flip: a strategy-signaled SELL
+    # arriving right before earnings is precisely the case where you
+    # want to exit, not stay trapped. BUYs are still blocked (pre-earnings
+    # BUY is the classic mousetrap). ATR-forced SELLs (T01) bypass this
+    # gate regardless — a real stop must always be able to fire.
+    # Fail-open, **pero dejando rastro** (tarea 215): `sin_dato` y
+    # `sin_dato_por_error` no son lo mismo, y `evaluado` es el caso que no dejaba huella.
+    if (
+        cfg.earnings_blackout_days > 0
+        and not _is_atr_forced_exit(trade.reason)
+        and (trade.side == "BUY" or cfg.earnings_block_sells)
+    ):
+        edt = memos.earnings_date_for(trade.ticker)
+        clave, aviso = earnings_gate_outcome(
+            trade.ticker,
+            trade.side,
+            edt,
+            provider_failed=trade.ticker in memos.earnings_rotos,
+            scan_at=result.scan_at,
+            blackout_days=cfg.earnings_blackout_days,
+        )
+        result.earnings_gate[clave] = result.earnings_gate.get(clave, 0) + 1
+        if aviso is not None:
+            return _saltear(result, aviso)
+    return False
+
+
+def _veto_por_catalyst(
+    trade: TargetTrade, scan_at: datetime, cfg: GateConfig, catalyst_signal_provider: CatalystSignalProvider
+) -> str | None:
+    """Gate 2c: pide la señal del catalyst (fail-open si el provider revienta) y aplica el veto."""
+    try:
+        signal = catalyst_signal_provider(trade.ticker, scan_at)
+    except Exception:
+        from config.logging_config import get_logger
+
+        get_logger(__name__).warning(
+            "exit-veto: signal provider failed for %s — failing open.",
+            trade.ticker,
+            exc_info=True,
+        )
+        signal = None
+    return exit_veto_block(
+        reason=trade.reason,
+        signal_score=trade.signal_score,
+        ticker=trade.ticker,
+        scan_at=scan_at,
+        signal=signal,
+        enabled=cfg.catalyst_veto_enabled,
+        gray_low=cfg.signal_sell_bypass,
+        gray_high=cfg.catalyst_veto_gray_high,
+        veto_min_score=cfg.catalyst_veto_min_score,
+    )
+
+
+def _aviso_de_pendiente(
+    scan: _Scan, order: PaperOrder, trade: TargetTrade, reason: str | None
+) -> OrderNotice:
+    """T12: la foto de una orden pendiente para el resumen de Slack, sin la sesión."""
+    return OrderNotice(
+        account_name=scan.account_name,
+        ticker=order.ticker,
+        side=order.side,
+        status="pending",
+        shares=order.target_shares,
+        price=scan.prices.get(trade.ticker),
+        dollars=order.target_dollars,
+        reason=reason,
+        signal_score=order.signal_score,
+    )
+
+
+def _enrutar_trade(
+    scan: _Scan,
+    trade: TargetTrade,
+    risk_exit: bool,
+    buy_note: str | None,
+    existing_pending: set[tuple[str, str]],
+) -> None:
+    """Un trade que pasó los gates: a aprobación (disputa o modo manual) o al fill."""
+    result, session, acct, prices = scan.result, scan.session, scan.acct, scan.prices
+    # Tarea 201 — el precio de este ticker lo puso la segunda opinión (el de Yahoo
+    # era el corrupto). Decisión de Chapa: los stops salen solos sobre ese precio;
+    # una venta por SEÑAL pide aprobación, en cualquier modo de cuenta; y una compra
+    # no se hace, porque entrar es opcional y el histórico del ticker está en duda.
+    disputa = scan.disputes.get(trade.ticker)
+    if disputa is not None and disputa["kind"] == DISPUTE_SUBSTITUTED:
+        if trade.side == "BUY":
+            _saltear(
+                result,
+                f"{trade.ticker} BUY bloqueado: el precio del scan es el de la segunda "
+                "opinión (el de Yahoo vino corrupto) — no se entra sobre un histórico en duda.",
+            )
+            return
+        if not risk_exit:
+            scan.dispute_sells_seen.add(trade.ticker)
+            if (trade.ticker, "SELL") in existing_pending:
+                result.skipped += 1
+                return
+            order = _create_pending_order(
+                session,
+                acct,
+                trade,
+                current_price=prices.get(trade.ticker),
+                notes=_dispute_note(disputa),
+            )
+            existing_pending.add((trade.ticker, "SELL"))
+            result.queued += 1
+            result.pending_orders.append(order.id)
+            result.new_orders.append(
+                _aviso_de_pendiente(scan, order, trade, f"{order.reason} · {DISPUTE_NOTE_TAG} aprobar a mano")
+            )
+            return
+
+    # Modo manual: las sugerencias de señal se encolan como orden
+    # pendiente (requieren aprobación). EXCEPCIÓN — las salidas de
+    # riesgo (atr_stop/trail/tp, vol_trim) se ejecutan al toque igual
+    # que en auto: un stop que queda pending puede expirar sin aprobar
+    # (reconcile_account → expired) mientras la posición sigue cayendo,
+    # y un stop que expira por inacción no es gestión de riesgo (N3/A2).
+    # Los risk-exits caen al path de fill de abajo, reusando el
+    # fill_price_override modelado (gap/touch) idéntico al camino auto.
+    if acct.mode == "manual" and not risk_exit:
+        key = (trade.ticker, trade.side)
+        if key in existing_pending:
+            _saltear(
+                result,
+                f"{trade.ticker} {trade.side}: ya existe una orden pendiente, no se encoló una duplicada.",
+            )
+            return
+        order = _create_pending_order(
             session,
             acct,
-            PISO_DIVIDENDOS,
-            _dia_iso(utcnow_naive()) or "",
+            trade,
+            current_price=prices.get(trade.ticker),
+            notes=buy_note,
         )
-        # Los mensajes entran a `scan_warnings` donde se inicializa, unas líneas abajo:
-        # `result` todavía no existe acá, y el crédito tiene que pasar ANTES de la
-        # estrategia. Un crédito no es un problema, pero se reporta por el mismo canal
-        # que todo lo que el scan quiere que se vea.
-        dividend_msgs = [
-            f"{c['ticker']}: dividendo del {c['ex_date']} acreditado — "
-            f"{c['shares']:.0f} acciones × ${c['cash'] / c['shares']:.4f} = ${c['cash']:,.2f}"
-            for c in dividend_credits
-        ]
+        existing_pending.add(key)
+        result.queued += 1
+        result.pending_orders.append(order.id)
+        result.new_orders.append(_aviso_de_pendiente(scan, order, trade, order.reason))
+        return
 
-        # ── Splits de las posiciones abiertas (tarea 262) ───────────────────
-        # Antes de la equity, de los stops ATR y del máximo: un split sin ajustar se lee
-        # como una caída de (1−1/N) y el trailing vende. Sin red: los eventos salen del
-        # memo que el warm-up de arriba llenó. Un ajuste que la historia de órdenes no
-        # reproduce NO se aplica y se avisa (ver `paper_trading/splits.py`).
-        split_adjustments, split_alerts, factores_raros = aplicar_splits(
-            session, acct, positions, _split_events_for([p.ticker for p in positions])
+    _fillar(scan, trade, buy_note)
+
+
+def _fillar(scan: _Scan, trade: TargetTrade, buy_note: str | None) -> None:
+    """Fill now — camino auto, y también risk-exits de cuentas manuales.
+
+    Valida el precio de mercado antes de operar; el fill usa el override modelado si está.
+    """
+    result = scan.result
+    px = scan.prices.get(trade.ticker)
+    if px is None or not np.isfinite(px) or px <= 0:
+        _saltear(result, f"{trade.ticker}: sin precio, trade omitido.")
+        return
+    # Salidas forzadas por nivel (ATR) con fill modelado: el precio base
+    # del fill es el modelado (gap/touch), no el último precio del scan.
+    # El slippage se aplica encima igual. Se valida igual que haya precio
+    # de mercado para el ticker (px) antes de operar.
+    fill_px = px
+    if (
+        trade.fill_price_override is not None
+        and np.isfinite(trade.fill_price_override)
+        and trade.fill_price_override > 0
+    ):
+        fill_px = float(trade.fill_price_override)
+    # Guard de sanity (E5): no fillar sobre un precio de escala corrupta
+    # (~10× tipo KLAC) aunque haya esquivado el guard del fetch. Preferimos
+    # NO operar a operar sobre basura (el notional inflado contamina peso,
+    # DD, ADV y la muestra de exits).
+    if _price_out_of_band(trade.ticker, fill_px, trade.side):
+        _saltear(
+            result,
+            f"{trade.ticker}: precio {fill_px:.2f} fuera de banda vs histórico "
+            "— fill rechazado por sanity (posible cotización corrupta).",
         )
-        split_msgs = [
-            f"{a['ticker']}: split {a['ratio']:g}:1 del {a['ex_date']} aplicado — "
-            f"{a['shares_before']:g} → {a['shares_after']:g} acciones, costo ${a['avg_cost_after']:,.2f}"
-            for a in split_adjustments
-        ] + split_alerts
-        if split_msgs:
-            from config.logging_config import get_logger
-
-            for m in split_msgs:
-                get_logger(__name__).warning("Scan %s (cuenta %d): %s", account_name, account_id, m)
-        # Tarea 297: un factor que no es un split (un spin-off, o un dato podrido como el
-        # 2,793 de AVB) en el ex-date de una posición abierta. No se ajusta —un factor solo no
-        # separa un spin-off real de un dato podrido ni dice si hubo un split el mismo día;
-        # ver `splits.py` y la 298—, pero se avisa: el scan lo reporta mientras dure la
-        # ventana, y el log y Slack una sola vez por evento.
-        factores_msgs = [_texto_factor_sin_tratar(f) for f in factores_raros]
-        for f, m in zip(factores_raros, factores_msgs, strict=True):
-            if (account_id, f.ticker, f.ex_date) not in _factores_announced:
-                from config.logging_config import get_logger
-
-                get_logger(__name__).warning("Scan %s (cuenta %d): %s", account_name, account_id, m)
-        split_msgs += factores_msgs
-
-        prices = prices_provider(tickers) if tickers else {}
-        # Tarea 201: qué tickers llegaron con el precio de la segunda opinión, y cuáles
-        # quedaron sin precio porque la fuente independiente no avaló a nadie.
-        disputes = _scan_price_disputes(tickers, prices)
-        dispute_sells_seen: set[str] = set()
-
-        t_after_fetch = perf_counter()  # OPS1(c): fin de fetch (warm-up + precios)
-
-        # ── Telemetría de cobertura de precios (B3) ──────────────────────────
-        # Si Yahoo throttlea, varios tickers vuelven sin precio: las decisiones
-        # corren sobre un universo reducido (ATR exits y la strategy ya saltean
-        # los tickers sin precio, no operan a ciegas). Lo hacemos VISIBLE en vez
-        # de silencioso, y avisamos fuerte si una POSICIÓN abierta quedó sin
-        # precio — ahí un stop que debería evaluarse no pudo correr este scan.
-        missing_tickers = [t for t in tickers if t not in prices]
-        held_without_price = sorted(p.ticker for p in positions if p.ticker not in prices)
-        scan_warnings: list[str] = list(dividend_msgs) + split_msgs  # tareas 222 y 262: se reportan
-        # T64 — drift de escala por DEBAJO de la banda: acá, después del warm-up,
-        # porque es el cache más fresco que va a haber este scan.
-        scan_warnings.extend(_declare_scale_drift(tickers))
-        if missing_tickers:
-            from config.logging_config import get_logger
-
-            msg = f"{len(missing_tickers)}/{len(tickers)} tickers sin precio este scan"
-            if held_without_price:
-                msg += f" — posiciones SIN evaluar (stops no corridos): {', '.join(held_without_price)}"
-            get_logger(__name__).warning("Scan %s (cuenta %d): %s", account_name, account_id, msg)
-            scan_warnings.append(msg)
-
-        # Equity before any trades. Para los tickers sin precio se mark-to-avg_cost
-        # (snapshot de equity tolerante); las DECISIONES de trade no usan ese
-        # fallback (ver guards en _compute_atr_forced_exits y la strategy).
-        equity_before = acct.cash + sum(p.shares * prices.get(p.ticker, p.avg_cost) for p in positions)
-
-        # ── ATR-stop gate (T01) ──────────────────────────────────────────
-        # Runs BEFORE the strategy so a stopped-out position can free up
-        # its slot in the same scan. The returned trades use reason starting
-        # with ``atr_`` so downstream gates can recognize them as forced
-        # exits and bypass min-holding.
-        atr_exits: list[TargetTrade] = _compute_atr_forced_exits(positions, prices, history_provider)
-        atr_exit_tickers = {t.ticker for t in atr_exits}
-
-        # Advance HWM *after* reading it for the trailing check, so the
-        # trailing stop uses the pre-update high. New positions get their
-        # HWM seeded here.
-        _update_high_water_marks(positions, prices)
-
-        # Run the strategy (reads detached attributes, so safe)
-        strategy_fn = get_strategy_fn(acct.strategy)
-        # Tarea 256 — la estrategia anota sus candidatos a compra en este colector.
-        with scan_candidates.collecting() as candidatos:
-            strategy_trades: list[TargetTrade] = strategy_fn(
-                acct, watchlist, positions, prices, history_provider
-            )
-
-        # Dedup: if ATR forces a SELL for a ticker, drop any strategy-emitted
-        # SELL for the same ticker — the ATR trigger wins (more specific +
-        # has signal_score=1.0 for downstream consumers).
-        strategy_trades = [
-            t for t in strategy_trades if not (t.side == "SELL" and t.ticker in atr_exit_tickers)
-        ]
-        trades: list[TargetTrade] = atr_exits + strategy_trades
-
-        t_after_analyze = perf_counter()  # OPS1(c): fin de analyze (ATR exits + strategy)
-
-        # LOG-HYGIENE (tarea 25a): los entrenamientos XGBoost de la fase analyze
-        # se resumen en una línea. Best-effort — la telemetría de log nunca puede
-        # tumbar un scan.
-        try:
-            from analysis.ml_signals import drain_training_summary
-
-            ml_training = drain_training_summary()
-        except Exception:
-            ml_training = None
-
-        # T67: mismo patrón, y también best-effort.
-        try:
-            from analysis.garch_signals import drain_no_fit_summary
-
-            garch_no_fit = drain_no_fit_summary()
-        except Exception:
-            garch_no_fit = None
-
-        result = ScanResult(
-            account_id=account_id,
-            scan_at=utcnow_naive(),
-            mode=acct.mode,
-            strategy=acct.strategy,
-            prices=prices,
-            generated=len(trades),
-            prices_requested=len(tickers),
-            prices_missing=len(missing_tickers),
-            equity_before=float(equity_before),
-            warnings=list(scan_warnings),
-            ml_training=ml_training,
-            garch_no_fit=garch_no_fit,
-            price_disputes=list(disputes.values()),
-            factores_sin_tratar=[
-                {"ticker": f.ticker, "ex_date": f.ex_date, "ratio": f.ratio, "texto": m}
-                for f, m in zip(factores_raros, factores_msgs, strict=True)
-            ],
+        return
+    filled = _fill_trade(scan.session, scan.acct, trade, price=fill_px, notes=buy_note)
+    if filled is None:
+        _saltear(result, f"{trade.ticker}: fill rechazado (cash o shares insuficientes).")
+        return
+    result.filled += 1
+    result.filled_orders.append(filled.id)
+    # T12: capture a session-detached snapshot for the Slack summary.
+    result.new_orders.append(
+        OrderNotice(
+            account_name=scan.account_name,
+            ticker=filled.ticker,
+            side=filled.side,
+            status="filled",
+            shares=filled.fill_shares,
+            price=filled.fill_price,
+            dollars=filled.fill_value,
+            reason=filled.reason,
+            signal_score=filled.signal_score,
         )
+    )
 
-        # Process trades in a deterministic order: SELLs first (free up cash), then BUYs.
-        trades.sort(key=lambda t: 0 if t.side == "SELL" else 1)
 
-        # ── Lite-pro guardrails ──────────────────────────────────────────────
-        # Read configurable thresholds (with safe defaults) and pre-compute
-        # state used by the per-trade gates inside the loop below.
-        enforce_hours = bool(settings.get("paper_enforce_market_hours", True))
-        min_holding_min = max(0, int(settings.get("paper_min_holding_minutes", 60)))
-        # T6.4 score-hysteresis: edad mínima (días hábiles) para SELLs de señal.
-        signal_sell_min_age = max(0, int(settings.get("paper_signal_sell_min_age_bdays", 3)))
-        signal_sell_bypass = float(settings.get("paper_signal_sell_bypass_score", 0.25))
-        anti_flap_min = max(0, int(settings.get("paper_anti_flap_minutes", 30)))
-        min_trade_usd = max(0.0, float(settings.get("paper_min_trade_dollars", 50.0)))
-        # T10 ADV liquidity cap. 0.0 = disabled (default). When >0 a BUY's
-        # notional is trimmed to cap_pct of the ticker's recent ADV$.
-        adv_cap_pct = max(0.0, float(settings.get("paper_adv_cap_pct", 0.0)))
-        adv_lookback_days = max(1, int(settings.get("paper_adv_lookback_days", 20)))
-        whipsaw_days = max(0, int(settings.get("paper_whipsaw_lookback_days", 7)))
-        whipsaw_min_loss = max(0.0, float(settings.get("paper_whipsaw_min_loss_pct", 0.0)))
-        # T6.5 anti-churn v2: frecuencia de ciclos, independiente del P/L.
-        churn_max_cycles = max(0, int(settings.get("paper_churn_max_cycles", 3)))
-        churn_lookback_days = max(0, int(settings.get("paper_churn_lookback_days", 10)))
-        earnings_blackout_days = max(0, int(settings.get("earnings_blackout_days", 2)))
-        # T08 (Sprint 0): SELLs señaladas por estrategia pasan por default durante
-        # el blackout — el setting permite restaurar el comportamiento legacy.
-        earnings_block_sells = bool(settings.get("earnings_blackout_block_sells", False))
-        # T-CAT-4 exit-veto (Gate 2c). DEFAULT OFF: solo se activa cuando el
-        # backtest de T-CAT-6 lo valide (ver docs\catalyst_t_cat_4_design.md §7).
-        # Además requiere un catalyst_signal_provider inyectado — sin él el gate
-        # no corre, así que el hot-path por defecto no construye nada.
-        catalyst_veto_enabled = bool(settings.get("paper_catalyst_exit_veto_enabled", False))
-        catalyst_veto_min_score = float(settings.get("paper_catalyst_veto_min_score", 0.30))
-        catalyst_veto_gray_high = float(settings.get("paper_catalyst_veto_gray_high", 0.50))
-
-        # Memoize earnings lookups within this scan so we hit the provider at
-        # most once per ticker. Fail-open: a provider that raises is treated as
-        # "no known earnings" (None) and logged, so a flaky calendar API never
-        # blocks trading.
-        _earnings_seen: dict[str, datetime | None] = {}
-
-        # Tickers cuyo provider de earnings **reventó** (tarea 215). Se guarda aparte de
-        # `_earnings_seen` porque los dos terminan en `None` y significan cosas
-        # distintas: "no hay fecha" es normal y frecuente, "el fetch se cayó" es un
-        # outage. Mismo criterio que la 210 usó para `_getattr`: levantar != devolver
-        # vacío, y meterlos en la misma bolsa es lo que hace ciego al reporte.
-        _earnings_rotos: set[str] = set()
-
-        def _earnings_date_for(ticker: str) -> datetime | None:
-            if ticker in _earnings_seen:
-                return _earnings_seen[ticker]
-            try:
-                edt = earnings_provider(ticker)
-            except Exception:
-                from config.logging_config import get_logger
-
-                get_logger(__name__).warning(
-                    "earnings gate: provider failed for %s — failing open (no block).",
-                    ticker,
-                    exc_info=True,
-                )
-                edt = None
-                _earnings_rotos.add(ticker)
-            _earnings_seen[ticker] = edt
-            return edt
-
-        def _anotar_gate_earnings(clave: str) -> None:
-            """Suma uno al contador agregado del Gate 6 (tarea 215)."""
-            result.earnings_gate[clave] = result.earnings_gate.get(clave, 0) + 1
-
-        # Memoize OHLCV history within this scan (used by the T10 ADV cap below).
-        # Fail-open: a provider that raises yields None and the cap is skipped.
-        #
-        # Tarea 103: fallar abierto está bien —es la política— pero **en silencio no**.
-        # El `except` de acá no logueaba nada, así que un scan que no podía medir la
-        # liquidez quedaba indistinguible de uno donde todas las órdenes entraban bajo
-        # el techo. El Gate 6, veinte líneas más arriba y en el mismo scan, ya hacía
-        # lo correcto: falla abierto **y lo dice**. Éste ahora también.
-        _history_seen: dict[str, pd.DataFrame | None] = {}
-
-        def _history_for(ticker: str) -> pd.DataFrame | None:
-            if ticker not in _history_seen:
-                try:
-                    _history_seen[ticker] = history_provider(ticker)
-                except Exception:
-                    from config.logging_config import get_logger
-
-                    get_logger(__name__).warning(
-                        "adv gate: history provider failed for %s — failing open (no cap).",
-                        ticker,
-                        exc_info=True,
-                    )
-                    _history_seen[ticker] = None
-            return _history_seen[ticker]
-
-        market_blocked = enforce_hours and not _is_market_open_safe()
-        if market_blocked and trades:
-            result.warnings.append(
-                "Mercado cerrado y paper_enforce_market_hours=True — "
-                f"se generaron {len(trades)} señales pero no se ejecutarán."
-            )
-
-        # ── Prefetch de red ANTES de abrir la ventana de escritura ───────────
-        # Desde el primer flush (updates de HWM al autoflush de la próxima
-        # query, o el primer fill) esta transacción retiene el write lock de
-        # SQLite hasta el commit. Cualquier llamada de red dentro del loop de
-        # gates (earnings del Gate 6, history del Gate 3b / nota R:R) estira
-        # esa ventana a decenas de segundos, y peor: la escritura de
-        # earnings_cache abre su PROPIA conexión y choca contra nuestro propio
-        # lock → 30s de busy_timeout + "database is locked" (incidente
-        # 2026-07-13: process=99s; harvest, price_cache y earnings_cache
-        # muertos a los 30s). Memoizar acá — con la sesión todavía sin flushes
-        # pendientes de escritura emitidos — deja el loop de abajo 100% sobre
-        # datos locales; los gates leen estos mismos dicts vía los helpers.
-        # Fail-open igual que los gates; costo extra: a lo sumo un lookup por
-        # ticker que un gate previo hubiese salteado (cacheado con TTL, inocuo).
-        if not market_blocked:
-            for _t in trades:
-                if _t.side == "BUY":
-                    _history_for(_t.ticker)  # Gate 3b (ADV cap) + nota R:R
-                if (
-                    earnings_blackout_days > 0
-                    and not _is_atr_forced_exit(_t.reason)
-                    and (_t.side == "BUY" or earnings_block_sells)
-                ):
-                    _earnings_date_for(_t.ticker)
-
-        # Remember which (ticker, side) pairs already have a pending order so we
-        # don't duplicate the same intent on every scan. Manual mode, and — since
-        # the tarea 201 — any account where the second opinion queued a SELL.
-        existing_pending: set[tuple[str, str]] = set()
-        if acct.mode == "manual" or disputes:
-            existing_pending = {
-                (o.ticker, o.side)
-                for o in (
-                    session.query(PaperOrder)
-                    .filter(PaperOrder.account_id == acct.id)
-                    .filter(PaperOrder.status == "pending")
-                    .all()
-                )
-            }
-
-        # ── Cancelar avisos de salida ATR cuyo gatillo ya no aplica ──────────
-        # Las salidas de riesgo no expiran por tiempo (reconcile las preserva),
-        # pero si el precio se RECUPERA y el ATR ya no dispara para una posición
-        # que sigue abierta, el aviso de venta perdió su razón → se cancela para
-        # no vender en plena recuperación. Si vuelve a caer, el próximo scan lo
-        # re-detecta y re-avisa. No se tocan avisos de tickers cuya posición ya
-        # no existe (pudo ejecutarse a mano y falta reconciliar).
-        open_tickers = {p.ticker for p in positions}
+def _scan_cerrar(scan: _Scan) -> None:
+    """Las ventas por segunda opinión que ya no aplican, la marca de la cuenta y la equity de después."""
+    session, acct, result = scan.session, scan.acct, scan.result
+    # Tarea 201 — una venta pendiente por la segunda opinión se REEVALÚA en cada scan
+    # (decisión de Chapa): si este scan no volvió a proponerla sobre un precio
+    # sustituido —el precio de Yahoo volvió a ser coherente, la señal ya no vende, o
+    # la posición se cerró (p. ej. por un stop)—, se cancela y decide la lógica normal.
+    # Con el mercado cerrado no se evaluó nada, así que no se cancela nada.
+    if not scan.market_blocked:
         for o in (
             session.query(PaperOrder)
             .filter(PaperOrder.account_id == acct.id)
@@ -1225,464 +1696,68 @@ def run_scan(
             .filter(PaperOrder.side == "SELL")
             .all()
         ):
-            if not _is_atr_forced_exit(o.reason):
+            if not _is_dispute_order(o) or o.id in result.pending_orders:
                 continue
-            if o.ticker in atr_exit_tickers:
-                continue  # sigue gatillado → se mantiene el aviso
-            if o.ticker not in open_tickers:
-                continue  # posición ya no existe → no tocar
+            if o.ticker in scan.dispute_sells_seen:
+                continue
             o.status = "expired"
             o.decided_at = utcnow_naive()
             o.notes = (
-                (o.notes or "") + "\n[scan] salida de riesgo cancelada: el precio se recuperó, "
-                "el gatillo ya no aplica."
+                (o.notes or "") + "\n[scan] cancelada: este scan ya no la propuso sobre un precio "
+                "sustituido (el precio volvió a ser coherente, la señal cambió o la posición se cerró)."
             ).strip()
-            existing_pending.discard((o.ticker, o.side))
             result.warnings.append(
-                f"{o.ticker} SELL (salida de riesgo) cancelada: el precio se "
-                "recuperó y el gatillo ya no aplica."
+                f"{o.ticker} SELL pendiente por segunda opinión cancelada: ya no aplica este scan."
             )
 
-        # Index positions by ticker for the min-holding check.
-        pos_by_ticker: dict[str, PaperPosition] = {p.ticker: p for p in positions}
+    # Stamp account + monthly rebalance flag
+    acct.last_scan_at = result.scan_at
+    if scan.any_monthly and acct.mode == "auto":
+        acct.last_monthly_rebalance = result.scan_at
 
-        # Tickers with a recent filled SELL → blocked from BUY (anti-flap).
-        recent_sell_tickers: set[str] = set()
-        if anti_flap_min > 0:
-            cutoff = result.scan_at - timedelta(minutes=anti_flap_min)
-            rows = (
-                session.query(PaperOrder.ticker)
-                .filter(PaperOrder.account_id == acct.id)
-                .filter(PaperOrder.side == "SELL")
-                .filter(PaperOrder.status == "filled")
-                .filter(PaperOrder.filled_at >= cutoff)
-                .all()
-            )
-            recent_sell_tickers = {r[0] for r in rows}
+    # Recompute equity after fills
+    scan.positions_after = (
+        session.query(PaperPosition)
+        .filter(PaperPosition.account_id == scan.account_id)
+        .filter(PaperPosition.shares > 0)
+        .all()
+    )
+    equity_after = acct.cash + sum(
+        p.shares * scan.prices.get(p.ticker, p.avg_cost) for p in scan.positions_after
+    )
+    result.equity_after = float(equity_after)
 
-        any_monthly = False
-        for trade in trades:
-            if "monthly" in (trade.reason or ""):
-                any_monthly = True
 
-            # Gate 1 — market hours. Hardest no-op.
-            if market_blocked:
-                result.skipped += 1
-                continue
-
-            # Gate 2 — min holding period (block premature SELLs).
-            # Risk-driven exits bypass this gate — a freshly-opened position
-            # that collapses (ATR stop) or sits in an over-volatile book (T09
-            # vol_trim) should still be cut. ATR reasons start with ``atr_``;
-            # trims with ``vol_trim``.
-            risk_exit = _is_atr_forced_exit(trade.reason) or is_vol_trim_reason(trade.reason)
-            if trade.side == "SELL" and min_holding_min > 0 and not risk_exit:
-                p = pos_by_ticker.get(trade.ticker)
-                if p is not None and p.opened_at is not None:
-                    age_min = (result.scan_at - p.opened_at).total_seconds() / 60.0
-                    if age_min < min_holding_min:
-                        result.skipped += 1
-                        result.warnings.append(
-                            f"{trade.ticker} SELL bloqueado: posición abierta hace "
-                            f"{age_min:.1f} min < min_holding={min_holding_min} min."
-                        )
-                        continue
-
-            # Gate 2b — T6.4 score-hysteresis: SELLs de señal (con score) en la
-            # zona de convicción media/alta de venta esperan una edad mínima en
-            # días hábiles (validado en T6.1: el modelo predice a 5d y los exits
-            # a 1-3d cortan el rally). Score < bypass ejecuta directo; exits de
-            # riesgo (atr_*/vol_trim) ya quedaron afuera vía ``risk_exit``.
-            if trade.side == "SELL" and not risk_exit:
-                p = pos_by_ticker.get(trade.ticker)
-                block_msg = signal_sell_min_age_block(
-                    reason=trade.reason,
-                    signal_score=trade.signal_score,
-                    opened_at=(p.opened_at if p is not None else None),
-                    scan_at=result.scan_at,
-                    min_age_bdays=signal_sell_min_age,
-                    bypass_score=signal_sell_bypass,
-                )
-                if block_msg is not None:
-                    result.skipped += 1
-                    result.warnings.append(f"{trade.ticker} {block_msg}")
-                    continue
-
-            # Gate 2c — T-CAT-4 exit-veto. Simétrico del earnings-blackout de
-            # BUYs (Gate 6): pospone un SELL de señal en zona gris de score
-            # (mismo universo que T6.4) cuando hay un catalyst positivo inminente
-            # (earnings próximo). DEFAULT OFF + requiere provider inyectado; los
-            # risk-exits (atr_*/vol_trim) nunca se vetan. No toca BUYs.
-            if (
-                trade.side == "SELL"
-                and not risk_exit
-                and catalyst_veto_enabled
-                and catalyst_signal_provider is not None
-            ):
-                try:
-                    signal = catalyst_signal_provider(trade.ticker, result.scan_at)
-                except Exception:
-                    from config.logging_config import get_logger
-
-                    get_logger(__name__).warning(
-                        "exit-veto: signal provider failed for %s — failing open.",
-                        trade.ticker,
-                        exc_info=True,
-                    )
-                    signal = None
-                veto_msg = exit_veto_block(
-                    reason=trade.reason,
-                    signal_score=trade.signal_score,
-                    ticker=trade.ticker,
-                    scan_at=result.scan_at,
-                    signal=signal,
-                    enabled=catalyst_veto_enabled,
-                    gray_low=signal_sell_bypass,
-                    gray_high=catalyst_veto_gray_high,
-                    veto_min_score=catalyst_veto_min_score,
-                )
-                if veto_msg is not None:
-                    result.skipped += 1
-                    result.warnings.append(f"{trade.ticker} {veto_msg}")
-                    continue
-
-            # Gate 3 — anti-flap (block BUYs right after a SELL of the same ticker).
-            if trade.side == "BUY" and trade.ticker in recent_sell_tickers:
-                result.skipped += 1
-                result.warnings.append(
-                    f"{trade.ticker} BUY bloqueado: anti-flap activo (SELL en últimos {anti_flap_min} min)."
-                )
-                continue
-
-            # Gate 3b — ADV liquidity cap (T10). Trim a BUY whose notional
-            # exceeds cap_pct of the ticker's recent average daily dollar
-            # volume so we never assume we can absorb more than a small slice of
-            # a name's liquidity. This *modifies* the order rather than skipping
-            # it, then falls through to Gate 4 (min-trade) — so a trim that
-            # lands below the dust floor is then skipped there. Fail-open:
-            # unknown ADV (thin/missing history) leaves the order untouched.
-            if trade.side == "BUY" and adv_cap_pct > 0 and trade.target_dollars:
-                adv = recent_adv_dollars(_history_for(trade.ticker), adv_lookback_days)
-                capped, was_capped = adv_capped_notional(float(trade.target_dollars), adv, adv_cap_pct)
-                if adv is None or adv <= 0:
-                    # Tarea 103: `was_capped=False` es AMBIGUO — vale igual para
-                    # "la orden entraba bajo el techo" que para "no pude medir la
-                    # liquidez, así que no apliqué el gate". Sin este rastro, después
-                    # del hecho no hay forma de saber cuál de las dos fue, y el caso
-                    # que importa es justo el segundo: una BUY a tamaño completo sobre
-                    # un nombre cuya liquidez no se pudo medir, o sea los más
-                    # propensos a ser finos. La condición es la misma que la de
-                    # `adv_capped_notional` para fallar abierto, escrita acá al lado
-                    # para que no puedan derivar por separado.
-                    result.warnings.append(
-                        f"{trade.ticker} BUY SIN cap por ADV: no se pudo medir la liquidez "
-                        f"({adv_lookback_days} ruedas) — gate 3b NO evaluado, orden intacta "
-                        f"por ${float(trade.target_dollars):,.0f}."
-                    )
-                elif was_capped:
-                    result.warnings.append(
-                        f"{trade.ticker} BUY recortado por ADV: "
-                        f"${float(trade.target_dollars):,.0f} → ${capped:,.0f} "
-                        f"({adv_cap_pct:.0%} de ADV ${adv:,.0f})."
-                    )
-                    trade.target_dollars = capped
-
-            # Gate 4 — minimum trade size (skip dust BUYs whose round-trip cost
-            # would dominate any expected edge).
-            if trade.side == "BUY" and min_trade_usd > 0:
-                td = float(trade.target_dollars or 0.0)
-                if 0 < td < min_trade_usd:
-                    result.skipped += 1
-                    result.warnings.append(
-                        f"{trade.ticker} BUY bloqueado: tamaño ${td:.2f} < mínimo ${min_trade_usd:.2f}."
-                    )
-                    continue
-
-            # Gate 5 — anti-whipsaw (block re-BUY if last closed cycle was a loss
-            # within the lookback window). Tightens Gate 3, which is time-only.
-            if trade.side == "BUY" and whipsaw_days > 0:
-                pnl_pct = _last_closed_cycle_pnl_pct(session, acct.id, trade.ticker, whipsaw_days)
-                if pnl_pct is not None and pnl_pct < -whipsaw_min_loss:
-                    result.skipped += 1
-                    result.warnings.append(
-                        f"{trade.ticker} BUY bloqueado: anti-whipsaw — último ciclo "
-                        f"cerró con {pnl_pct:+.2f}% (umbral -{whipsaw_min_loss:.2f}%) "
-                        f"dentro de {whipsaw_days}d."
-                    )
-                    continue
-
-            # Gate 5b — anti-churn v2 (T6.5). Block re-BUY by *frequency*,
-            # regardless of P/L: >= N closed cycles within the lookback window
-            # means we keep flip-flopping on the ticker and the cooldown kicks
-            # in. Gate 5 only blocks after losers — KO churned 3 cycles in 7
-            # days starting with a winner and sailed through. The cooldown
-            # expires on its own as old cycles fall out of the window.
-            if trade.side == "BUY" and churn_max_cycles > 0 and churn_lookback_days > 0:
-                n_cycles = _closed_cycles_count(session, acct.id, trade.ticker, churn_lookback_days)
-                if n_cycles >= churn_max_cycles:
-                    result.skipped += 1
-                    result.warnings.append(
-                        f"{trade.ticker} BUY bloqueado: anti-churn — {n_cycles} ciclos "
-                        f"cerrados en {churn_lookback_days}d (máx {churn_max_cycles - 1}). "
-                        f"Cooldown hasta que expire la ventana."
-                    )
-                    continue
-
-            # Gate 6 — earnings blackout. Block BUY (and SELL only when
-            # earnings_blackout_block_sells=True, legacy behavior) when the
-            # ticker has scheduled earnings within ±earnings_blackout_days.
-            # Rationale for the T08 default flip: a strategy-signaled SELL
-            # arriving right before earnings is precisely the case where you
-            # want to exit, not stay trapped — keeping the position open
-            # creates more whipsaws than the gate prevents. BUYs are still
-            # blocked (pre-earnings BUY is the classic mousetrap). ATR-forced
-            # stop-loss/TP/trail SELLs (T01) bypass this gate regardless — a
-            # real stop must always be able to fire. Fail-open: an unknown /
-            # failed earnings lookup returns None and does not block.
-            if earnings_blackout_days > 0 and not _is_atr_forced_exit(trade.reason):
-                should_check = trade.side == "BUY" or earnings_block_sells
-                if should_check:
-                    edt = _earnings_date_for(trade.ticker)
-                    if edt is None:
-                        # Fail-open, **pero dejando rastro** (tarea 215). Los dos
-                        # caminos llegan acá con `None` y no son lo mismo: uno es un
-                        # ticker sin fecha de earnings conocida —normal— y el otro es
-                        # el fetch caído, o sea un outage que hasta ahora se veía
-                        # exactamente igual que una vía libre.
-                        _anotar_gate_earnings(
-                            "sin_dato_por_error" if trade.ticker in _earnings_rotos else "sin_dato"
-                        )
-                    elif _earnings_blackout_hit(edt, result.scan_at, earnings_blackout_days):
-                        _anotar_gate_earnings("bloqueo")
-                        result.skipped += 1
-                        result.warnings.append(
-                            f"{trade.ticker} {trade.side} bloqueado: earnings el "
-                            f"{edt:%Y-%m-%d} dentro de ±{earnings_blackout_days}d (blackout)."
-                        )
-                        continue
-                    else:
-                        # El caso que no dejaba huella: el gate **corrió**, tenía la
-                        # fecha y decidió que no aplica.
-                        _anotar_gate_earnings("evaluado")
-
-            # Modo manual: las sugerencias de señal se encolan como orden
-            # pendiente (requieren aprobación). EXCEPCIÓN — las salidas de
-            # riesgo (atr_stop/trail/tp, vol_trim) se ejecutan al toque igual
-            # que en auto: un stop que queda pending puede expirar sin aprobar
-            # (reconcile_account → expired) mientras la posición sigue cayendo,
-            # y un stop que expira por inacción no es gestión de riesgo (N3/A2).
-            # Los risk-exits caen al path de fill de abajo, reusando el
-            # fill_price_override modelado (gap/touch) idéntico al camino auto.
-            # R:R ex-ante (V2): para cada BUY, estampar los niveles stop/TP + R:R
-            # que el engine define, en notes (persistente) y visible en la UI de
-            # Paper. Display-only, fail-open, no toca la decisión (regla 3).
-            buy_note = None
-            if trade.side == "BUY":
-                _px = prices.get(trade.ticker)
-                if _px is not None and np.isfinite(_px) and _px > 0:
-                    buy_note = _buy_risk_note(trade.ticker, float(_px), _history_for)
-
-            # Tarea 201 — el precio de este ticker lo puso la segunda opinión (el de Yahoo
-            # era el corrupto). Decisión de Chapa: los stops salen solos sobre ese precio;
-            # una venta por SEÑAL pide aprobación, en cualquier modo de cuenta; y una compra
-            # no se hace, porque entrar es opcional y el histórico del ticker está en duda.
-            disputa = disputes.get(trade.ticker)
-            if disputa is not None and disputa["kind"] == DISPUTE_SUBSTITUTED:
-                if trade.side == "BUY":
-                    result.skipped += 1
-                    result.warnings.append(
-                        f"{trade.ticker} BUY bloqueado: el precio del scan es el de la segunda "
-                        "opinión (el de Yahoo vino corrupto) — no se entra sobre un histórico en duda."
-                    )
-                    continue
-                if not risk_exit:
-                    dispute_sells_seen.add(trade.ticker)
-                    if (trade.ticker, "SELL") in existing_pending:
-                        result.skipped += 1
-                        continue
-                    order = _create_pending_order(
-                        session,
-                        acct,
-                        trade,
-                        current_price=prices.get(trade.ticker),
-                        notes=_dispute_note(disputa),
-                    )
-                    existing_pending.add((trade.ticker, "SELL"))
-                    result.queued += 1
-                    result.pending_orders.append(order.id)
-                    result.new_orders.append(
-                        OrderNotice(
-                            account_name=account_name,
-                            ticker=order.ticker,
-                            side=order.side,
-                            status="pending",
-                            shares=order.target_shares,
-                            price=prices.get(trade.ticker),
-                            dollars=order.target_dollars,
-                            reason=f"{order.reason} · {DISPUTE_NOTE_TAG} aprobar a mano",
-                            signal_score=order.signal_score,
-                        )
-                    )
-                    continue
-
-            if acct.mode == "manual" and not risk_exit:
-                key = (trade.ticker, trade.side)
-                if key in existing_pending:
-                    result.skipped += 1
-                    result.warnings.append(
-                        f"{trade.ticker} {trade.side}: ya existe una orden pendiente, "
-                        "no se encoló una duplicada."
-                    )
-                    continue
-                order = _create_pending_order(
-                    session,
-                    acct,
-                    trade,
-                    current_price=prices.get(trade.ticker),
-                    notes=buy_note,
-                )
-                existing_pending.add(key)
-                result.queued += 1
-                result.pending_orders.append(order.id)
-                # T12: capture a session-detached snapshot for the Slack summary.
-                result.new_orders.append(
-                    OrderNotice(
-                        account_name=account_name,
-                        ticker=order.ticker,
-                        side=order.side,
-                        status="pending",
-                        shares=order.target_shares,
-                        price=prices.get(trade.ticker),
-                        dollars=order.target_dollars,
-                        reason=order.reason,
-                        signal_score=order.signal_score,
-                    )
-                )
-                continue
-
-            # Fill now — camino auto, y también risk-exits de cuentas manuales
-            # (ver bifurcación de arriba). Validamos precio de mercado antes de
-            # operar; el fill usa el override modelado si está presente.
-            px = prices.get(trade.ticker)
-            if px is None or not np.isfinite(px) or px <= 0:
-                result.skipped += 1
-                result.warnings.append(f"{trade.ticker}: sin precio, trade omitido.")
-                continue
-            # Salidas forzadas por nivel (ATR) con fill modelado: el precio base
-            # del fill es el modelado (gap/touch), no el último precio del scan.
-            # El slippage se aplica encima igual. Se valida igual que haya precio
-            # de mercado para el ticker (px) antes de operar.
-            fill_px = px
-            if (
-                trade.fill_price_override is not None
-                and np.isfinite(trade.fill_price_override)
-                and trade.fill_price_override > 0
-            ):
-                fill_px = float(trade.fill_price_override)
-            # Guard de sanity (E5): no fillar sobre un precio de escala corrupta
-            # (~10× tipo KLAC) aunque haya esquivado el guard del fetch. Preferimos
-            # NO operar a operar sobre basura (el notional inflado contamina peso,
-            # DD, ADV y la muestra de exits).
-            if _price_out_of_band(trade.ticker, fill_px, trade.side):
-                result.skipped += 1
-                result.warnings.append(
-                    f"{trade.ticker}: precio {fill_px:.2f} fuera de banda vs histórico "
-                    "— fill rechazado por sanity (posible cotización corrupta)."
-                )
-                continue
-            # `filled` y no `order`: unas lineas mas arriba `order` es la orden
-            # PENDIENTE recien creada (no-Optional) y aca es el resultado del fill,
-            # que puede ser None. Dos cosas distintas con el mismo nombre.
-            filled = _fill_trade(session, acct, trade, price=fill_px, notes=buy_note)
-            if filled is None:
-                result.skipped += 1
-                result.warnings.append(f"{trade.ticker}: fill rechazado (cash o shares insuficientes).")
-            else:
-                result.filled += 1
-                result.filled_orders.append(filled.id)
-                # T12: capture a session-detached snapshot for the Slack summary.
-                result.new_orders.append(
-                    OrderNotice(
-                        account_name=account_name,
-                        ticker=filled.ticker,
-                        side=filled.side,
-                        status="filled",
-                        shares=filled.fill_shares,
-                        price=filled.fill_price,
-                        dollars=filled.fill_value,
-                        reason=filled.reason,
-                        signal_score=filled.signal_score,
-                    )
-                )
-
-        # Tarea 201 — una venta pendiente por la segunda opinión se REEVALÚA en cada scan
-        # (decisión de Chapa): si este scan no volvió a proponerla sobre un precio
-        # sustituido —el precio de Yahoo volvió a ser coherente, la señal ya no vende, o
-        # la posición se cerró (p. ej. por un stop)—, se cancela y decide la lógica normal.
-        # Con el mercado cerrado no se evaluó nada, así que no se cancela nada.
-        if not market_blocked:
-            for o in (
-                session.query(PaperOrder)
-                .filter(PaperOrder.account_id == acct.id)
-                .filter(PaperOrder.status == "pending")
-                .filter(PaperOrder.side == "SELL")
-                .all()
-            ):
-                if not _is_dispute_order(o) or o.id in result.pending_orders:
-                    continue
-                if o.ticker in dispute_sells_seen:
-                    continue
-                o.status = "expired"
-                o.decided_at = utcnow_naive()
-                o.notes = (
-                    (o.notes or "") + "\n[scan] cancelada: este scan ya no la propuso sobre un precio "
-                    "sustituido (el precio volvió a ser coherente, la señal cambió o la posición se cerró)."
-                ).strip()
-                result.warnings.append(
-                    f"{o.ticker} SELL pendiente por segunda opinión cancelada: ya no aplica este scan."
-                )
-
-        # Stamp account + monthly rebalance flag
-        acct.last_scan_at = result.scan_at
-        if any_monthly and acct.mode == "auto":
-            acct.last_monthly_rebalance = result.scan_at
-
-        # Recompute equity after fills
-        positions_after = (
-            session.query(PaperPosition)
-            .filter(PaperPosition.account_id == account_id)
-            .filter(PaperPosition.shares > 0)
-            .all()
-        )
-        equity_after = acct.cash + sum(p.shares * prices.get(p.ticker, p.avg_cost) for p in positions_after)
-        result.equity_after = float(equity_after)
-        # session_scope commits automatically on successful exit
-
+def _scan_despues_del_commit(
+    scan: _Scan, history_provider: HistoryProvider, slack_notifier: SlackNotifier | None, t_scan_start: float
+) -> None:
+    """La foto de equity, Slack, los candidatos, el cuadre y el timing: fuera de la transacción."""
+    result, account_id, account_name = scan.result, scan.account_id, scan.account_name
     # Snapshot outside the transaction — opens its own session. Estimate the
     # post-scan book volatility (T10) for the equity curve; best-effort / NULL
     # when the overlay is off or history is thin.
-    portfolio_sigma = _estimate_book_sigma(positions_after, prices, history_provider)
-    record_equity_snapshot(account_id, prices, portfolio_sigma=portfolio_sigma)
+    portfolio_sigma = _estimate_book_sigma(scan.positions_after, scan.prices, history_provider)
+    record_equity_snapshot(account_id, scan.prices, portfolio_sigma=portfolio_sigma)
 
     # ── Slack notification (T12) ─────────────────────────────────────────────
     # Send one summary message per scan listing the new orders. Runs OUTSIDE the
     # critical path and is fully fail-open: a missing token, a disabled switch,
     # or a notifier that raises must never affect the scan result.
-    _maybe_notify_slack(result, account_name, account_slack_notify, slack_notifier)
-    _maybe_notify_price_disputes(result, account_name, account_slack_notify, slack_notifier)
-    _maybe_notify_factores_sin_tratar(result, account_name, account_slack_notify, slack_notifier)
+    _maybe_notify_slack(result, account_name, scan.account_slack_notify, slack_notifier)
+    _maybe_notify_price_disputes(result, account_name, scan.account_slack_notify, slack_notifier)
+    _maybe_notify_factores_sin_tratar(result, account_name, scan.account_slack_notify, slack_notifier)
 
     # Tarea 256 — qué candidatos a compra vio este scan y cómo terminó cada uno. Después del
     # commit y en sesión propia: el registro nunca puede tumbar un scan.
     try:
         scan_candidates.resolve_engine_outcomes(
-            candidatos, result.new_orders, result.warnings, market_blocked=market_blocked
+            scan.candidatos, result.new_orders, result.warnings, market_blocked=scan.market_blocked
         )
     except Exception:
         from config.logging_config import get_logger as _get_logger
 
         _get_logger(__name__).exception("scan_candidates: no se pudo resolver el scan")
-    scan_candidates.persist(account_id, result.scan_at, candidatos)
+    scan_candidates.persist(account_id, result.scan_at, scan.candidatos)
 
     # Tarea 266 — la caja y las posiciones cuadran contra las órdenes. Después del commit, en
     # sesión propia y fail-soft: un cuadre que falla nunca tumba un scan.
@@ -1699,15 +1774,14 @@ def run_scan(
     # snapshot/slack del final; fetch+analyze+process == scan_seconds exacto.
     t_scan_end = perf_counter()
     result.phase_seconds = {
-        "fetch": round(t_after_fetch - t_scan_start, 4),
-        "analyze": round(t_after_analyze - t_after_fetch, 4),
-        "process": round(t_scan_end - t_after_analyze, 4),
+        "fetch": round(scan.t_after_fetch - t_scan_start, 4),
+        "analyze": round(scan.t_after_analyze - scan.t_after_fetch, 4),
+        "process": round(t_scan_end - scan.t_after_analyze, 4),
     }
     result.scan_seconds = round(t_scan_end - t_scan_start, 4)
     from config.logging_config import get_logger
 
     get_logger(__name__).info(result.summary())
-    return result
 
 
 def _maybe_notify_slack(
