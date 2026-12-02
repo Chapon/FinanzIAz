@@ -20,7 +20,7 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 404 — Tarea 485 (CAIDA-DE-UN-EPISODIO) EN CURSO 2026-12-02 — pre-registro congelado** (`docs/caida_un_episodio_prereg_t485_2026-12-02.md`): la medida alternativa es D3, la media de las tres caídas más hondas, elegida y commiteada antes de calcular (origen: la 481). CI de `a38b0d5` verde al abrir.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
