@@ -420,7 +420,7 @@ que se puede mirar *antes* de congelar y por eso **fija la grilla**. La efectiva
 corrido el brazo**: es un sanity **post-corrida**. Un pre-registro que la pida como criterio de
 grilla está pidiendo un número que todavía no existe.
 
-## La rejilla de SALIDA stop × trailing (T167 → T170 → 472 → T477): no se barre otra vez, y el marco del vivo no tiene sanity de salida (481)
+## La rejilla de SALIDA stop × trailing (T167 → T170 → 472 → T477): no se barre otra vez, y una salida se decide en el marco alfabético con el costo del vivo, con veto del vivo (481)
 
 Antes de pre-registrar otro barrido de `atr_hard_stop_enabled`/`atr_stop_mult` × `atr_trail_mult`,
 leer esto: **esa rejilla no se vuelve a correr sobre la misma ventana rodante.**
@@ -483,7 +483,7 @@ que el control iguale lo que dice igualar.** (b) la correlación
 entre celdas no abarató la corrección tanto como se esperaba: para la primera de la tabla,
 Romano-Wolf quedó en el orden de Bonferroni.
 
-**Tres reglas que salen de ahí:**
+**Cuatro reglas que salen de ahí:**
 
 1. **Ningún barrido nuevo sobre esta ventana: las cuatro candidatas de la 472 ya pasaron por la
    477 y no sobrevivieron** (decía *«la rejilla queda cerrada»*, sobre la lectura que corrigió la
@@ -498,6 +498,16 @@ Romano-Wolf quedó en el orden de Bonferroni.
 3. **El resultado esperado se escribe antes de correr, y la carga de la prueba es asimétrica.** La
    T170 escribió «NO MOVER» en el pre-registro y exigió **todas** las condiciones para el cambio: así
    *no mover* queda medido y no es inercia.
+4. **Un test de salida se valida y se decide en el marco alfabético con el costo del vivo, y el
+   marco del vivo veta (la 481, 2026-12-02).** El del vivo (orden por `ml_probability`) corre
+   igual y se publica como descriptivo declarado; si ahí el Δ del criterio principal tiene el
+   signo contrario al del marco que decide, el cambio no se shipea. **Salvo que el candidato haya
+   salido de mirar el marco alfabético:** entonces ese marco está contaminado (la 477 §0) y no
+   decide, y sin otro marco validado el candidato no se puede validar. Por qué: en los tres marcos de
+   la 477 la pata de caída del sanity es **un solo episodio**, el crash de 2020, y en el del vivo
+   la cartera llega a él con menos stops (40 contra 54 y 50) y cae menos (39,45% contra 44,22 y
+   41,54): el margen para mover la caída es más chico, y un sanity diseñado ahora para ese marco
+   se elegiría sabiendo que el de −5,00 falla ahí. Doc: `docs/caida_marco_vivo_t481_2026-12-02.md`.
 
 ## Demorar la salida por señal (Gate 2b) está CERRADO — y `stop_mult=0.0` NO apaga el stop (T219)
 
