@@ -20,7 +20,8 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 397 — Tarea 461 (RUN-SCAN-864-LINEAS) EN CURSO desde 2026-12-02** (origen: `docs/analisis_integral_2026-11-23.md` M6). CI de `ff37fd2` verde al abrir.
+  - **Paso 1, la red antes de tocar el motor** (`tests/test_run_scan_paridad_t461.py`, golden `tests/run_scan_paridad_t461.json` grabado con el `run_scan` de 864 líneas): tres escenarios —una cuenta auto que pasa por cada gate del loop, cuatro tickers que disparan varios gates a la vez para fijar el orden, una cuenta manual y el mercado cerrado— con el resultado del scan, las órdenes, las posiciones y la caja. Se normalizan sólo tres textos del reloj (minutos de edad, días hábiles, fechas). Apagar el Gate 3 la pone en rojo.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
