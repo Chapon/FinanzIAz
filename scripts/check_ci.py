@@ -40,6 +40,14 @@ de forma intermitente, un subconjunto **atrasado** de los runs: el 2026-10-05 ``
 contra 493 sin el filtro). Así que la rama se filtra acá (``head_branch`` y ``event == push``), y
 ``--ultimo`` compara el sha del run contra ``origin/main``: si no es ése, sólo vale cuando el run de
 ``origin/main`` todavía está en curso (el retraso uno de siempre); si no, es *no se sabe*.
+
+**El filtro ``head_sha`` tampoco es confiable (tarea 484), y el commit se busca primero sin él.**
+El 2026-12-02, ``…/runs?head_sha=<sha de ca2d31e>`` devolvía ``total_count: 0`` mientras la lista
+sin filtro traía el run de ese commit, ``completed`` y ``success``: ``--sha --esperar`` agotó la
+espera con *«sin run todavía»* y ``--ultimo`` lo daba verde a la vez. Así que ``--sha`` busca el
+commit en la misma lista que ``--ultimo`` (los últimos 30 runs del workflow), y sólo si no está ahí
+—un commit viejo— pregunta con el filtro, **una vez por consulta**: la espera sigue costando un
+request por vuelta, que con 60 por hora es lo que importa.
 """
 
 from __future__ import annotations
@@ -266,15 +274,20 @@ def consultar(
     también (tarea 430): el anterior no dice nada de ``main``.
     """
     url = f"{_API}/repos/{repo}/actions/workflows/{WORKFLOW}/runs?per_page=30"
-    if sha:
-        url += f"&head_sha={sha}"
     limite = reloj() + timeout_s
     fallos = 0
     trabado: str | None = None
+    filtro_probado = False
     while True:
         try:
             datos = fetch(url)
             runs = de_la_rama(datos.get("workflow_runs", []) if isinstance(datos, dict) else [])
+            if sha and run_de_commit(runs, sha) is None and not filtro_probado:
+                # Tarea 484: un commit que no está entre los últimos 30 se pide por `head_sha`, una
+                # sola vez. El filtro puede devolver vacío de un run que existe, por eso no va primero.
+                filtro_probado = True
+                datos = fetch(f"{url}&head_sha={sha}")
+                runs = de_la_rama(datos.get("workflow_runs", []) if isinstance(datos, dict) else [])
         except SinRespuesta as e:
             fallos += 1
             # Tarea 400: un error de red pasajero (el SSL del 2026-10-26) no corta la espera. Una

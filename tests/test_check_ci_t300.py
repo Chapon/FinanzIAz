@@ -283,13 +283,15 @@ def test_ultimo_toma_el_ultimo_TERMINADO_de_main():
     assert _consultar(_fetch_de(runs), sha=None)[0] == cc.ROJO
 
 
-def test_la_consulta_filtra_por_workflow_y_commit_pero_NO_por_rama():
-    """Tarea 307: el ``branch=`` de la API devolvía un subconjunto atrasado. La rama se filtra acá."""
+def test_la_consulta_filtra_por_workflow_pero_NO_por_rama_ni_por_commit():
+    """Tarea 307: el ``branch=`` de la API devolvía un subconjunto atrasado. La rama se filtra acá.
+    Y desde la 484 el commit también: el ``head_sha=`` devolvió vacío de un run en verde, así que
+    va sólo de respaldo (``tests/test_check_ci_filtro_t484.py``)."""
     fetch = _fetch_de([_run("success")])
     _consultar(fetch)
-    url = fetch.llamadas[0]
-    assert f"/actions/workflows/{cc.WORKFLOW}/runs" in url and f"head_sha={_SHA}" in url
-    assert "branch=" not in url
+    (url,) = fetch.llamadas
+    assert f"/actions/workflows/{cc.WORKFLOW}/runs" in url
+    assert "branch=" not in url and "head_sha=" not in url
 
 
 def test_la_rama_y_el_evento_se_filtran_del_lado_del_cliente():
