@@ -16,7 +16,10 @@ se cayó de la población de ``simulate_portfolio`` de ``test_harness_config`` p
 estaba en ``correr_brazo``, que se mudó. Desde la 462 esos guards leen con
 ``tests/fuente_de_runner.py::leer`` (el runner más su módulo de ``analysis/investigacion/``, o sea
 el archivo de antes de la mudanza), verificado test por test contra una lectura simulada del
-archivo viejo. Los dos últimos tests de acá fijan que un guard nuevo no se olvide.
+archivo viejo. Los dos últimos tests de acá fijan que un guard nuevo no se olvide; desde la
+483 valen también para los dos scripts que no son runners y prestaban
+(``fuente_de_runner.PRESTAMOS_DE_SCRIPTS``): un test que lee ``precompute_pit_signals.py`` o
+``baseline_metrics.py`` directo tampoco ve lo que se mudó.
 
 **Lo que NO cubre, dicho:** los scripts que no son runners (``releer_validez_t479`` importa
 módulos enteros de runners a propósito, para armar el marco de cada uno con su propio
@@ -133,7 +136,8 @@ _BARRE_SCRIPTS = re.compile(r'\.glob\(\s*"(?:run_)?\*\.py"\s*\)')
 _NOMBRA_SCRIPTS = re.compile(r'"scripts"|\b_SCRIPTS\b|\b_RUNNERS\b')
 _BARRE_ANALYSIS = re.compile(r'"analysis"|_REPO\.rglob\(')
 _LEE = re.compile(r"\.read_text\(|\bleer\(")
-_LEE_UN_RUNNER = re.compile(r'"(run_\w+)\.py"\s*\)\s*\.read_text\(')
+# Cualquier script: `lo_que_presta` decide si presta (los runners de la 462 y los dos de la 483).
+_LEE_UN_RUNNER = re.compile(r'"(\w+)\.py"\s*\)\s*\.read_text\(')
 
 
 def barre_runners_sin_leer(texto: str) -> bool:
@@ -170,7 +174,7 @@ def test_ningun_test_lee_directo_un_runner_que_presta():
     culpables = {
         p.name: r for p in _tests() if (r := runners_que_presta_leidos_directo(p.read_text(encoding="utf-8")))
     }
-    assert not culpables, f"leen el runner sin lo que presta; usar `leer` (tarea 462): {culpables}"
+    assert not culpables, f"leen el script sin lo que presta; usar `leer` (tareas 462 y 483): {culpables}"
 
 
 def test_CONTRAPRUEBA_las_dos_reglas_ven_lo_que_tienen_que_ver():
@@ -183,3 +187,8 @@ def test_CONTRAPRUEBA_las_dos_reglas_ven_lo_que_tienen_que_ver():
     # Un runner que no presta nada se puede leer directo: su archivo es todo su código.
     otro = 'txt = (_REPO / "scripts" / "run_suite_sin_estado_vivo.py").read_text(encoding="utf-8")\n'
     assert runners_que_presta_leidos_directo(otro) == []
+    # Los dos scripts que no son runners y prestan (tarea 483), sí; uno que no presta, no.
+    productor = 'txt = (_REPO / "scripts" / "precompute_pit_signals.py").read_text(encoding="utf-8")\n'
+    assert runners_que_presta_leidos_directo(productor) == ["precompute_pit_signals"]
+    riesgo = 'txt = (_REPO / "scripts" / "precompute_pit_risk_score.py").read_text(encoding="utf-8")\n'
+    assert runners_que_presta_leidos_directo(riesgo) == []

@@ -36,10 +36,9 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE.parent))
-from database.readonly import readonly_uri  # tarea 191
-
 # Import después del `sys.path.insert` a propósito (E402 está en el ignore global).
-from scripts.baseline_metrics import resolve_account_id
+from analysis.metricas_de_cuenta import resolve_account_id
+from database.readonly import readonly_uri  # tarea 191
 
 DEFAULT_DB = "finanzias.db"
 

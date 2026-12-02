@@ -64,9 +64,8 @@ def a_rehacer(universo: list[str], store: Path | None = None) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from analysis.harness_config import LIVE_UNIVERSE_FILE
+    from analysis.harness_config import LIVE_UNIVERSE_FILE, parse_universe_file
     from data import fundamentos_pit as fp
-    from scripts.precompute_pit_signals import parse_universe_file
 
     p = argparse.ArgumentParser(description="Fundamentals PIT desde EDGAR (tarea 382)")
     p.add_argument("--universe", default=LIVE_UNIVERSE_FILE)

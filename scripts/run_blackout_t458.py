@@ -46,6 +46,7 @@ from analysis.harness_config import (
     announce_signal_store,
     artifact_window,
     live_cost_model,
+    parse_universe_file,
     universe_fingerprint,
 )
 from analysis.investigacion.activo_pasivo_t456 import (
@@ -86,7 +87,6 @@ from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.risk_sizing import cagr
 from analysis.scaleout_replay import CostModel
 from analysis.walkforward_power import paired_block_bootstrap
-from scripts.precompute_pit_signals import parse_universe_file
 
 # ── Brazos (CONGELADOS — §3) ─────────────────────────────────────────────────
 VIVO = "vivo"

@@ -56,6 +56,7 @@ from analysis.harness_config import (
     announce_grid,
     announce_signal_store,
     artifact_window,
+    parse_universe_file,
     reproduction_check,
 )
 from analysis.investigacion.anomaly_replay_t11b import _pct, load_bars_signals_volume
@@ -108,7 +109,6 @@ from analysis.walkforward_power import (
     paired_block_bootstrap,
     regime_for_date,
 )
-from scripts.precompute_pit_signals import parse_universe_file
 
 # ── §3 — población y config CONGELADAS ───────────────────────────────────────
 BASE_CAP = 250  # la tenencia del engine: sin tope efectivo

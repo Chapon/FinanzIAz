@@ -52,6 +52,7 @@ from analysis.harness_config import (
     announce_artifacts,
     announce_signal_store,
     artifact_window,
+    parse_universe_file,
 )
 from analysis.meta_labeling import build_dataset
 from analysis.meta_model import cross_sectional_percentile, walkforward_oof
@@ -63,11 +64,7 @@ from analysis.walkforward_power import (
     pbo_cscv,
     regime_for_date,
 )
-from scripts.precompute_pit_signals import (
-    _load_existing,
-    _out_path,
-    parse_universe_file,
-)
+from data.senales_pit import _load_existing, _out_path
 
 # Cohorte legacy **congelado**: es la población del veredicto publicado, no un
 # default que se pueda actualizar (tarea 158 lo hizo explícito por símbolo).

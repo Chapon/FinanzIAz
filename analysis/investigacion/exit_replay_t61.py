@@ -9,7 +9,7 @@ from __future__ import annotations
 import sqlite3
 
 from analysis.exit_replay import AtrParams, Bar, SellEvent
-from scripts.baseline_metrics import fifo_match, load_fills
+from analysis.metricas_de_cuenta import fifo_match, load_fills
 
 # El frame con cobertura: 506 de los 752 parquets `1d` en disco son `10y`, y los
 # SELL de la cuenta viva caen todos adentro. Se declara acá y se puede mover con

@@ -1845,7 +1845,7 @@ def signal_store_gaps(bars_by: dict[str, list], period: str, warmup: int) -> dic
     es la muestra real de la corrida, y así el chequeo no depende de que el loader
     haya descartado alguna fila malformada.
     """
-    from scripts.precompute_pit_signals import _load_existing, _out_path
+    from data.senales_pit import _load_existing, _out_path
 
     faltantes: dict[str, tuple[int, str]] = {}
     for t, bars in bars_by.items():
@@ -1983,7 +1983,7 @@ def inert_members(bars_by: dict[str, list], period: str, warmup: int) -> tuple[I
     la decisión de fondo (tarea 156) y mueve la población de 127 a 126, o sea que obliga
     a re-anclar: no es un efecto lateral de un chequeo.
     """
-    from scripts.precompute_pit_signals import _load_existing, _out_path
+    from data.senales_pit import _load_existing, _out_path
 
     out: list[InertMember] = []
     for t, bars in sorted(bars_by.items()):

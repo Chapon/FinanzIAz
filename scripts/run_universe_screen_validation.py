@@ -47,6 +47,7 @@ from pathlib import Path
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE.parent))
 
+from analysis.metricas_de_cuenta import NoLiveAccount, resolve_account_id
 from data.edgar_fundamentals import get_fundamental_facts
 from database.readonly import readonly_uri
 from paper_trading.gates import recent_adv_dollars
@@ -55,7 +56,6 @@ from paper_trading.universe import (
     UniverseThresholds,
     screen_candidate,
 )
-from scripts.baseline_metrics import NoLiveAccount, resolve_account_id
 
 DEFAULT_DB = "finanzias.db"
 DEFAULT_ADV_LOOKBACK = 20

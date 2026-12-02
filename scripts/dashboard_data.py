@@ -64,8 +64,7 @@ from typing import Any
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE.parent))
 
-from database.readonly import readonly_uri
-from scripts.baseline_metrics import (
+from analysis.metricas_de_cuenta import (
     AccountSnapshot,
     _parse_dt,
     equity_metrics,
@@ -76,6 +75,7 @@ from scripts.baseline_metrics import (
     monthly_breakdown,
     trade_stats,
 )
+from database.readonly import readonly_uri
 
 DEFAULT_DB = "finanzias.db"
 # T70: era `1` (pausada). Séptimo call site de la misma familia — no estaba

@@ -49,6 +49,7 @@ from analysis.harness_config import (
     announce_signal_store,
     announce_spy_coverage,
     artifact_window,
+    parse_universe_file,
 )
 
 # Lo que este runner le presta a otros vive en analysis/investigacion/ (tarea 462);
@@ -59,7 +60,6 @@ from analysis.market_regime import build_regime_series, make_entry_filter
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.scaleout_replay import CostModel, ScaleOutParams
 from analysis.walkforward_power import STRESS_REGIMES, regime_for_date
-from scripts.precompute_pit_signals import parse_universe_file
 
 # Cohorte legacy **congelado**: es la población del veredicto publicado, no un
 # default que se pueda actualizar (tarea 158 lo hizo explícito por símbolo).

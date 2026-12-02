@@ -53,6 +53,7 @@ from analysis.harness_config import (
     announce_artifacts,
     announce_signal_store,
     artifact_window,
+    parse_universe_file,
 )
 from analysis.investigacion.ranking_t21 import trade_overlap
 
@@ -91,7 +92,6 @@ from analysis.walkforward_power import (
     pbo_cscv,
     regime_for_date,
 )
-from scripts.precompute_pit_signals import parse_universe_file
 
 CAP_DAYS = 250  # lección T13 §2 (el engine no tiene tope de tenencia)
 

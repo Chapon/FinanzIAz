@@ -195,13 +195,13 @@ def main(argv: list[str] | None = None) -> int:
         announce_artifacts,
         announce_signal_store,
         artifact_window,
+        parse_universe_file,
     )
     from analysis.investigacion.tp_cal_replay_t23 import load_bars_signals
     from analysis.valuation import valuar
     from analysis.walkforward_power import paired_block_bootstrap
     from data import fundamentos_pit as fp
     from data.yahoo_finance import get_cierres_sin_ajuste_por_dividendos, get_split_events
-    from scripts.precompute_pit_signals import parse_universe_file
 
     p = argparse.ArgumentParser(description="CARTERA-CALIDAD-Y-VALOR (tarea 385)")
     p.add_argument("--allow-stale-artifacts", action="store_true")

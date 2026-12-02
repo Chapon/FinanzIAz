@@ -55,6 +55,7 @@ from analysis.harness_config import (
     announce_signal_store,
     announce_spy_coverage,
     artifact_window,
+    parse_universe_file,
 )
 from analysis.investigacion.anomaly_replay_t11b import (
     _median,
@@ -80,7 +81,6 @@ from analysis.walkforward_power import (
     regime_for_date,
     regime_window_returns,
 )
-from scripts.precompute_pit_signals import parse_universe_file
 
 # ── §2/§3 — señal, brazos y config congelados ────────────────────────────────
 SIGNAL_K = 2.0  # A_k2.0_m1.5: el brazo de DECISIÓN de T11b, no su primario

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from analysis.exit_replay import Bar
 from analysis.portfolio_sim import PortfolioResult
-from scripts.precompute_pit_signals import _load_existing, _out_path
+from data.senales_pit import _load_existing, _out_path
 
 
 def load_bars_signals(tickers: list[str], period: str, warmup: int):

@@ -73,6 +73,10 @@ from analysis.harness_config import (
     parse_universe_file,
 )
 
+# Lo que este script le presta a otros vive en data/senales_pit.py (tarea 483);
+# se re-exporta para que ``from scripts.precompute_pit_signals import ...`` siga andando.
+from data.senales_pit import OUT_DIR, SCHEMA_VERSION, _load_existing, _out_path, pending_dates
+
 # **Tarea 158.** Acá decía ``"data/harness_universe_41_10y.txt"``: el cohorte legacy de
 # 41. Este script es **el productor** del store PIT —el que hay que correr después de
 # refrescar el cohorte— así que correrlo sin ``--universe`` recomputaba 39 de los 127
@@ -80,8 +84,6 @@ from analysis.harness_config import (
 # plausible sobre la muestra equivocada, y después el guard de cobertura (T86) frenaba
 # las corridas sin que el operador supiera por qué (tres días, en la T111).
 DEFAULT_UNIVERSE = LIVE_UNIVERSE_FILE
-OUT_DIR = _HERE.parent / "data" / "pit_signals"
-SCHEMA_VERSION = 1
 
 # Variables de entorno que pinean las librerías numéricas a 1 thread por proceso.
 # Tienen que estar seteadas ANTES de importar numpy/xgboost (por eso el
@@ -122,24 +124,6 @@ def _run_ticker_job(job: tuple) -> tuple:
         return (ticker, 0, 0, f"{type(exc).__name__}: {exc}")
 
 
-def _out_path(ticker: str, period: str, warmup: int) -> Path:
-    safe = ticker.replace("/", "_").replace("\\", "_")
-    return OUT_DIR / f"{safe}__{period}__w{warmup}.json"
-
-
-def _load_existing(path: Path) -> dict:
-    """Artefacto parcial/completo previo, o vacío. Nunca revienta por JSON roto."""
-    if not path.exists():
-        return {}
-    try:
-        blob = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
-    if blob.get("schema_version") != SCHEMA_VERSION:
-        return {}
-    return blob
-
-
 def _save(path: Path, ticker: str, period: str, warmup: int, rows: dict, n_bars: int, done: bool) -> None:
     """Escritura atómica (tmp + replace) para que un Ctrl-C no deje JSON truncado."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -165,25 +149,6 @@ def _save(path: Path, ticker: str, period: str, warmup: int, rows: dict, n_bars:
 # `parse_universe_file` vive en `analysis.harness_config` desde la tarea 161: eran
 # SIETE copias y el `utf-8-sig` de la 41 estaba en una sola (las otras seis perdían
 # el primer ticker si el archivo venía con BOM de PowerShell). Se importa arriba.
-
-
-def pending_dates(df, rows: dict, warmup: int) -> list[str]:
-    """Las fechas del frame (desde ``warmup``) que **no** están en el store.
-
-    **Tarea 69 (PITROLL).** Antes esto se decidía por CANTIDAD —``len(rows) >= n -
-    warmup``— y con la ventana **rodante** de los artefactos eso miente en las dos
-    direcciones: al refrescar, el frame **suelta barras por la cabeza y agrega por
-    la cola**, así que ``len(df)`` casi no se mueve mientras las **fechas** cambian;
-    y el store **acumula** fechas de ventanas anteriores, o sea que termina con
-    *más* filas de las que el frame necesita. Medido el 2026-09-01 sobre AAPL
-    después del refresh de la tarea 30: ``len(rows)=2284`` contra ``n-warmup=2263``
-    ⇒ la guarda decía **"ya completo"** con **17 fechas faltando**.
-
-    Es la misma familia de defecto que la **48** (la ventana, no el largo) y que la
-    **52** (la población, no la ventana), un nivel más abajo: un chequeo por
-    cantidad que es ciego a **cuáles** son las barras.
-    """
-    return [d.strftime("%Y-%m-%d") for d in df.index[warmup:] if d.strftime("%Y-%m-%d") not in rows]
 
 
 def run_ticker(ticker: str, period: str, warmup: int, *, save_every: int, verbose: bool) -> tuple[int, int]:

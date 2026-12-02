@@ -56,8 +56,8 @@ from analysis.investigacion.exit_replay_t61 import (
     build_sell_events,
     make_bar_loader,
 )
+from analysis.metricas_de_cuenta import load_snapshots, resolve_account_id
 from database.readonly import readonly_uri
-from scripts.baseline_metrics import load_snapshots, resolve_account_id
 
 DEFAULT_DB = "finanzias.db"
 

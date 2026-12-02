@@ -80,6 +80,7 @@ from analysis.harness_config import (
     announce_signal_store,
     artifact_window,
     costo_del_runner,
+    parse_universe_file,
     reproduction_check,
 )
 
@@ -131,7 +132,6 @@ from analysis.risk_sizing import cagr
 from analysis.ruin_injection import ticker_years
 from analysis.scaleout_replay import ScaleOutParams
 from analysis.walkforward_power import paired_block_bootstrap, regime_for_date
-from scripts.precompute_pit_signals import parse_universe_file
 
 CHALLENGER_ARM = arm_name(*CHALLENGER_CELL)
 

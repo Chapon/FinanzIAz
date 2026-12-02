@@ -51,6 +51,7 @@ from analysis.harness_config import (
     announce_signal_store,
     artifact_window,
     live_cost_model,
+    parse_universe_file,
     universe_fingerprint,
 )
 from analysis.investigacion.activo_pasivo_t456 import (
@@ -76,7 +77,6 @@ from analysis.market_regime import build_regime_series, make_entry_filter
 from analysis.orden_del_dia import ORDEN_ALFABETICO, ORDEN_VIVO, ORDENES, rank_del_orden
 from analysis.overlay_sim import OverlayDeVolatilidad
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
-from scripts.precompute_pit_signals import parse_universe_file
 from scripts.run_blackout_t458 import evaluar_gate as evaluar_458
 from scripts.run_regimen_caja_t465 import TRAMOS, evaluar_tramo
 from scripts.run_regimen_caja_t465 import veredicto as veredicto_465

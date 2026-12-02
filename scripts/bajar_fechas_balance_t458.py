@@ -29,8 +29,7 @@ _HERE = Path(__file__).resolve().parent
 if str(_HERE.parent) not in sys.path:
     sys.path.insert(0, str(_HERE.parent))
 
-from analysis.harness_config import LIVE_UNIVERSE_FILE
-from scripts.precompute_pit_signals import parse_universe_file
+from analysis.harness_config import LIVE_UNIVERSE_FILE, parse_universe_file
 
 SALIDA = Path("data") / "earnings_dates" / "fechas_balance.json"
 LIMITE = 48

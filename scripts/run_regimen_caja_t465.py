@@ -43,6 +43,7 @@ from analysis.harness_config import (
     announce_signal_store,
     artifact_window,
     live_cost_model,
+    parse_universe_file,
     universe_fingerprint,
 )
 from analysis.investigacion.activo_pasivo_t456 import (
@@ -69,7 +70,6 @@ from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.risk_sizing import cagr, sharpe_annual
 from analysis.scaleout_replay import CostModel
 from analysis.walkforward_power import paired_block_bootstrap, regime_window_returns, sharpe_compuesto
-from scripts.precompute_pit_signals import parse_universe_file
 
 # ── Los tramos (CONGELADOS — §3) ─────────────────────────────────────────────
 # (nombre, calibración desde, calibración hasta, test desde, test hasta); None = la punta de la curva.

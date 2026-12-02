@@ -62,6 +62,7 @@ from analysis.harness_config import (
     announce_signal_store,
     artifact_window,
     effective_population,
+    parse_universe_file,
     reproduction_check,
 )
 from analysis.investigacion.event_timestop_t51 import dose_response, regime_pooled
@@ -78,7 +79,6 @@ from analysis.walkforward_power import (
     regime_for_date,
 )
 from scripts.measure_trail_arm_t54 import trade_excess_atrs
-from scripts.precompute_pit_signals import parse_universe_file
 
 # ── Config congelada (§3) ────────────────────────────────────────────────────
 

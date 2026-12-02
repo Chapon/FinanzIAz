@@ -223,11 +223,11 @@ def _harness(allow_stale: bool) -> tuple[list[tuple[str, str]], list[tuple[str, 
         announce_artifacts,
         announce_signal_store,
         artifact_window,
+        parse_universe_file,
     )
     from analysis.investigacion.signal_exit_delay_t219 import BASELINE, _common_kwargs, correr_brazo
     from analysis.investigacion.stop_value_t37 import CAP_DAYS
     from analysis.investigacion.tp_cal_replay_t23 import buy_entries, load_bars_signals
-    from scripts.precompute_pit_signals import parse_universe_file
 
     tickers = parse_universe_file(_ROOT / LIVE_UNIVERSE_FILE)
     bars_by, sigs_by, _missing = load_bars_signals(tickers, "10y", 250)

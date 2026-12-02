@@ -47,10 +47,9 @@ from statistics import mean, median
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from database.readonly import readonly_uri  # tarea 191
-
 # Import después del `sys.path.insert` a propósito (E402 está en el ignore global).
-from scripts.baseline_metrics import resolve_account_id
+from analysis.metricas_de_cuenta import resolve_account_id
+from database.readonly import readonly_uri  # tarea 191
 
 # Ventanas de ±días a evaluar.
 DEFAULT_WINDOWS = (1, 2, 3, 5)

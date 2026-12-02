@@ -35,8 +35,8 @@ _HERE = Path(__file__).resolve().parent
 _ROOT = _HERE.parent
 sys.path.insert(0, str(_ROOT))
 
-from analysis.harness_config import LIVE_UNIVERSE_FILE
-from scripts.precompute_pit_signals import parse_universe_file, pending_dates
+from analysis.harness_config import LIVE_UNIVERSE_FILE, parse_universe_file
+from data.senales_pit import pending_dates
 
 OUT_DIR = _ROOT / "data" / "pit_risk"
 SCHEMA_VERSION = 1

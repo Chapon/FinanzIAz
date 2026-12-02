@@ -49,6 +49,7 @@ from analysis.harness_config import (
     announce_artifacts,
     announce_signal_store,
     artifact_window,
+    parse_universe_file,
 )
 from analysis.investigacion.stop_cal_replay_t26 import (
     summarise,
@@ -96,7 +97,6 @@ from analysis.walkforward_power import (
     paired_block_bootstrap,
     regime_for_date,
 )
-from scripts.precompute_pit_signals import parse_universe_file
 
 KILL_REGIME_TOL = 0.05  # C5
 

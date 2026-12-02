@@ -63,6 +63,7 @@ from analysis.harness_config import (
     announce_artifacts,
     announce_signal_store,
     artifact_window,
+    parse_universe_file,
     reproduction_check,
 )
 from analysis.investigacion.rank_neutral_t39 import aligned_daily
@@ -133,7 +134,6 @@ from analysis.walkforward_power import (
     paired_block_bootstrap,
     regime_for_date,
 )
-from scripts.precompute_pit_signals import parse_universe_file
 
 # El BASELINE de esta comparación pre-registrada: la política que estaba viva
 # **cuando esta tarea corrió** (2026-08-27, antes del flip). Se llamaba

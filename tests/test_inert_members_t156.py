@@ -49,7 +49,7 @@ def _bars(n: int) -> list[tuple]:
 @pytest.fixture
 def store(tmp_path, monkeypatch):
     """Redirige el store PIT a un tmp y devuelve un escritor de artefactos."""
-    import scripts.precompute_pit_signals as pre
+    import data.senales_pit as pre  # el dueño de OUT_DIR (tarea 483): parchear el script no llega
 
     monkeypatch.setattr(pre, "OUT_DIR", tmp_path)
 

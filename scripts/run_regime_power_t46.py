@@ -55,6 +55,7 @@ from analysis.harness_config import (
     announce_artifacts,
     announce_signal_store,
     artifact_window,
+    parse_universe_file,
 )
 from analysis.investigacion.rank_neutral_t39 import aligned_daily
 
@@ -75,7 +76,6 @@ from analysis.walkforward_power import (
     regime_window_returns,
     sign_stability,
 )
-from scripts.precompute_pit_signals import parse_universe_file
 
 EVAL_MODE = "touch"
 LIVE_GATES = True

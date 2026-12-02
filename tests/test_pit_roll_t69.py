@@ -82,9 +82,10 @@ def test_the_guard_and_the_estimate_use_THE_SAME_function():
     63 hizo que los dos guards decidieran con la misma función."""
     from pathlib import Path
 
-    txt = (Path(__file__).resolve().parent.parent / "scripts" / "precompute_pit_signals.py").read_text(
-        encoding="utf-8"
-    )
+    from tests.fuente_de_runner import leer
+
+    # Con `leer`: la definición se mudó a `data/senales_pit.py` (tarea 483).
+    txt = leer(Path(__file__).resolve().parent.parent / "scripts" / "precompute_pit_signals.py")
     assert txt.count("pending_dates(") >= 3  # la definición + la guarda + la estimación
     assert "len(df) - args.warmup - have" not in txt  # la cuenta vieja no volvió
 

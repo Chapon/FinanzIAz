@@ -51,6 +51,7 @@ from analysis.harness_config import (
     announce_signal_store,
     announce_spy_coverage,
     artifact_window,
+    parse_universe_file,
 )
 from analysis.investigacion.market_regime_r2 import check_exit_invariant, load_spy_bars
 from analysis.investigacion.scaleout_replay_t7 import build_entries, load_bars_and_signals
@@ -72,7 +73,6 @@ from analysis.walkforward_power import (
     pbo_cscv,
     regime_for_date,
 )
-from scripts.precompute_pit_signals import parse_universe_file
 
 # Cohorte legacy **congelado**: es la población del veredicto publicado, no un
 # default que se pueda actualizar (tarea 158 lo hizo explícito por símbolo).

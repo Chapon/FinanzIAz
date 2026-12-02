@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 
 from analysis.exit_replay import Bar
-from scripts.precompute_pit_signals import _load_existing, _out_path
+from data.senales_pit import _load_existing, _out_path
 
 
 def load_bars_and_signals(tickers: list[str], period: str, warmup: int):

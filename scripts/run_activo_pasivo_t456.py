@@ -50,6 +50,7 @@ from analysis.harness_config import (
     announce_artifacts,
     announce_signal_store,
     artifact_window,
+    parse_universe_file,
     universe_fingerprint,
 )
 
@@ -99,7 +100,6 @@ from analysis.market_regime import build_regime_series, make_entry_filter
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.scaleout_replay import CostModel
 from analysis.walkforward_power import regime_window_returns
-from scripts.precompute_pit_signals import parse_universe_file
 
 SPY_CAJA = "SPY_caja"  # el del gate
 UNIV_CAJA = "UNIV_caja"  # descriptivo: tiene sesgo de supervivencia

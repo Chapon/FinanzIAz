@@ -41,13 +41,13 @@ from analysis.harness_config import (
     announce_artifacts,
     announce_signal_store,
     artifact_window,
+    parse_universe_file,
 )
 from analysis.investigacion.ranking_t21 import load_bars_signals_scores
 from analysis.investigacion.tp_cal_replay_t23 import buy_entries
 from analysis.orden_del_dia import ORDEN_ALFABETICO, ORDEN_VIVO
 from analysis.portfolio_sim import simulate_portfolio
 from analysis.sanity_oraculo import SEMILLAS_SORTEO, corrida_de, evaluar_v2
-from scripts.precompute_pit_signals import parse_universe_file
 from scripts.releer_validez_t479 import marcos
 
 # La `keep_prob` calibrada de cada marco (la 479 §2, redondeada a 4 decimales en el doc): la

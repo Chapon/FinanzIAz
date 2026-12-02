@@ -50,6 +50,7 @@ from analysis.harness_config import (
     announce_signal_store,
     artifact_window,
     costo_del_runner,
+    parse_universe_file,
 )
 from analysis.investigacion.ranking_t21 import load_bars_signals_scores
 from analysis.investigacion.tp_cal_replay_t23 import buy_entries
@@ -66,7 +67,6 @@ from analysis.sanity_oraculo import (
 )
 from analysis.scaleout_replay import CostModel, ScaleOutParams
 from analysis.walkforward_power import regime_for_date
-from scripts.precompute_pit_signals import parse_universe_file
 
 CAPITAL = 50_000.0  # el default de `--capital` en los ocho runners
 

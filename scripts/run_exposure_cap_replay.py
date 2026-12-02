@@ -27,8 +27,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 # Import después del `sys.path.insert` a propósito (E402 está en el ignore global).
+from analysis.metricas_de_cuenta import resolve_account_id
 from database.readonly import readonly_uri
-from scripts.baseline_metrics import resolve_account_id
 
 # Nombres de referencia del kill-criteria.
 WORST_NAME = "MLTX"

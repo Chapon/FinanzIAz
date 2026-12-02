@@ -40,6 +40,7 @@ from analysis.harness_config import (
     announce_signal_store,
     artifact_window,
     costo_del_runner,
+    parse_universe_file,
 )
 from analysis.investigacion.exit_policy_t170 import CHALLENGER_CELL
 from analysis.investigacion.ranking_t21 import load_bars_signals_scores
@@ -64,7 +65,6 @@ from analysis.orden_del_dia import ORDEN_ALFABETICO, ORDEN_VIVO, rank_del_orden
 from analysis.portfolio_sim import simulate_portfolio
 from analysis.scaleout_replay import ScaleOutParams
 from analysis.walkforward_power import regime_for_date
-from scripts.precompute_pit_signals import parse_universe_file
 
 
 class Contador:

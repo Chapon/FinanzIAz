@@ -43,7 +43,7 @@ def _dias(n: int, desde: int = 1) -> list[str]:
 @pytest.fixture
 def store(tmp_path, monkeypatch):
     """Redirige el store PIT a un tmp y devuelve un escritor de artefactos."""
-    import scripts.precompute_pit_signals as pre
+    import data.senales_pit as pre  # el dueño de OUT_DIR (tarea 483): parchear el script no llega
 
     monkeypatch.setattr(pre, "OUT_DIR", tmp_path)
 
@@ -78,7 +78,7 @@ def test_compara_contra_las_fechas_CRUDAS_del_artefacto(tmp_path, monkeypatch):
     *truthy* (`if sv[0]`), así que una fecha evaluada **sin** señal no está en su
     `sigs_by`. Comparar contra eso reportaría un hueco por cada día sin BUY — o
     sea, casi todos. El guard mira las claves del blob, no las señales."""
-    import scripts.precompute_pit_signals as pre
+    import data.senales_pit as pre  # el dueño de OUT_DIR (tarea 483): parchear el script no llega
 
     monkeypatch.setattr(pre, "OUT_DIR", tmp_path)
     # Cuatro fechas evaluadas; sólo una tiene señal.

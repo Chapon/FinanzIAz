@@ -48,6 +48,7 @@ from analysis.harness_config import (
     announce_signal_store,
     artifact_window,
     costo_del_runner,
+    parse_universe_file,
     universe_fingerprint,
 )
 from analysis.investigacion.signal_exit_delay_t219 import (
@@ -98,7 +99,6 @@ from analysis.investigacion.stop_value_t37 import CAP_DAYS, EVAL_MODE, FILL_MODE
 from analysis.investigacion.tp_cal_replay_t23 import buy_entries, load_bars_signals
 from analysis.portfolio_sim import PortfolioResult
 from analysis.walkforward_power import paired_block_bootstrap
-from scripts.precompute_pit_signals import parse_universe_file
 
 DESAFIANTES = ("age5", "age10", "age20")
 

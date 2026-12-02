@@ -16,7 +16,7 @@ from analysis.exit_replay import Bar
 from analysis.portfolio_sim import PortfolioResult
 from analysis.risk_sizing import cagr, sharpe_annual
 from analysis.walkforward_power import STRESS_REGIMES
-from scripts.precompute_pit_signals import _load_existing, _out_path
+from data.senales_pit import _load_existing, _out_path
 
 # Brazos pre-registrados (§4): grilla del par umbral (k, m). Todo lo demás fijo.
 CANDIDATE_ARMS: dict[str, tuple[float, float]] = {

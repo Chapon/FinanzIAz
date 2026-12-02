@@ -51,6 +51,7 @@ from analysis.harness_config import (
     announce_signal_store,
     artifact_window,
     costo_del_runner,
+    parse_universe_file,
 )
 from analysis.investigacion.exit_policy_t170 import (
     BOOT_BLOCK,
@@ -101,7 +102,6 @@ from analysis.ruin_injection import DECIDING_SHAPE, bars_digest, inject_ruin, ti
 from analysis.ruin_injection import seeds as ruin_seeds
 from analysis.scaleout_replay import ScaleOutParams
 from analysis.walkforward_power import RomanoWolfResult, regime_for_date, romano_wolf_stepdown
-from scripts.precompute_pit_signals import parse_universe_file
 
 # ── §3 — la familia (CONGELADA): las 14 celdas de la rejilla menos la viva ───
 FAMILIA: tuple[tuple[float, float], ...] = tuple(c for c in grid_cells() if c != POLICY_CELL)

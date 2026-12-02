@@ -12,7 +12,7 @@ from analysis.exit_replay import AtrParams
 from analysis.portfolio_sim import PortfolioResult
 from analysis.risk_sizing import cagr, sharpe_annual
 from analysis.scaleout_replay import replay_cycle
-from scripts.precompute_pit_signals import _load_existing, _out_path
+from data.senales_pit import _load_existing, _out_path
 
 
 def load_bars_signals_scores(tickers, period: str, warmup: int):

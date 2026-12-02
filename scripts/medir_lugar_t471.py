@@ -50,6 +50,7 @@ from analysis.harness_config import (
     announce_signal_store,
     artifact_window,
     live_cost_model,
+    parse_universe_file,
     universe_fingerprint,
 )
 from analysis.investigacion.activo_pasivo_t456 import OOS_DESDE, OOS_HASTA, cortar, metricas
@@ -63,7 +64,6 @@ from analysis.investigacion.tp_cal_replay_t23 import buy_entries
 from analysis.market_regime import build_regime_series, make_entry_filter
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.risk_sizing import cagr
-from scripts.precompute_pit_signals import parse_universe_file
 
 MARCOS = ("gates_5_5b", "mas_gate_6", "cuenta")
 ORDENES = ("alfabetico", "vivo")

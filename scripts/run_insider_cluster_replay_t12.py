@@ -107,7 +107,7 @@ from analysis.walkforward_power import (
     pbo_cscv,
     regime_for_date,
 )
-from scripts.precompute_pit_signals import _load_existing, _out_path
+from data.senales_pit import _load_existing, _out_path
 
 # La sección cruzada ancha que pedía la señal de clusters — población del veredicto
 # publicado, declarada por símbolo en harness_config (tarea 158).
@@ -466,7 +466,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--json", action="store_true")
     args = p.parse_args(argv)
 
-    from scripts.precompute_pit_signals import parse_universe_file
+    from analysis.harness_config import parse_universe_file
 
     upath = _HERE.parent / args.universe
     txpath = _HERE.parent / args.txs

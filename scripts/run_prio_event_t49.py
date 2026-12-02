@@ -61,6 +61,7 @@ from analysis.harness_config import (
     announce_artifacts,
     announce_signal_store,
     artifact_window,
+    parse_universe_file,
     reproduction_check,
 )
 from analysis.investigacion.anom_profile_t45 import merge_entries, regime_criterion
@@ -79,7 +80,6 @@ from analysis.walkforward_power import (
     paired_block_bootstrap,
     regime_for_date,
 )
-from scripts.precompute_pit_signals import parse_universe_file
 
 # ── §3 — población y config congeladas ───────────────────────────────────────
 CAP_DAYS = 250  # la tenencia del engine (familia T21/T23/T26/T39)

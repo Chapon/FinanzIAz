@@ -43,6 +43,7 @@ from analysis.harness_config import (
     announce_signal_store,
     artifact_window,
     live_cost_model,
+    parse_universe_file,
     universe_fingerprint,
 )
 from analysis.investigacion.activo_pasivo_t456 import (
@@ -83,7 +84,6 @@ from analysis.overlay_sim import OverlayDeVolatilidad
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.scaleout_replay import CostModel
 from scripts.medir_tajada_t464 import caja_hasta_la_caida
-from scripts.precompute_pit_signals import parse_universe_file
 
 # ── Brazos (CONGELADOS — §3 del pre-registro) ────────────────────────────────
 SIN = "sin_overlay"

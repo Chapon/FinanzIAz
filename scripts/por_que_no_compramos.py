@@ -33,8 +33,8 @@ _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+from analysis.metricas_de_cuenta import resolve_account_id
 from database.readonly import readonly_uri
-from scripts.baseline_metrics import resolve_account_id
 
 _ORDEN = ("comprado", "encolado", "bloqueado", "sin_tamano", "sin_lugar", "screen", "sin_datos")
 

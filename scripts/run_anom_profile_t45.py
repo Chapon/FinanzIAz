@@ -71,6 +71,7 @@ from analysis.harness_config import (
     announce_artifacts,
     announce_signal_store,
     artifact_window,
+    parse_universe_file,
     reproduction_check,
 )
 
@@ -126,7 +127,6 @@ from analysis.walkforward_power import (
     regime_for_date,
     regime_window_returns,
 )
-from scripts.precompute_pit_signals import parse_universe_file
 
 # ── Config CONGELADA (§3) ────────────────────────────────────────────────────
 

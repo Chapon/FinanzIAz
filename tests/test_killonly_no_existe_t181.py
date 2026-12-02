@@ -182,7 +182,7 @@ def test_el_pool_los_fija_TAMBIEN_en_el_worker():
     """Cada worker del pool es **otro proceso** y no hereda la memoria del padre. Sin esto, el
     padre correría bajo la config declarada y los workers —que son los que de verdad llaman a
     `analyze()`— bajo la del ambiente, que es el peor de los dos mundos: parecería arreglado."""
-    src = (_REPO / "scripts" / "precompute_pit_signals.py").read_text(encoding="utf-8")
+    src = leer(_REPO / "scripts" / "precompute_pit_signals.py")
     arbol = ast.parse(src)
     worker = next(n for n in ast.walk(arbol) if isinstance(n, ast.FunctionDef) and n.name == "_init_worker")
     llamadas = {
@@ -197,5 +197,5 @@ def test_el_artefacto_ESTAMPA_la_config():
     """Un store computado bajo otra config deja de ser indistinguible de uno correcto. Los
     artefactos anteriores a la 181 no traen el sello, y eso se lee como *«no se sabe»* — no se
     fuerza una regeneración, que es cara."""
-    src = (_REPO / "scripts" / "precompute_pit_signals.py").read_text(encoding="utf-8")
+    src = leer(_REPO / "scripts" / "precompute_pit_signals.py")
     assert '"model_toggles": dict(HARNESS_MODEL_TOGGLES)' in src

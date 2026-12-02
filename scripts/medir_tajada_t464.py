@@ -46,6 +46,7 @@ from analysis.harness_config import (
     announce_artifacts,
     announce_signal_store,
     artifact_window,
+    parse_universe_file,
     universe_fingerprint,
 )
 from analysis.investigacion.activo_pasivo_t456 import (
@@ -64,7 +65,6 @@ from analysis.investigacion.tp_cal_replay_t23 import buy_entries, load_bars_sign
 from analysis.market_regime import build_regime_series, make_entry_filter
 from analysis.portfolio_sim import PortfolioResult, simulate_portfolio
 from analysis.scaleout_replay import CostModel
-from scripts.precompute_pit_signals import parse_universe_file
 
 SECUENCIAL = "secuencial (la 456)"
 POR_DIA = "tajada por día"
