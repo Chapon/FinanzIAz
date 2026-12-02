@@ -20,7 +20,8 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 396 — Tarea 479 (SANITY-DEL-ORACULO-V2) EN CURSO desde 2026-12-01** (origen: la 478). CI de `f74cb85` verde al abrir.
+  - **Pre-registro del instrumento:** `docs/sanity_oraculo_v2_prereg_t479_2026-12-01.md`, congelado antes de la primera corrida con el control calibrado: `keep_prob` calibrada por bisección (10 pasos, media de 7 sorteos de calibración) para igualar la razón de salidas filtradas del oráculo, 21 sorteos de evaluación, el oráculo contra la **mediana** con los umbrales de cada runner sin tocar, y el v1 de cada marco reproduciendo su número publicado antes de leer el v2.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
