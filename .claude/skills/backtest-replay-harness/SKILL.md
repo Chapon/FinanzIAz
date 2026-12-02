@@ -62,6 +62,15 @@ Los harness **no leen `paper_accounts`** (y está bien: un backtest de 10 años 
    `rank_score=orden_del_vivo(score_by)` (`analysis/orden_del_dia.py`, con `load_bars_signals_scores`
    de la T21), `announce(orden_del_vivo=True)`, y `lugar_del_bloqueado=True` si modela gates de
    compra. Con el orden del vivo la estrategia da ~4 pp menos, y un Δ entre brazos puede cambiar de signo.
+11. **Un criterio de caída se mide con D1 y con D3 (tarea 485).** En este cohorte, la caída máxima
+   (D1) es el crash de 2020 en 119 de los 120 brazos de los tests de salida publicados: un
+   criterio de caída sola mide un episodio. **D3** es la media de los tres episodios más hondos
+   (`analysis/caidas.py::caida_de_los_peores`), que acá son 2020, 2022 y 2018Q4. Un pre-registro
+   nuevo con criterio de caída lleva D3 como **co-criterio, con la misma tolerancia: pasa si pasan
+   los dos**. Por qué: en seis de los nueve marcos anclados de esos tests, algún brazo da vuelta
+   entre D1 y D3, para los dos lados (celdas que caen 3 a 7 pp más en 2020 y lo mismo en la media
+   de los tres, y dos que pasan con D1 y son peores en los otros estreses). No re-decide nada
+   publicado. Doc: `docs/caida_un_episodio_t485_2026-12-02.md`.
 
 ### Una corrida por `--cache-dir` — ya lo impone el código (T59)
 
