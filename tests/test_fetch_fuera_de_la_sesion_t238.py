@@ -74,8 +74,9 @@ EXCEPCIONES: dict[str, tuple[str, str]] = {
     "paper_trading/engine.py::run_scan": (
         "lee cuenta, watchlist y posiciones en la misma sesión; el warm-up, precios, earnings e "
         "history se piden ANTES del primer fill (prefetch del incidente 2026-07-13). Desde la 461 "
-        "el barrido sigue las fases de `run_scan`; que los precios se pidan después de acreditar "
-        "dividendos y aplicar splits es la tarea 482",
+        "el barrido sigue las fases de `run_scan`; los precios se piden después de acreditar "
+        "dividendos y aplicar splits, y no esperan el lock porque la sesión es autoflush=False: "
+        "lo fija la 482 contra el lock real (`tests/test_precios_despues_del_dividendo_t482.py`)",
         "tests/test_scan_lock_window.py::test_providers_run_before_first_fill",
     ),
     "paper_trading/engine.py::approve_order": (

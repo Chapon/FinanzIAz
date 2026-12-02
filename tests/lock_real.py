@@ -39,7 +39,11 @@ TIMEOUT_S = 0.5
 
 @pytest.fixture
 def db_archivo(tmp_path, monkeypatch):
-    """La DB de la app sobre un archivo, en WAL como la viva, con timeout corto."""
+    """La DB de la app sobre un archivo, en WAL como la viva, con timeout corto.
+
+    La sesión es ``autoflush=False`` como la de la app, copiado a mano: que la de la app lo
+    siga siendo lo fija ``test_la_sesion_de_la_app_es_autoflush_FALSE`` (tarea 482).
+    """
     import paper_trading.models  # noqa: F401  (registra las tablas de paper en Base)
 
     path = tmp_path / "lock_real.db"

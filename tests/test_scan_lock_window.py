@@ -2,7 +2,8 @@
 Regresión del incidente 2026-07-13: "database is locked" durante el scan.
 
 ``run_scan`` corre dentro de UNA transacción; desde el primer flush de
-escritura (fills, o autoflush de los updates de HWM) la conexión retiene el
+escritura (el del primer fill: la sesión es ``autoflush=False``, así que los
+updates del máximo no se flushean solos — tarea 482) la conexión retiene el
 write lock de SQLite hasta el commit. Si dentro de esa ventana el loop de
 gates hace llamadas de red (earnings del Gate 6, history del Gate 3b), la
 ventana se estira a decenas de segundos y las escrituras concurrentes

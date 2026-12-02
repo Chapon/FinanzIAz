@@ -1040,6 +1040,11 @@ def _scan_abrir(session, account_id: int, history_was_injected: bool) -> _Scan |
     # `available` sale de `account.cash`. Acreditar después sería acreditar a una
     # cuenta que ya decidió, que es medio camino y el peor de los dos.
     #
+    # Va antes del fetch de precios y no le toma el lock (tarea 482): con la sesión
+    # `autoflush=False`, el crédito y el ajuste de splits quedan pendientes, sin SQL,
+    # hasta el primer flush del loop. Un `flush()` acá lo rompería, y lo fija
+    # `tests/test_precios_despues_del_dividendo_t482.py` contra el lock real.
+    #
     # El límite izquierdo es un PISO FIJO, no el último scan (tarea 350). Con
     # `(último scan, hoy]` el motor no acreditó NINGÚN dividendo desde la 222: Yahoo
     # publica el ex-date días tarde y para entonces la ventana ya lo había pasado. Lo
@@ -1225,9 +1230,10 @@ def _scan_procesar(
         result.warnings.append(market_closed_warning(len(trades)))
 
     # ── Prefetch de red ANTES de abrir la ventana de escritura ───────────
-    # Desde el primer flush (updates de HWM al autoflush de la próxima
-    # query, o el primer fill) esta transacción retiene el write lock de
-    # SQLite hasta el commit. Cualquier llamada de red dentro del loop de
+    # Desde el primer flush (el del primer fill u orden encolada: la sesión es
+    # `autoflush=False`, así que ni los updates del máximo ni el crédito de
+    # dividendos y los splits de `_scan_abrir` emiten SQL antes —tarea 482—)
+    # esta transacción retiene el write lock de SQLite hasta el commit. Cualquier llamada de red dentro del loop de
     # gates (earnings del Gate 6, history del Gate 3b / nota R:R) estira
     # esa ventana a decenas de segundos, y peor: la escritura de
     # earnings_cache abre su PROPIA conexión y choca contra nuestro propio
