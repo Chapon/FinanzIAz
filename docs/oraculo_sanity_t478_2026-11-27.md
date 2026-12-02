@@ -7,6 +7,13 @@
 (`docs/candidatas_rejilla_t477_2026-11-27.md`). Descriptivo: no decide nada, no cambia ningún
 umbral y no re-corre la 477. Sin red, sin tocar `finanzias.db`.
 
+> **Releído por la 479 (2026-12-01, `docs/sanity_oraculo_v2_t479_2026-12-01.md`).** Las mediciones
+> de abajo se sostienen; una lectura no. Este doc dice que la 477 sacó un sorteo *«del lado malo»* y
+> la T170 uno *«del lado bueno»*: eso es contra el control **viejo**, que suprimía menos stops que
+> el oráculo. Con el control igualado (el v2), la mediana de 21 sorteos da **−3,29 pp** de caída en
+> el marco del vivo y **−7,13 pp** en el de la T170: el primero falla y el segundo pasa sea cual sea
+> el sorteo. Ninguna validez publicada cambia; el marco del vivo sin sanity de salida es la 481.
+
 Población: la de la T170 (126 tickers, 141.417 entradas, `2016-09-12..2026-09-09`, 10 slots,
 `cap_days=250`, `touch`/`decision`, gates de re-entrada). Todo sobre `s2.0_t2.0`, que es donde la
 T170 y la 477 montan el oráculo (con el stop apagado el filtro no tiene qué filtrar).

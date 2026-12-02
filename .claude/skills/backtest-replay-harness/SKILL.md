@@ -83,12 +83,13 @@ Si aparece eso: **no borres el lock**. Es del sistema operativo, se suelta solo 
 
 ### Cómo NO construir un brazo oráculo (T26 y T54 — costó dos corridas enteras)
 
-El oráculo existe para probar que **el instrumento ve lo que se le pide medir**. La T26 lo especificó mal y la corrida quedó inválida con los 6 criterios pasados. **Cuatro** reglas salen de ahí (la 3 la agregó la T164, y costó dos veredictos publicados):
+El oráculo existe para probar que **el instrumento ve lo que se le pide medir**. La T26 lo especificó mal y la corrida quedó inválida con los 6 criterios pasados. **Cinco** reglas salen de ahí (la 3 la agregó la T164, y costó dos veredictos publicados; la 5, la 479):
 
 1. **Un oráculo tiene que poder moverse en las DOS direcciones del eje.** El de la T26 sólo podía *suprimir* stops (saltearlos cuando el precio iba a rebotar), nunca *agregarlos*. Como en ese harness suprimir cuesta plata por sí solo, el brazo era **estructuralmente incapaz** de superar su umbral, por bien que eligiera. Si el oráculo sólo puede empujar hacia el lado que el eje penaliza, no está midiendo sensibilidad: está midiendo el costo de ese lado.
 2. **El umbral del oráculo va contra un control IGUALADO, no contra el baseline.** Medido en T26: suprimir al azar a la misma tasa costó **−4.20 pp**, y elegir bien valió **+2.33 pp de CAGR / −11.1 pp de maxDD**. Contra el baseline el oráculo "fallaba" (−1.87 pp); contra el control igualado se veía clarísimo que el harness **sí** distingue calidad. Un oráculo que cambia el *número* de eventos además de *cuáles* necesita su control con el mismo número.
 3. **El control igualado tiene que ser una función pura de (semilla, ticker, fecha) — T164.** El de la T26 sorteaba con `(semilla, fecha, **índice de barra**)`, así que **cualquier refresh que mueva el `start` del cohorte lo re-sortea entero**: medido, el **51%** de las decisiones se da vuelta para las mismas fechas al recortar 24 barras de la cabeza. Y sin el ticker en la clave era una **moneda por fecha** —176 de 176 decisiones idénticas entre dos tickers—, o sea que suprimía en bloque el mismo día en toda la cartera: eso no es *«suprimir la misma proporción sin elegir»*, es elegir por fecha, y le infla la varianza del drawdown, que es justo la métrica con la que se lo compara. **Lo que costó:** el `ΔmaxDD` del oráculo contra el control pasó de −15/−17 pp a **−4.30 pp**, cruzó el umbral de −5.00 y dejó **INVÁLIDAS dos corridas con veredicto publicado VÁLIDO** (T37 y T47). Un control que se re-sortea no es un control: es otro experimento cada vez.
 4. **El oráculo tiene que elegir DENTRO de la población que el brazo puede tocar (T54).** El de la 54 elegía, con presciencia perfecta, entre **todos** los candidatos del día. Pero un umbral sólo mueve a los trades cuyo excedente cae en el intervalo que corre — y como el excedente **es el techo del retorno**, "los que mejor terminan" son casi exactamente **"los inmunes al umbral"**. Resultado: el anti-oráculo salió **igual al baseline dígito por dígito** (mismas 2520 posiciones), o sea que no cambió una sola salida. Un oráculo que no puede moverse no acota nada. La construcción correcta es sobre la **población diferencial**: `k*` a la mitad peor (oráculo) y a la mitad mejor (anti-oráculo), ordenadas por el retorno realizado del baseline e igualadas en tasa por construcción.
+5. **El control se calibra en cada corrida y se compara contra la mediana de 21 sorteos — 479.** Usá `analysis/sanity_oraculo.py` (`correr_sanity_v2`), no `RANDOM_KEEP_PROB` ni un sorteo suelto: un guard (`tests/test_sanity_oraculo_v2_t479.py`) no deja que un script nuevo arme el control sin él. **Por qué:** la tasa del control es **por consulta**, y un stop suprimido se vuelve a consultar mientras el precio siga debajo, así que 0,463 por consulta deja pasar ~65% de las salidas y no el 46%: el control de la T26 nunca estuvo igualado fuera de su marco (la 478). Y contra **un** sorteo, la pata de la caída es ruido (5 a 11 pp entre el p10 y el p90). El v2 calibra la `keep_prob` por bisección para igualar la fracción de salidas del oráculo, y exige los umbrales del runner contra la **mediana**. Los runners publicados siguen imprimiendo su v1 para reproducir; su validez la da `scripts/releer_validez_t479.py` y está en `docs/VALIDEZ_VEREDICTOS.md`. Pre-registro: `docs/sanity_oraculo_v2_prereg_t479_2026-12-01.md`.
 
 **El síntoma, para reconocerlo en el smoke:** un brazo de sanity que reproduce el baseline **al dígito** (mismo CAGR, mismas posiciones tomadas, misma tenencia) no es ruido ni un empate — es que **no hizo nada**. Ese brazo hay que rediseñarlo *antes* de la corrida completa, no leerlo después.
 
@@ -417,7 +418,7 @@ que se puede mirar *antes* de congelar y por eso **fija la grilla**. La efectiva
 corrido el brazo**: es un sanity **post-corrida**. Un pre-registro que la pida como criterio de
 grilla está pidiendo un número que todavía no existe.
 
-## La rejilla de SALIDA stop × trailing (T167 → T170 → 472 → T477): no se barre otra vez, y el marco del vivo necesita la 478
+## La rejilla de SALIDA stop × trailing (T167 → T170 → 472 → T477): no se barre otra vez, y el marco del vivo no tiene sanity de salida (481)
 
 Antes de pre-registrar otro barrido de `atr_hard_stop_enabled`/`atr_stop_mult` × `atr_trail_mult`,
 leer esto: **esa rejilla no se vuelve a correr sobre la misma ventana rodante.**
@@ -468,8 +469,13 @@ lecciones:** (a) un sanity calibrado en un marco puede no pasar en otro, y eso d
 veredicto, no al revés. **La 478 midió por qué, y era peor:** el control «igualado en tasa» no
 lo está desde que la población pasó a 10 slots y 126 tickers (deja ~65% de las salidas por stop
 contra ~50% del oráculo), y contra **un** sorteo el ΔmaxDD varía 5 a 11 pp: el sanity pasa en 10 a
-17 de cada 21 sorteos según el marco. Se descarta como gate en cualquier marco; el reemplazo es la
-**479**, y hasta entonces ningún test de salida nuevo (`docs/oraculo_sanity_t478_2026-11-27.md`).
+17 de cada 21 sorteos según el marco. Se descarta como gate en cualquier marco
+(`docs/oraculo_sanity_t478_2026-11-27.md`). **El reemplazo es el v2 de la 479** (regla 5 de *Cómo NO
+construir un brazo oráculo*), y con él **ninguna validez publicada cambia**: el marco con gates
+(T34, T37, T47, T170, 477 alfabética) pasa con la mediana en +4,62 / −7,13 pp, y el del vivo falla
+con −3,29 pp de caída **sea cual sea el sorteo** — la 477 no quedó inválida por suerte, como leyó
+la 478 contra el control viejo (`docs/sanity_oraculo_v2_t479_2026-12-01.md`). Un test de salida
+en el marco del vivo no se puede validar con este oráculo: la **481**.
 **Antes de confiar en un sanity contra un control aleatorio, correrlo con varios sorteos y medir
 que el control iguale lo que dice igualar.** (b) la correlación
 entre celdas no abarató la corrección tanto como se esperaba: para la primera de la tabla,

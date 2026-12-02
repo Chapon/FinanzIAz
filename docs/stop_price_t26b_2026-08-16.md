@@ -12,8 +12,9 @@
 > **La atribución está medida** (`docs/t26b_sanity_t168_2026-09-10.md`): es el **refresh**, no
 > el arreglo del control de la tarea 164. Con el control viejo el sanity falla **peor**
 > (`ΔmaxDD −0.30`); el arreglo lo mejoró +3.55 pp sin alcanzar el umbral. Lo que más se movió
-> es el ΔCAGR, que casi no responde al control: el brazo de **azar** pasó de 3.83% a 6.18% de
-> CAGR, así que sobre esta muestra la ventaja de *elegir* cuáles stops suprimir se achicó.
+> es el ΔCAGR, que casi no responde al control: el brazo de **azar** pasó de 3.83% a 5.63% de
+> CAGR (decía 6.18%, que es el control de la T37/T47: tarea 480), así que sobre esta muestra la
+> ventaja de *elegir* cuáles stops suprimir se achicó.
 >
 > **Ningún umbral se tocó.**
 
