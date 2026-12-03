@@ -9,6 +9,12 @@ Ahora el desvío se declara en el banner, con su precio.
 todos siguen en *no tocar nada*. Pero tres cambian de lectura, y uno queda a una condición de pasar
 (el Gate 6). No se re-decide nada; va a Chapa.
 
+> **Con la caja cobrando (tarea 488, 2026-12-03, descriptivo).** Esto es con la caja al 0%, como la
+> cuenta paper. Con la tasa de las letras (`^IRX`) en los dos lados, que es la cota de arriba de una
+> cuenta real, ningún veredicto cambia con ningún orden, y con el orden del vivo ningún IC sale del
+> ruido. La 465 sigue al revés que con el alfabético: el escalado gana en A (ΔSharpe +0,049) y pierde
+> en B (−0,184, IC [−0,513, +0,060]) (`docs/caja_en_el_orden_del_vivo_t488_2026-12-03.md`).
+
 Instrumento: `scripts/releer_orden_t473.py` (descriptivo). El orden del vivo:
 `analysis/orden_del_dia.py`. Tests: `tests/test_orden_del_dia_t473.py`.
 

@@ -17,9 +17,14 @@ los cuatro veredictos que deciden algo de la cuenta:
 es inválida); con el del vivo, el baseline tiene que dar lo que midió la 471 (9,75% / 0,63). Si un
 veredicto cambia, se le presenta a Chapa.
 
+``--interes-caja`` (tarea 488) ⇒ además de la lectura de siempre (la caja al 0%, que es la que
+reproduce lo publicado y la que lleva los sanity), una segunda con la caja cobrando la tasa de las
+letras (``^IRX``, la 470) en los dos lados de cada veredicto: los brazos simulados, el pasivo de la
+456 y las cajas de la 457 y la 465. Los brazos que cobran van al cache con otro tag. Descriptivo.
+
 Comando::
 
-    python scripts/releer_orden_t473.py --allow-stale-artifacts --cache-dir .cache/t473
+    python scripts/releer_orden_t473.py --cache-dir .cache/t473 [--interes-caja]
 """
 
 from __future__ import annotations
@@ -54,6 +59,7 @@ from analysis.harness_config import (
     parse_universe_file,
     universe_fingerprint,
 )
+from analysis.interes_de_caja import BASE_DIAS, TICKER_TASA, TasaDeCaja, tasa_del_cache
 from analysis.investigacion.activo_pasivo_t456 import (
     CALIBRACION_HASTA,
     cortar,
@@ -93,8 +99,22 @@ PUBLICADO = {
 ANCLA_BASE = {ORDEN_ALFABETICO: (13.72, 0.79), ORDEN_VIVO: (9.75, 0.63)}  # la 468 y la 471
 
 
-def releer(res: dict[str, PortfolioResult], spy_c: dict[str, float], capital: float, resamples: int) -> dict:
-    """Los cuatro veredictos sobre un juego de corridas (un orden)."""
+def tag_de_brazo(tag: str, orden: str, nombre: str, interes_caja: bool = False) -> str:
+    """El tag del cache de un brazo. Sin el interés de la caja es el publicado; con él **tiene que
+    cambiar**, o la lectura con la caja cobrando leería los brazos al 0% (tarea 488)."""
+    return f"{tag}|{orden}|{nombre}" + ("|interes" if interes_caja else "")
+
+
+def releer(
+    res: dict[str, PortfolioResult],
+    spy_c: dict[str, float],
+    capital: float,
+    resamples: int,
+    tasa_caja: TasaDeCaja | None = None,
+) -> dict:
+    """Los cuatro veredictos sobre un juego de corridas (un orden). ``tasa_caja`` (tarea 488) ⇒ la
+    caja del otro lado (el pasivo de la 456, las de la 457 y la 465) la cobra; ``res`` tiene que venir
+    simulado con la misma."""
     costo = LIVE_COST_PER_SIDE
     out: dict[str, Any] = {}
 
@@ -103,11 +123,12 @@ def releer(res: dict[str, PortfolioResult], spy_c: dict[str, float], capital: fl
     cal = [d for d, _ in viv]
     spy = serie_en_calendario(cal, spy_c)
     dd_obj = max_drawdown(cortar(viv, None, CALIBRACION_HASTA))
-    w = w_por_regla(dd_obj, [d for d in cal if d <= CALIBRACION_HASTA], spy, costo=costo, capital=capital)
+    kw = {"costo": costo, "capital": capital, "tasa_caja": tasa_caja}
+    w = w_por_regla(dd_obj, [d for d in cal if d <= CALIBRACION_HASTA], spy, **kw)
     if w is None:
         out["456"] = {"veredicto": "sin w", "w": None}
     else:
-        ev = evaluar(viv, mezcla_constante(cal, spy, w, costo=costo, capital=capital), resamples=resamples)
+        ev = evaluar(viv, mezcla_constante(cal, spy, w, **kw), resamples=resamples)
         out["456"] = {
             "veredicto": ev["veredicto"],
             "dcagr_oos_pp": round(100.0 * ev["dcagr_oos"], 2),
@@ -119,7 +140,7 @@ def releer(res: dict[str, PortfolioResult], spy_c: dict[str, float], capital: fl
     # 457 — el overlay contra sin overlay y contra su caja equivalente.
     sin = res[SIN].equity_curve
     w457 = w_caja_equivalente(exposicion_media(res[OV], BARRAS), exposicion_media(res[SIN], BARRAS))
-    caja = mezcla_constante([d for d, _ in sin], dict(sin), w457, costo=costo, capital=capital)
+    caja = mezcla_constante([d for d, _ in sin], dict(sin), w457, **kw)
     ev = evaluar_457(res[OV].equity_curve, sin, caja, resamples=resamples)
     out["457"] = {
         "veredicto": ev["veredicto"],
@@ -131,15 +152,19 @@ def releer(res: dict[str, PortfolioResult], spy_c: dict[str, float], capital: fl
 
     # 465 — el régimen contra su caja, en los dos sentidos.
     reg_al, sin_al, _ = alinear(res[REG].equity_curve, sin)
-    tramos = [
-        evaluar_tramo(reg_al, sin_al, t, costo=costo, capital=capital, resamples=resamples) for t in TRAMOS
-    ]
+    tramos = [evaluar_tramo(reg_al, sin_al, t, resamples=resamples, **kw) for t in TRAMOS]
     out["465"] = {
         "veredicto": veredicto_465({t["tramo"]: t.get("pasa", False) for t in tramos}),
         "w": {t["tramo"]: t["w"] for t in tramos},
         "pasa": {t["tramo"]: t.get("pasa") for t in tramos},
         "sharpe": {
             t["tramo"]: (round(t["regimen"]["sharpe"], 2), round(t["caja"]["sharpe"], 2))
+            for t in tramos
+            if t["w"]
+        },
+        # Tarea 488: el ΔSharpe (escalado − caja) y su IC, que es lo que movió la caja cobrando.
+        "d_sharpe_ic": {
+            t["tramo"]: tuple(round(t["boot_sharpe"][k], 3) for k in ("observed", "ci_low", "ci_high"))
             for t in tramos
             if t["w"]
         },
@@ -189,6 +214,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--almacen", default=str(ALMACEN))
     p.add_argument("--cache-dir", default=None)
     p.add_argument("--allow-stale-artifacts", action="store_true")
+    p.add_argument(
+        "--interes-caja",
+        action="store_true",
+        help=f"tarea 488: suma una lectura con la caja cobrando la tasa de las letras ({TICKER_TASA}, base "
+        f"{BASE_DIAS}) en los DOS lados (la de la caja al 0%%, la publicada, se lee igual y lleva los sanity)",
+    )
     args = p.parse_args(argv)
     cache = SimCache(Path(args.cache_dir) if args.cache_dir else None, None)
 
@@ -219,6 +250,16 @@ def main(argv: list[str] | None = None) -> int:
     if not spy_bars:
         print("*** ABORTA — sin SPY__max__1d en el cache ***", file=sys.stderr)
         return 1
+    tasa = None
+    if args.interes_caja:
+        tasa = tasa_del_cache()
+        if tasa is None:
+            print(
+                f"*** ABORTA — sin {TICKER_TASA} (max, 1d) en el cache: lo baja el job diario de la app "
+                "(tarea 470), o `refrescar_benchmark_largo` de data/historical_series.py ***",
+                file=sys.stderr,
+            )
+            return 1
     window = artifact_window(bars_by)
     announce(
         args.max_positions,
@@ -232,9 +273,19 @@ def main(argv: list[str] | None = None) -> int:
         atr_trail_mult=LIVE_TRAIL_MULT,
         tajada_del_dia=True,
         costo_por_lado=LIVE_COST_PER_SIDE,
+        interes_caja=args.interes_caja,
     )
     print(
-        "(Los brazos difieren del banner en el régimen, el overlay, el Gate 6 y el orden, según el veredicto.)\n"
+        "(Los brazos difieren del banner en el régimen, el overlay, el Gate 6 y el orden, según el veredicto.)"
+    )
+    print(
+        "Caja: "
+        + (
+            f"además de la lectura al 0%, una con la caja cobrando {TICKER_TASA} ({tasa.desde} → {tasa.hasta}, "
+            f"base {BASE_DIAS}, piso 0) en los dos lados (tarea 488); los sanity, sobre la del 0%\n"
+            if tasa is not None
+            else "al 0%, como la cuenta paper (lo publicado)\n"
+        )
     )
 
     run_tag = f"{window}|n{len(bars_by)}|e{len(entries)}|mp{args.max_positions}|cap{args.cap_days}|${args.capital:.2f}"
@@ -249,28 +300,39 @@ def main(argv: list[str] | None = None) -> int:
     spy_c = {b[0]: b[4] for b in spy_bars}
     tag = f"t473|{meta.get('capturado')}|{run_tag}"
 
-    lecturas: dict[str, dict] = {}
-    bases: dict[str, tuple[float, float]] = {}
-    for orden in ORDENES:
-        rank = rank_del_orden(orden, score_by)
-        brazos = {
-            SIN: {},
-            REG: {"entry_filter": regimen},
-            OV: {"vol_overlay": OverlayDeVolatilidad(bars_by, objetivo=LIVE_VOL_TARGET_ANNUAL)},
-            BLOQ: {"entry_filter": bloqueo},
-        }
-        res: dict[str, PortfolioResult] = {}
-        for nombre, kw in brazos.items():
-            print(f"  corriendo orden {orden} · {nombre}…", flush=True)
-            res[nombre] = cache.run(
-                f"{tag}|{orden}|{nombre}",
-                lambda kw=kw, rank=rank: simulate_portfolio(
-                    entries, bars_by, sigs_by, rank_score=rank, **kw, **base
-                ),
-            )
-        m = metricas(res[SIN].equity_curve)
-        bases[orden] = (round(m["cagr"] * 100.0, 2), round(m["sharpe"], 2))
-        lecturas[orden] = releer(res, spy_c, args.capital, args.resamples)
+    def _leer(tasa_caja: TasaDeCaja | None) -> tuple[dict[str, dict], dict[str, tuple[float, float]], dict]:
+        """Las dos órdenes, con la caja al 0% (``None``) o cobrando ``tasa_caja`` en los dos lados."""
+        kb = base if tasa_caja is None else {**base, "tasa_caja": tasa_caja}
+        lecturas: dict[str, dict] = {}
+        bases: dict[str, tuple[float, float]] = {}
+        interes: dict[str, dict[str, float]] = {}
+        for orden in ORDENES:
+            rank = rank_del_orden(orden, score_by)
+            brazos = {
+                SIN: {},
+                REG: {"entry_filter": regimen},
+                OV: {"vol_overlay": OverlayDeVolatilidad(bars_by, objetivo=LIVE_VOL_TARGET_ANNUAL)},
+                BLOQ: {"entry_filter": bloqueo},
+            }
+            res: dict[str, PortfolioResult] = {}
+            for nombre, kw in brazos.items():
+                print(
+                    f"  corriendo orden {orden} · {nombre}{' (caja cobrando)' if tasa_caja else ''}…",
+                    flush=True,
+                )
+                res[nombre] = cache.run(
+                    tag_de_brazo(tag, orden, nombre, tasa_caja is not None),
+                    lambda kw=kw, rank=rank, kb=kb: simulate_portfolio(
+                        entries, bars_by, sigs_by, rank_score=rank, **kw, **kb
+                    ),
+                )
+            m = metricas(res[SIN].equity_curve)
+            bases[orden] = (round(m["cagr"] * 100.0, 2), round(m["sharpe"], 2))
+            lecturas[orden] = releer(res, spy_c, args.capital, args.resamples, tasa_caja)
+            interes[orden] = {n: r.interes_caja for n, r in res.items()}
+        return lecturas, bases, interes
+
+    lecturas, bases, _ = _leer(None)
 
     rep = reproduce(lecturas[ORDEN_ALFABETICO], bases[ORDEN_ALFABETICO])
     vivo_ok = bases[ORDEN_VIVO] == ANCLA_BASE[ORDEN_VIVO]
@@ -287,7 +349,23 @@ def main(argv: list[str] | None = None) -> int:
             print(f"\n{orden}: {lecturas[orden]}", file=sys.stderr)
         return 2
 
-    print(f"\n{'veredicto':<6}{'orden alfabético (publicado)':<44}{'orden del vivo':<44}{'¿cambia?'}")
+    _tabla(lecturas, "orden alfabético (publicado)")
+    if tasa is None:
+        return 0
+
+    print("\nCon la caja cobrando en los dos lados (tarea 488, descriptivo: no re-decide):")
+    lecturas_t, bases_t, interes_t = _leer(tasa)
+    for orden in ORDENES:
+        print(
+            f"  base, orden {orden}: {bases[orden]} con la caja al 0% → {bases_t[orden]} cobrando · interés "
+            + ", ".join(f"{n} ${v:,.0f}" for n, v in interes_t[orden].items())
+        )
+    _tabla(lecturas_t, "orden alfabético")
+    return 0
+
+
+def _tabla(lecturas: dict[str, dict], titulo_alfa: str) -> None:
+    print(f"\n{'veredicto':<6}{titulo_alfa:<44}{'orden del vivo':<44}{'¿cambia?'}")
     for k in ("456", "457", "465", "458"):
         a, v = lecturas[ORDEN_ALFABETICO][k], lecturas[ORDEN_VIVO][k]
         print(
@@ -297,7 +375,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\nDetalle, orden {orden}:")
         for k in ("456", "457", "465", "458"):
             print(f"  {k}: {lecturas[orden][k]}")
-    return 0
 
 
 if __name__ == "__main__":

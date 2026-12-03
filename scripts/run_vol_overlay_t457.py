@@ -10,9 +10,14 @@ Pre-registro congelado: ``docs/vol_overlay_prereg_t457_2026-11-25.md``. Los braz
 - El marco de la cuenta (con el régimen a ×0,25), descriptivo.
 - ``sin_overlay_harness``: al costo de ``CostModel()``, tiene que reproducir la T170.
 
+``--interes-caja`` (tarea 488) ⇒ la caja cobra la tasa de las letras (``^IRX``, la 470) en los dos
+lados: los cuatro brazos al costo del vivo, la caja equivalente y la caja constante a la misma caída.
+``sin_overlay_harness`` es sólo el sanity de la T170 y va sin tasa. Los brazos que cobran van al
+cache con otro tag. Es descriptivo: el veredicto del pre-registro es el de la corrida sin la opción.
+
 Comando::
 
-    python scripts/run_vol_overlay_t457.py --allow-stale-artifacts --cache-dir .cache/t457
+    python scripts/run_vol_overlay_t457.py --cache-dir .cache/t457 [--interes-caja]
 """
 
 from __future__ import annotations
@@ -46,6 +51,7 @@ from analysis.harness_config import (
     parse_universe_file,
     universe_fingerprint,
 )
+from analysis.interes_de_caja import BASE_DIAS, TICKER_TASA, tasa_del_cache
 from analysis.investigacion.activo_pasivo_t456 import (
     OOS_DESDE,
     OOS_HASTA,
@@ -156,6 +162,18 @@ def evaluar_sanity(
     return s
 
 
+def tags_de_corrida(tag: str, interes_caja: bool = False) -> dict[str, str]:
+    """Los tags del cache de los cinco brazos. Sin el interés de la caja son los publicados, así la
+    457 sigue reproduciendo desde su cache. Con él, los brazos del vivo **tienen que cambiar** (si
+    no, la re-lectura leería los de la caja al 0%), y el del harness no, porque es sólo el sanity
+    de la T170 y no cobra (tarea 488)."""
+    sufijo = "|interes" if interes_caja else ""
+    return {
+        SIN_HARNESS: f"{tag}|{SIN_HARNESS}",
+        **{n: f"{tag}|{n}{sufijo}" for n in (SIN, CON, SIN_REG, CON_REG)},
+    }
+
+
 # ── Reporte ──────────────────────────────────────────────────────────────────
 
 
@@ -178,6 +196,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cache-dir", default=None)
     p.add_argument("--allow-stale-artifacts", action="store_true")
     p.add_argument("--json", default=None, help="ruta donde dejar el resultado en JSON")
+    p.add_argument(
+        "--interes-caja",
+        action="store_true",
+        help=f"tarea 488: la caja cobra la tasa de las letras ({TICKER_TASA}, base {BASE_DIAS}) en los DOS "
+        "lados (sin la opción, al 0%%, como la cuenta paper y el pre-registro)",
+    )
     args = p.parse_args(argv)
     cache = SimCache(Path(args.cache_dir) if args.cache_dir else None, None)
 
@@ -207,6 +231,16 @@ def main(argv: list[str] | None = None) -> int:
     if not spy_bars:
         print("*** ABORTA — sin SPY__max__1d en el cache ***", file=sys.stderr)
         return 1
+    tasa = None
+    if args.interes_caja:
+        tasa = tasa_del_cache()
+        if tasa is None:
+            print(
+                f"*** ABORTA — sin {TICKER_TASA} (max, 1d) en el cache: lo baja el job diario de la app "
+                "(tarea 470), o `refrescar_benchmark_largo` de data/historical_series.py ***",
+                file=sys.stderr,
+            )
+            return 1
 
     window = artifact_window(bars_by)
     announce(
@@ -222,15 +256,28 @@ def main(argv: list[str] | None = None) -> int:
         models_vol_overlay=True,
         tajada_del_dia=True,
         costo_por_lado=LIVE_COST_PER_SIDE,
+        interes_caja=args.interes_caja,
     )
     print(
         "(El banner es el de los brazos del gate: overlay modelado, sin régimen, costo del vivo. El "
-        "régimen va en el descriptivo, y el brazo al costo del harness es sólo el sanity.)\n"
+        "régimen va en el descriptivo, y el brazo al costo del harness es sólo el sanity.)"
+    )
+    print(
+        "Caja: "
+        + (
+            f"COBRA {TICKER_TASA} ({tasa.desde} → {tasa.hasta}, base {BASE_DIAS}, piso 0) en los dos lados "
+            "(tarea 488); el brazo del harness, sin tasa. DESCRIPTIVO: el veredicto del pre-registro es "
+            "el de la corrida sin la opción\n"
+            if tasa is not None
+            else "al 0%, como la cuenta paper (el pre-registro)\n"
+        )
     )
 
     run_tag = f"{window}|n{len(bars_by)}|e{len(entries)}|mp{args.max_positions}|cap{args.cap_days}|${args.capital:.2f}"
     base = {**_common_kwargs(args), "so_params": _so_params(T219_BASELINE), "tajada_del_dia": True}
     vivo = {**base, "costs": live_cost_model()}
+    if tasa is not None:
+        vivo["tasa_caja"] = tasa  # el harness (sólo sanity) no la lleva
     filtro = make_entry_filter(build_regime_series(spy_bars), mode="scale", factor=LIVE_REGIME_SCALE_FACTOR)
     tag = f"t457|vt{LIVE_VOL_TARGET_ANNUAL}|{run_tag}"
 
@@ -246,17 +293,23 @@ def main(argv: list[str] | None = None) -> int:
             entries, bars_by, sigs_by, entry_filter=filtro, vol_overlay=_overlay(), **vivo
         ),
     }
+    tags = tags_de_corrida(tag, args.interes_caja)
     res: dict[str, PortfolioResult] = {}
     for nombre, fn in corridas.items():
         print(f"  corriendo {nombre}…", flush=True)
-        res[nombre] = cache.run(f"{tag}|{nombre}", fn)
+        res[nombre] = cache.run(tags[nombre], fn)
 
     expo = {n: exposicion_media(r, bars_by) for n, r in res.items()}
     w = w_caja_equivalente(expo[CON], expo[SIN])
     curva_sin = res[SIN].equity_curve
     caja = (
         mezcla_constante(
-            [d for d, _ in curva_sin], dict(curva_sin), w, costo=LIVE_COST_PER_SIDE, capital=args.capital
+            [d for d, _ in curva_sin],
+            dict(curva_sin),
+            w,
+            costo=LIVE_COST_PER_SIDE,
+            capital=args.capital,
+            tasa_caja=tasa,
         )
         if w is not None and 0.0 <= w <= 1.0
         else None
@@ -310,7 +363,12 @@ def main(argv: list[str] | None = None) -> int:
         f"  C3 Sharpe contra la caja equivalente: {ev['sharpe_con']:.3f} contra {ev['sharpe_caja']:.3f}: "
         f"{'sí' if c['C3'] else 'no'}"
     )
-    print(f"\n  VEREDICTO: {ev['veredicto']}")
+    if tasa is None:
+        print(f"\n  VEREDICTO: {ev['veredicto']}")
+    else:  # tarea 488: el veredicto es el del pre-registro, con la caja al 0%
+        print(
+            f"\n  la misma lectura, con la caja cobrando, daría: {ev['veredicto']} (descriptivo: no re-decide)"
+        )
 
     bc = ev["boot_cagr"]
     print("\nDescriptivo (§6), fuera de muestra:")
@@ -324,7 +382,10 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"\n  {'muestra completa':<22}{'CAGR':>8}{'Sharpe':>8}{'caída':>8}{'expos.':>8}{'trades':>8}")
     for nombre in (SIN, CON, SIN_REG, CON_REG, SIN_HARNESS):
-        print(_fila(nombre, res[nombre].equity_curve, expo[nombre], len(res[nombre].trades)))
+        print(
+            _fila(nombre, res[nombre].equity_curve, expo[nombre], len(res[nombre].trades))
+            + (f"  interés ${res[nombre].interes_caja:,.0f}" if tasa is not None else "")
+        )
     print(_fila(f"{CAJA} (w={w:.2f})", caja, None, None))
 
     for nombre in (CON, CON_REG):
@@ -341,7 +402,11 @@ def main(argv: list[str] | None = None) -> int:
     for con_n, sin_n in ((CON, SIN), (CON_REG, SIN_REG)):
         mc = metricas(res[con_n].equity_curve)
         wc, curva = caja_hasta_la_caida(
-            res[sin_n].equity_curve, mc["max_dd"], costo=LIVE_COST_PER_SIDE, capital=args.capital
+            res[sin_n].equity_curve,
+            mc["max_dd"],
+            costo=LIVE_COST_PER_SIDE,
+            capital=args.capital,
+            tasa_caja=tasa,
         )
         if curva is None:
             print(f"    {con_n}: ninguna w llega a {mc['max_dd']:.1%}")
@@ -357,7 +422,12 @@ def main(argv: list[str] | None = None) -> int:
     if w_reg is not None and 0.0 <= w_reg <= 1.0:
         cs = res[SIN_REG].equity_curve
         caja_reg = mezcla_constante(
-            [d for d, _ in cs], dict(cs), w_reg, costo=LIVE_COST_PER_SIDE, capital=args.capital
+            [d for d, _ in cs],
+            dict(cs),
+            w_reg,
+            costo=LIVE_COST_PER_SIDE,
+            capital=args.capital,
+            tasa_caja=tasa,
         )
         ev_reg = evaluar_gate(res[CON_REG].equity_curve, cs, caja_reg, resamples=args.resamples)
         br = ev_reg["boot_sharpe"]
@@ -369,6 +439,8 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     salida.update({"gate": ev, "regimen": ev_reg, "w_regimen": w_reg})
+    if tasa is not None:  # tarea 488: lo que cobró la caja de cada brazo del vivo
+        salida["interes_caja"] = {n: res[n].interes_caja for n in (SIN, CON, SIN_REG, CON_REG)}
     if args.json:
         Path(args.json).write_bytes(json.dumps(salida, indent=2, default=str).encode("utf-8"))
     return 0

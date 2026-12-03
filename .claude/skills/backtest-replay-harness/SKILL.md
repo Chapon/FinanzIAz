@@ -82,7 +82,9 @@ Los harness **no leen `paper_accounts`** (y está bien: un backtest de 10 años 
    anclas publicadas se miden sobre los brazos **sin** tasa. Al costo del vivo no da vuelta ningún
    signo, pero la caja constante le saca 0,09 de Sharpe al escalado, y en el tramo A de la 465 eso
    sale del ruido (`docs/interes_de_caja_t470_2026-12-03.md`,
-   `docs/caja_en_comparaciones_t487_2026-12-03.md`). La 473 y la 457 todavía no la traen (la 488).
+   `docs/caja_en_comparaciones_t487_2026-12-03.md`). También la traen la 457 y la 473; la 473 suma la
+   lectura con la caja cobrando a la de siempre, que es la que lleva los sanity
+   (`docs/caja_en_el_orden_del_vivo_t488_2026-12-03.md`).
 
 ### Una corrida por `--cache-dir` — ya lo impone el código (T59)
 
