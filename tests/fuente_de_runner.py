@@ -11,7 +11,8 @@ La 483 hizo lo mismo con dos scripts que no son runners y hacían de librería: 
 store de señales PIT de ``precompute_pit_signals.py`` se mudó a ``data/senales_pit.py``, y las
 métricas de cuenta de ``baseline_metrics.py`` a ``analysis/metricas_de_cuenta.py``
 (``PRESTAMOS_DE_SCRIPTS``). Al mudarlos, la T192 dejó de encontrar al productor del store —lo
-descubre por su ``OUT_DIR``— y la T69 dejó de ver la definición de ``pending_dates``.
+descubre por su ``OUT_DIR``— y la T69 dejó de ver la definición de ``pending_dates``. La 486
+sumó el harvest: sus inserts y su dedup se mudaron a ``data/guardar_recolectado.py``.
 
 ``leer(path)`` devuelve el texto de un script seguido del de lo que presta, o sea el archivo de
 antes de la mudanza con las definiciones compartidas al final; para cualquier otro archivo, el
@@ -26,10 +27,11 @@ from pathlib import Path
 _REPO = Path(__file__).resolve().parent.parent
 _INVESTIGACION = _REPO / "analysis" / "investigacion"
 
-# Los scripts que no son runners y prestaban (tarea 483): adónde se mudó lo que prestan.
+# Los scripts que no son runners y prestaban (tareas 483 y 486): adónde se mudó lo que prestan.
 PRESTAMOS_DE_SCRIPTS = {
     "precompute_pit_signals": _REPO / "data" / "senales_pit.py",
     "baseline_metrics": _REPO / "analysis" / "metricas_de_cuenta.py",
+    "harvest_catalysts": _REPO / "data" / "guardar_recolectado.py",
 }
 
 

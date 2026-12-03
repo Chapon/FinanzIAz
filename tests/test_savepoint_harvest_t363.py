@@ -5,12 +5,16 @@
 ticker sin noticias nuevas), el ``SAVEPOINT`` abría la transacción y su ``RELEASE`` la
 commiteaba, fila por fila. Un error a mitad del ticker dejaba sus primeras filas guardadas
 mientras el reporte lo contaba como ``failed``.
+
+Desde la 486 el insert vive en ``data/guardar_recolectado.py`` y el harvest lo llama por el
+módulo: se parchea ahí, en el módulo dueño (en el script no lo vería el harvest).
 """
 
 from __future__ import annotations
 
 from datetime import datetime
 
+from data import guardar_recolectado as gr
 from data.news_sources import EstimateSnapshot, SourceOutcome, _CollectResult
 from scripts import harvest_catalysts as hc
 
@@ -33,7 +37,7 @@ def _colector(ticker, sources):
 
 
 def test_un_error_en_la_SEGUNDA_fila_no_deja_la_primera(test_db, monkeypatch):
-    real = hc._insert_estimate_if_new_today
+    real = gr.insert_estimate_if_new_today
     llamadas = {"n": 0}
 
     def _falla_en_la_segunda(session, snap, today, **kw):
@@ -42,7 +46,7 @@ def test_un_error_en_la_SEGUNDA_fila_no_deja_la_primera(test_db, monkeypatch):
             raise RuntimeError("se cortó a mitad del ticker")
         return real(session, snap, today, **kw)
 
-    monkeypatch.setattr(hc, "_insert_estimate_if_new_today", _falla_en_la_segunda)
+    monkeypatch.setattr(gr, "insert_estimate_if_new_today", _falla_en_la_segunda)
 
     rep = hc.harvest(["AAA"], collector=_colector, now=AHORA, budget_seconds=0)
 

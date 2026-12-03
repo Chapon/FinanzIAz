@@ -10,8 +10,9 @@ diseño es el §11 de ``docs/harvest_nube_t196_2026-09-14.md``; lo que importa:
   de captura y ``fetched_at`` es ``capturado_at``. Si se estampara la fecha de la
   importación, dos semanas de consenso entrarían todas con el día en que se abrió la app,
   y el dato no serviría para T-CAT-5b.
-* **Las mismas reglas que el harvest:** se inserta con ``_insert_estimate_if_new_today`` y
-  ``_insert_news_if_new`` de ``scripts/harvest_catalysts.py``, así que el dedup (UNIQUE
+* **Las mismas reglas que el harvest:** se inserta con ``insert_estimate_if_new_today`` y
+  ``insert_news_if_new`` de ``data/guardar_recolectado.py`` (hasta la 486, de
+  ``scripts/harvest_catalysts.py``), así que el dedup (UNIQUE
   del consenso por día, ``content_hash``, URL y la nota repetida a < 24 h) es el mismo, y
   lo que ya trajo el harvest in-app no se duplica. **El primero del día gana.**
 * **Primero baja, después escribe** (§11.6, la lección de la 237): el ``Query`` de un día
@@ -172,8 +173,8 @@ def _num(v) -> float | None:
 
 def escribir_dia(session, tipo: str, items: list[dict]) -> tuple[int, int]:
     """Inserta los ítems de un día con las reglas del harvest. ``(nuevas, repetidas)``."""
+    from data.guardar_recolectado import insert_estimate_if_new_today, insert_news_if_new
     from data.news_sources import EstimateSnapshot, NewsItem
-    from scripts.harvest_catalysts import _insert_estimate_if_new_today, _insert_news_if_new
 
     nuevas = dup = 0
     if tipo == "consenso":
@@ -188,7 +189,7 @@ def escribir_dia(session, tipo: str, items: list[dict]) -> tuple[int, int]:
                     consensus_value=_num(f.get("consensus_value")),
                     num_analysts=None if f.get("num_analysts") is None else int(f["num_analysts"]),
                 )
-                if _insert_estimate_if_new_today(session, snap, dia, fetched_at=capturado):
+                if insert_estimate_if_new_today(session, snap, dia, fetched_at=capturado):
                     nuevas += 1
                 else:
                     dup += 1
@@ -204,7 +205,7 @@ def escribir_dia(session, tipo: str, items: list[dict]) -> tuple[int, int]:
                 url=it.get("url"),
                 published_at=_fecha(it.get("published_at")),
             )
-            ok = _insert_news_if_new(
+            ok = insert_news_if_new(
                 session, item, vistos, urls, h=it["sk"], fetched_at=_fecha(it["capturado_at"])
             )
             if ok:
@@ -303,7 +304,7 @@ def sincronizar(*, tabla=None, hoy: date | None = None) -> ResumenSync:
                 with session_scope() as s:
                     # El cursor va PRIMERO y con flush, en la misma transacción que sus
                     # filas. Lo pidió un defecto que ya no está: el `begin_nested()` de
-                    # `_insert_estimate_if_new_today` commiteaba fila por fila cuando era
+                    # `insert_estimate_if_new_today` commiteaba fila por fila cuando era
                     # el primer write (pysqlite no emite BEGIN antes de un SAVEPOINT), y un
                     # corte dejaba el día a medias. La 363 lo cambió por ON CONFLICT DO
                     # NOTHING; el orden queda porque no cuesta nada y no depende de eso.

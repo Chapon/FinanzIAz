@@ -840,17 +840,17 @@ FRESCURA_NOTICIAS_H = 24
 def bajar_noticias(ticker: str, *, collector=None, tope_s: float = TOPE_BAJAR_NOTICIAS_S) -> int | None:
     """Baja las noticias de ``ticker`` con las fuentes del harvest y las guarda en ``news_events``.
 
-    Con el mismo dedup del harvest (``_insert_news_if_new``, como la importación de la nube), así
+    Con el mismo dedup del harvest (``insert_news_if_new``, como la importación de la nube), así
     las ve la pestaña Noticias y las clasifica qwen. Devuelve cuántas guardó, o ``None`` si no se
     pudo (sin red, pasado el tope). Nunca levanta. **Red: sí**; corre en el worker de la opinión.
     """
     from config.logging_config import get_logger
 
     try:
+        from data.guardar_recolectado import insert_news_if_new
         from data.news_sources import collect_all
         from data.yahoo_finance import _run_with_timeout
         from database.models import session_scope
-        from scripts.harvest_catalysts import _insert_news_if_new
 
         res = _run_with_timeout(
             collector or collect_all,
@@ -867,7 +867,7 @@ def bajar_noticias(ticker: str, *, collector=None, tope_s: float = TOPE_BAJAR_NO
         urls: set[str] = set()
         with session_scope() as s:
             for item in res.news:
-                nuevas += bool(_insert_news_if_new(s, item, vistos, urls))
+                nuevas += bool(insert_news_if_new(s, item, vistos, urls))
         get_logger(__name__).info("Noticias de %s a demanda: %d nuevas", ticker.upper(), nuevas)
         return nuevas
     except Exception:

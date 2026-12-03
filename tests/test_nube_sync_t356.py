@@ -189,9 +189,9 @@ def test_b_una_nota_SIN_FECHA_conserva_el_hash_de_la_nube(test_db):
 
 
 def test_c_un_corte_a_mitad_del_SEGUNDO_dia_deja_el_cursor_en_el_primero(test_db, monkeypatch):
-    from scripts import harvest_catalysts as hc
+    from data import guardar_recolectado as gr  # el módulo dueño (tarea 486)
 
-    original = hc._insert_estimate_if_new_today
+    original = gr.insert_estimate_if_new_today
     vistos: list[datetime] = []
 
     def _se_corta(session, snap, today, **kw):
@@ -200,7 +200,7 @@ def test_c_un_corte_a_mitad_del_SEGUNDO_dia_deja_el_cursor_en_el_primero(test_db
             raise OSError("se cortó")
         return original(session, snap, today, **kw)
 
-    monkeypatch.setattr(hc, "_insert_estimate_if_new_today", _se_corta)
+    monkeypatch.setattr(gr, "insert_estimate_if_new_today", _se_corta)
     tabla = _tabla_de_dos_dias()
 
     res = nube_sync.sincronizar(tabla=tabla, hoy=HOY)
@@ -211,7 +211,7 @@ def test_c_un_corte_a_mitad_del_SEGUNDO_dia_deja_el_cursor_en_el_primero(test_db
     assert sorted({f[4] for f in _consenso()}) == [datetime(2026, 10, 14)]
     assert len(_consenso()) == 6
 
-    monkeypatch.setattr(hc, "_insert_estimate_if_new_today", original)
+    monkeypatch.setattr(gr, "insert_estimate_if_new_today", original)
     res2 = nube_sync.sincronizar(tabla=tabla, hoy=HOY)
 
     assert not res2.errores
