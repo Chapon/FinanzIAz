@@ -49,6 +49,7 @@ from analysis.harness_config import (
     parse_universe_file,
     universe_fingerprint,
 )
+from analysis.interes_de_caja import TasaDeCaja
 from analysis.investigacion.activo_pasivo_t456 import (
     VIVO,
     VIVO_SIN_REGIMEN,
@@ -106,16 +107,25 @@ GRILLA_CAJA = tuple(round(0.50 + 0.01 * i, 2) for i in range(51))  # w en la est
 
 
 def caja_hasta_la_caida(
-    curva: list[tuple[str, float]], dd_objetivo: float, *, costo: float, capital: float
+    curva: list[tuple[str, float]],
+    dd_objetivo: float,
+    *,
+    costo: float,
+    capital: float,
+    tasa_caja: TasaDeCaja | None = None,
 ) -> tuple[float | None, list[tuple[str, float]] | None]:
     """La ``w`` más alta de la grilla cuya mezcla «estrategia + caja al 0%», rebalanceada cada
     mes (``mezcla_constante`` de la 456), no cae más que ``dd_objetivo``. Es la forma más simple
-    de comprar la misma caída que compra el escalado, y por eso la vara para su precio."""
+    de comprar la misma caída que compra el escalado, y por eso la vara para su precio.
+
+    ``tasa_caja`` (tarea 487) ⇒ la caja de la mezcla cobra esa tasa (``mezcla_constante``). Va
+    con una ``curva`` simulada con la misma tasa: la comparación la lleva en los dos lados o en
+    ninguno. ``None`` ⇒ la caja al 0%, como todo lo publicado."""
     precio_dia = dict(curva)
     fechas = [d for d, _ in curva]
     mejor: tuple[float | None, list[tuple[str, float]] | None] = (None, None)
     for w in GRILLA_CAJA:
-        mezcla = mezcla_constante(fechas, precio_dia, w, costo=costo, capital=capital)
+        mezcla = mezcla_constante(fechas, precio_dia, w, costo=costo, capital=capital, tasa_caja=tasa_caja)
         if max_drawdown(mezcla) <= dd_objetivo + 1e-12:
             mejor = (w, mezcla)
     return mejor

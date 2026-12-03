@@ -6,6 +6,13 @@ constante calibrada en una mitad de la muestra para que caiga lo mismo que el es
 dos tramos el IC del ΔSharpe cruza el cero. Por el pre-registro, el escalado sigue siendo una
 **preferencia de riesgo**, como lo dejó la 124, y no se toca nada. El factor lo decide Chapa.
 
+> **Con la caja cobrando (tarea 487, 2026-12-03, descriptivo).** Esto es con la caja al 0%, como el
+> pre-registro y la cuenta paper. Con la tasa de las letras (`^IRX`) en los dos lados, la lectura
+> sigue en *DEPENDE DEL TRAMO*. Pero en el tramo A (2021-08 → 2026-07, tasas de 3,63% de media) la
+> caja compra la misma caída con más Sharpe **fuera del ruido**: ΔSharpe −0,258, IC [−0,484, −0,069].
+> La frase de abajo *«en los dos tramos el IC del ΔSharpe cruza el cero»* vale con la caja al 0%
+> (`docs/caja_en_comparaciones_t487_2026-12-03.md` §4).
+
 Pre-registro: `docs/regimen_caja_prereg_t465_2026-11-25.md`, congelado antes del runner. Runner:
 `scripts/run_regimen_caja_t465.py`. La salida completa queda local (`docs/_t465_run.*`, fuera de git) y
 se rehace con el comando del runner.

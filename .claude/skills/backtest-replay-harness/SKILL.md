@@ -76,9 +76,13 @@ Los harness **no leen `paper_accounts`** (y está bien: un backtest de 10 años 
    constante) penaliza al que tiene más. La opción existe, apagada por defecto:
    `simulate_portfolio(tasa_caja=tasa_del_cache())` y `mezcla_constante(..., tasa_caja=...)`
    (`analysis/interes_de_caja.py`: `^IRX`, base 360, piso en 0; el frame lo baja el job diario de la
-   app), **en los dos lados o en ninguno**, y `announce(interes_caja=True)`. El runner de la 456 la
-   trae como `--interes-caja`. Ahí, al costo del harness, la ventaja del pasivo pasa de +6,40 a
-   +7,22 pp OOS, y el gate sigue NO DECIDIBLE (`docs/interes_de_caja_t470_2026-12-03.md`).
+   app), **en los dos lados o en ninguno**, y `announce(interes_caja=True)`. La traen como
+   `--interes-caja` los runners de la 456, la 468 y la 465 (`caja_hasta_la_caida` de la 464 recibe
+   `tasa_caja`). Con la opción, los brazos que cobran van al cache con otro tag, y los sanity contra
+   anclas publicadas se miden sobre los brazos **sin** tasa. Al costo del vivo no da vuelta ningún
+   signo, pero la caja constante le saca 0,09 de Sharpe al escalado, y en el tramo A de la 465 eso
+   sale del ruido (`docs/interes_de_caja_t470_2026-12-03.md`,
+   `docs/caja_en_comparaciones_t487_2026-12-03.md`). La 473 y la 457 todavía no la traen (la 488).
 
 ### Una corrida por `--cache-dir` — ya lo impone el código (T59)
 
