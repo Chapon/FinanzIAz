@@ -27,6 +27,11 @@ el volcado y el *«trabada»* van por el despierto; la diferencia es la suspensi
 propia línea de log. Fuera de Windows ``time.monotonic`` ya no cuenta la suspensión, y queda lo de
 antes, con ``suspension_s`` de respaldo.
 
+**Cada volcado en su línea (tarea 490).** El archivo se abre en modo agregar, y si quedó cortado a
+mitad de línea —el volcado de faulthandler del 2026-10-21 terminó en *«  File »*— lo primero que
+escribe el vigía va precedido de un salto: el del 2026-12-01 quedó pegado a esa línea y un
+``grep "^Timeout"`` no lo veía.
+
 **Por qué no ``faulthandler`` (tarea 380).** Hasta la 380 el volcado era
 ``faulthandler.dump_traceback_later``: su hilo de C recorre los frames de los otros hilos **sin
 el GIL** y sin frenarlos, y CPython lo documenta como inseguro con hilos corriendo. El
@@ -47,6 +52,7 @@ Fail-open: si algo del vigía falla, la app sigue igual.
 
 from __future__ import annotations
 
+import os
 import sys
 import threading
 import time
@@ -127,6 +133,23 @@ def describir_atraso(
     )
 
 
+def termina_a_mitad_de_linea(archivo: Path) -> bool:
+    """¿El archivo existe, no está vacío y su último byte no es un salto de línea? (tarea 490)
+
+    El volcado de faulthandler del 2026-10-21 se cortó a mitad de línea, y el del 2026-12-01 quedó
+    pegado a ella (*«  File Timeout (5 s sin latir)!»*): un ``grep "^Timeout"`` no lo veía.
+    """
+    try:
+        with open(archivo, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            if f.tell() == 0:
+                return False
+            f.seek(-1, os.SEEK_END)
+            return f.read(1) != b"\n"
+    except OSError:
+        return False
+
+
 def volcar_hilos(id_gui: int, *, excluir: int | None = None) -> str:
     """El stack de todos los hilos, el de la GUI primero, en el formato de ``faulthandler``.
 
@@ -168,6 +191,7 @@ class VigiaDeLaInterfaz(QObject):
             reloj_despierto = elegir_reloj_despierto() if reloj is time.monotonic else reloj
         self._reloj_despierto = reloj_despierto
         self._fh = None
+        self._falta_salto = False  # el archivo terminaba a mitad de línea (tarea 490)
         self._ultimo = reloj()
         self._ultimo_despierto = reloj_despierto()
         self._volcado = False  # ya se volcó el stack de la traba en curso
@@ -182,6 +206,7 @@ class VigiaDeLaInterfaz(QObject):
     def iniciar(self) -> bool:
         try:
             self._archivo.parent.mkdir(parents=True, exist_ok=True)
+            self._falta_salto = termina_a_mitad_de_linea(self._archivo)
             self._fh = open(self._archivo, "a", encoding="utf-8")  # noqa: SIM115
             self._id_gui = threading.get_ident()
             self._ultimo = self._reloj()
@@ -221,9 +246,18 @@ class VigiaDeLaInterfaz(QObject):
             trabada = self._reloj_despierto() - self._ultimo_despierto >= self._umbral_s
             if trabada and not self._volcado and self._fh is not None:
                 self._volcado = True
-                self._fh.write(f"Timeout ({self._umbral_s:g} s sin latir)!\n")
+                self._escribir(f"Timeout ({self._umbral_s:g} s sin latir)!\n")
                 self._fh.write(volcar_hilos(self._id_gui, excluir=threading.get_ident()))
                 self._fh.flush()
+
+    def _escribir(self, texto: str) -> None:
+        """Escribe ``texto`` en una línea propia: si el archivo quedó a mitad de línea (un volcado
+        anterior cortado), antes va un salto, una sola vez, porque todo lo que escribe el vigía
+        termina en salto (tarea 490). Se llama con el lock tomado."""
+        if self._falta_salto:
+            self._fh.write("\n")
+            self._falta_salto = False
+        self._fh.write(texto)
 
     def latir(self) -> None:
         try:
@@ -237,7 +271,7 @@ class VigiaDeLaInterfaz(QObject):
                 if texto is not None:
                     log.warning("Vigía: %s", texto)
                     if atraso >= self._umbral_s and self._fh is not None:
-                        self._fh.write(f"^^^ {datetime.now():%Y-%m-%d %H:%M:%S} — {texto}\n\n")
+                        self._escribir(f"^^^ {datetime.now():%Y-%m-%d %H:%M:%S} — {texto}\n\n")
                         self._fh.flush()
         except Exception:
             log.exception("Vigía de la interfaz: falló un latido (la app sigue igual)")
