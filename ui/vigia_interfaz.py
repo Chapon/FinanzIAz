@@ -16,6 +16,17 @@ Cómo funciona:
   archivo, con la hora, para cruzarlo con el log. Un atraso de más de ``suspension_s`` se rotula
   como probable suspensión del equipo, no como congelamiento.
 
+**La suspensión se mide, no se adivina por la duración (tarea 489).** En Windows,
+``time.monotonic`` es ``GetTickCount64()``, que **sigue contando** mientras el equipo está
+suspendido. El 2026-12-01 a las 23:31 el equipo se suspendió ~72 s (registro de eventos de
+Windows); al volver, el hilo del vigía vio el latido viejo y volcó antes de que la GUI procesara un
+evento: un *«trabada 74.5 s»* con el stack de una GUI ociosa (``app.exec()``), que casi cierra la
+381 con un diagnóstico falso. Ahora hay dos relojes: ``reloj`` (el total) y ``reloj_despierto``,
+que en Windows es ``QueryUnbiasedInterruptTime`` y **no cuenta** el tiempo suspendido. La traba,
+el volcado y el *«trabada»* van por el despierto; la diferencia es la suspensión, que queda en su
+propia línea de log. Fuera de Windows ``time.monotonic`` ya no cuenta la suspensión, y queda lo de
+antes, con ``suspension_s`` de respaldo.
+
 **Por qué no ``faulthandler`` (tarea 380).** Hasta la 380 el volcado era
 ``faulthandler.dump_traceback_later``: su hilo de C recorre los frames de los otros hilos **sin
 el GIL** y sin frenarlos, y CPython lo documenta como inseguro con hilos corriendo. El
@@ -56,19 +67,57 @@ SUSPENSION_S = 120.0  # más que esto, sin stack de por medio, es el equipo susp
 LATIDO_MS = 500
 
 
+def elegir_reloj_despierto(plataforma: str = sys.platform) -> Callable[[], float]:
+    """Un reloj en segundos que **no cuenta** el tiempo con el equipo suspendido (tarea 489).
+
+    En Windows, ``QueryUnbiasedInterruptTime`` (kernel32, en unidades de 100 ns): ``time.monotonic``
+    es ``GetTickCount64()`` y sí lo cuenta. En el resto, ``time.monotonic``, que ya no lo cuenta.
+    Si el de Windows no está, ``time.monotonic`` (fail-open: queda el respaldo de ``suspension_s``).
+    """
+    if plataforma == "win32":
+        try:
+            import ctypes
+
+            consultar = ctypes.windll.kernel32.QueryUnbiasedInterruptTime  # type: ignore[attr-defined]
+
+            def despierto() -> float:
+                valor = ctypes.c_ulonglong()
+                if not consultar(ctypes.byref(valor)):
+                    raise OSError("QueryUnbiasedInterruptTime falló")
+                return valor.value / 1e7
+
+            despierto()
+            return despierto
+        except Exception:
+            log.warning("Vigía: sin QueryUnbiasedInterruptTime; una suspensión corta puede leerse como traba")
+    return time.monotonic
+
+
 def describir_atraso(
     atraso_s: float,
     *,
     umbral_s: float = UMBRAL_S,
     aviso_s: float = AVISO_S,
     suspension_s: float = SUSPENSION_S,
+    dormido_s: float = 0.0,
 ) -> str | None:
     """Texto para el log de un atraso del hilo de la GUI, o ``None`` si no merece aviso. Pura.
+
+    ``atraso_s`` es el tiempo **despierto** sin latir, y ``dormido_s`` el que el equipo estuvo
+    suspendido en el medio (tarea 489), medido como la diferencia entre los dos relojes.
 
     El aviso nunca es más exigente que el volcado: todo atraso que dejó un stack en el archivo
     lleva su línea de hora y duración (con ``aviso_s`` fijo sobre un umbral menor, el stack
     quedaba sin la hora que permite cruzarlo con el log).
     """
+    if dormido_s >= aviso_s:
+        suspendido = f"el equipo estuvo suspendido {dormido_s:.0f} s (medido)"
+        if atraso_s < umbral_s:
+            return f"la interfaz no latió durante {atraso_s + dormido_s:.0f} s: {suspendido}"
+        return (
+            f"la interfaz estuvo trabada {atraso_s:.1f} s despierta (stack en congelamientos.log si pasó "
+            f"de {umbral_s:g} s), y además {suspendido}"
+        )
     if atraso_s < min(aviso_s, umbral_s):
         return None
     if atraso_s >= suspension_s:
@@ -106,14 +155,21 @@ class VigiaDeLaInterfaz(QObject):
         umbral_s: float = UMBRAL_S,
         latido_ms: int = LATIDO_MS,
         reloj: Callable[[], float] = time.monotonic,
+        reloj_despierto: Callable[[], float] | None = None,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
         self._archivo = Path(archivo)
         self._umbral_s = umbral_s
         self._reloj = reloj
+        # Tarea 489: la traba se mide con el reloj que no cuenta la suspensión. Con un ``reloj``
+        # inyectado y sin el otro, los dos son el mismo (mezclar uno falso con uno real no mide nada).
+        if reloj_despierto is None:
+            reloj_despierto = elegir_reloj_despierto() if reloj is time.monotonic else reloj
+        self._reloj_despierto = reloj_despierto
         self._fh = None
         self._ultimo = reloj()
+        self._ultimo_despierto = reloj_despierto()
         self._volcado = False  # ya se volcó el stack de la traba en curso
         self._lock = threading.Lock()
         self._parar = threading.Event()
@@ -129,6 +185,7 @@ class VigiaDeLaInterfaz(QObject):
             self._fh = open(self._archivo, "a", encoding="utf-8")  # noqa: SIM115
             self._id_gui = threading.get_ident()
             self._ultimo = self._reloj()
+            self._ultimo_despierto = self._reloj_despierto()
             self._parar.clear()
             self._hilo = threading.Thread(target=self._vigilar, name="vigia-interfaz", daemon=True)
             self._hilo.start()
@@ -153,24 +210,30 @@ class VigiaDeLaInterfaz(QObject):
         paso = min(self._umbral_s / 10, 0.5)
         while not self._parar.wait(paso):
             try:
-                with self._lock:
-                    trabada = self._reloj() - self._ultimo >= self._umbral_s
-                    if trabada and not self._volcado and self._fh is not None:
-                        self._volcado = True
-                        self._fh.write(f"Timeout ({self._umbral_s:g} s sin latir)!\n")
-                        self._fh.write(volcar_hilos(self._id_gui, excluir=threading.get_ident()))
-                        self._fh.flush()
+                self._revisar()
             except Exception:
                 log.exception("Vigía de la interfaz: falló un volcado (la app sigue igual)")
+
+    def _revisar(self) -> None:
+        """Una mirada del vigía: si la GUI pasó ``umbral_s`` **despierta** sin latir, vuelca.
+        Con el reloj total, una suspensión corta se volcaba como traba (tarea 489)."""
+        with self._lock:
+            trabada = self._reloj_despierto() - self._ultimo_despierto >= self._umbral_s
+            if trabada and not self._volcado and self._fh is not None:
+                self._volcado = True
+                self._fh.write(f"Timeout ({self._umbral_s:g} s sin latir)!\n")
+                self._fh.write(volcar_hilos(self._id_gui, excluir=threading.get_ident()))
+                self._fh.flush()
 
     def latir(self) -> None:
         try:
             with self._lock:
-                ahora = self._reloj()
-                atraso = ahora - self._ultimo
-                self._ultimo = ahora
+                ahora, ahora_despierto = self._reloj(), self._reloj_despierto()
+                total = ahora - self._ultimo
+                atraso = ahora_despierto - self._ultimo_despierto
+                self._ultimo, self._ultimo_despierto = ahora, ahora_despierto
                 self._volcado = False
-                texto = describir_atraso(atraso, umbral_s=self._umbral_s)
+                texto = describir_atraso(atraso, umbral_s=self._umbral_s, dormido_s=max(0.0, total - atraso))
                 if texto is not None:
                     log.warning("Vigía: %s", texto)
                     if atraso >= self._umbral_s and self._fh is not None:
