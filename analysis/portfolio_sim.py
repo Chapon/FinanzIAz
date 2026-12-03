@@ -30,6 +30,7 @@ Qué modela
 Qué NO modela
 -------------
   * Márgenes, apalancamiento, dividendos.
+  * Interés sobre la caja, salvo con ``tasa_caja`` (tarea 470): la cuenta paper tampoco lo cobra.
 
 Extensiones de la Tarea 9 (declaradas en su pre-registro §7 antes de escribirlas)
 --------------------------------------------------------------------------------
@@ -70,6 +71,7 @@ from analysis.harness_config import (
     LIVE_WHIPSAW_LOOKBACK_DAYS,
     LIVE_WHIPSAW_MIN_LOSS_PCT,
 )
+from analysis.interes_de_caja import TasaDeCaja
 from analysis.scaleout_replay import CostModel, ScaleOutParams, SenalFilter, StopFilter, replay_cycle
 
 # entry_filter(ticker, date_iso10) -> factor de tamaño en [0, 1].
@@ -168,6 +170,10 @@ class PortfolioResult:
     # Tarea 471 — con ``lugar_del_bloqueado``: picks que frenó un gate o el filtro, y cuyo lugar
     # se perdió ese día en vez de pasar al siguiente candidato (como en vivo).
     n_lugar_perdido: int = 0
+    # Tarea 470 — con ``tasa_caja``: el interés que cobró la caja hasta el último día de la curva
+    # (está adentro de ``final_equity`` y de la curva). Default de clase: los pickles viejos de
+    # ``SimCache`` no lo traen y leen 0.
+    interes_caja: float = 0.0
 
     @property
     def total_return_pts(self) -> float:
@@ -218,6 +224,7 @@ def simulate_portfolio(
     tajada_del_dia: bool = False,
     vol_overlay: VolOverlay | None = None,
     lugar_del_bloqueado: bool = False,
+    tasa_caja: TasaDeCaja | None = None,
 ) -> PortfolioResult:
     """Corre la cartera sobre ``entries`` (ordenadas cronológicamente).
 
@@ -324,6 +331,15 @@ def simulate_portfolio(
     ``False`` (el default, el de todo lo publicado), el lugar pasa al siguiente. Sin ningún
     pick frenado, los dos dan lo mismo. No se combina con ``vol_overlay``, cuya previsión de
     compras replica la regla de ``False``.
+
+    ``tasa_caja`` (**Tarea 470**) ⇒ la caja cobra interés, como en un broker y no como en la
+    cuenta paper, que la deja al 0%. Las convenciones son las de ``analysis.interes_de_caja``
+    (``^IRX``, base 360, piso en 0, una caja negativa no cobra): el saldo al cierre de cada día
+    rinde los días calendario hasta el próximo movimiento —una salida acredita su producido el día
+    de la salida, como en la curva— y lo cobrado se **acredita** a la caja, así que compone y
+    agranda las compras siguientes. La curva y ``final_equity`` llevan el interés hasta el último
+    día de la curva (``interes_caja``), y siguen coincidiendo. Para comparar, va en **los dos
+    lados**. ``None`` (el default) ⇒ idéntico bit a bit a no tenerlo.
     """
     if lugar_del_bloqueado and vol_overlay is not None:
         raise ValueError("lugar_del_bloqueado no se combina con vol_overlay (tarea 471)")
@@ -356,6 +372,27 @@ def simulate_portfolio(
     if vol_overlay is not None:
         res.overlay_por_dia = {}
 
+    # Tarea 470 — sólo con ``tasa_caja``: hasta qué día (excluido) ya cobró la caja, y los tramos
+    # de saldo constante ``(desde, hasta, saldo, interés)`` con que se arma la curva.
+    devengado_hasta: str | None = None
+    tramos_caja: list[tuple[str, str, float, float]] = []
+
+    def _devengar(hasta: str) -> None:
+        """Acredita a la caja el interés de los días ``[devengado_hasta, hasta)`` (tarea 470)."""
+        nonlocal cash, devengado_hasta
+        if tasa_caja is None:
+            return
+        if devengado_hasta is None:
+            devengado_hasta = hasta
+            return
+        if hasta <= devengado_hasta:
+            return
+        saldo = max(cash, 0.0)
+        interes = saldo * tasa_caja.factor(devengado_hasta, hasta)
+        tramos_caja.append((devengado_hasta, hasta, saldo, interes))
+        cash += interes
+        devengado_hasta = hasta
+
     def _ord(date_iso10: str) -> int:
         """iso10 → día ordinal, cacheado (se llama millones de veces)."""
         o = _ord_cache.get(date_iso10)
@@ -369,15 +406,25 @@ def simulate_portfolio(
         nonlocal cash
         still: list[tuple[str, float, str, float]] = []
         closing: list[tuple[str, str, float]] = []
+        cobros: list[tuple[str, float]] = []  # tarea 470: con tasa, se acreditan en orden de salida
         for exit_date, proceeds, tk, ec in open_positions:
             if exit_date < date_iso10:
-                cash += proceeds
+                if tasa_caja is None:
+                    cash += proceeds
+                else:
+                    cobros.append((exit_date, proceeds))
                 realized_by_date[exit_date] = realized_by_date.get(exit_date, 0.0) + proceeds
                 if live_gates:
                     closing.append((exit_date, tk, (proceeds / ec - 1.0) if ec > 0 else 0.0))
             else:
                 still.append((exit_date, proceeds, tk, ec))
         open_positions[:] = still
+        # Tarea 470: la caja cobra hasta cada salida con el saldo de antes, y desde ahí con el
+        # producido adentro; después, hasta ``date_iso10``. Sin tasa, ``_devengar`` no hace nada.
+        for exit_date, proceeds in sorted(cobros, key=lambda c: c[0]):
+            _devengar(exit_date)
+            cash += proceeds
+        _devengar(date_iso10)
         # ``open_positions`` está en orden de APERTURA, no de salida. Con
         # ``allow_reentry_while_open=True`` un ticker puede tener dos ciclos abiertos
         # que cierran fuera de ese orden, y los dos gates leen el historial con
@@ -702,12 +749,24 @@ def simulate_portfolio(
             res.n_overlay_desalineado += 1
 
     # cerrar todo lo que quede
-    for _, proceeds, _tk, _ec in open_positions:
-        cash += proceeds
+    if tasa_caja is None:
+        for _, proceeds, _tk, _ec in open_positions:
+            cash += proceeds
+    else:
+        for exit_date, proceeds, _tk, _ec in sorted(open_positions, key=lambda p: p[0]):
+            _devengar(exit_date)
+            cash += proceeds
     open_positions.clear()
 
     res.final_equity = cash
     res.equity_curve = _build_equity_curve(res.trades, initial_capital, bars_by)
+    if tasa_caja is not None and res.equity_curve:
+        # Tarea 470: la curva lleva el interés cobrado hasta cada día; la equity final, el de su
+        # último día. Lo devengado después (días sin trades al final de la muestra) no entra.
+        cobrado = _interes_hasta(tramos_caja, [d for d, _ in res.equity_curve], tasa_caja)
+        res.equity_curve = [(d, v + cobrado[d]) for d, v in res.equity_curve]
+        res.interes_caja = cobrado[res.equity_curve[-1][0]]
+        res.final_equity = cash - (sum(t[3] for t in tramos_caja) - res.interes_caja)
     res._days_invested, res._days_invested_total = _exposure(res.trades, res.equity_curve)
     # Tarea 118 — el rechazo por CASH era el único camino mudo que quedaba.
     #
@@ -729,6 +788,28 @@ def simulate_portfolio(
             file=sys.stderr,
         )
     return res
+
+
+def _interes_hasta(
+    tramos: list[tuple[str, str, float, float]], fechas: list[str], tasa: TasaDeCaja
+) -> dict[str, float]:
+    """Tarea 470 — el interés cobrado por la caja en los días anteriores a cada fecha.
+
+    ``tramos`` son ``(desde, hasta, saldo, interés)`` contiguos y en orden, como los deja
+    ``_devengar``; ``fechas``, ascendentes. Un tramo que contiene a la fecha cuenta hasta ella,
+    con su saldo: el saldo de un tramo ya trae lo cobrado antes, así que compone igual que la caja.
+    """
+    out: dict[str, float] = {}
+    j, acum = 0, 0.0
+    for d in fechas:
+        while j < len(tramos) and tramos[j][1] <= d:
+            acum += tramos[j][3]
+            j += 1
+        parcial = 0.0
+        if j < len(tramos) and tramos[j][0] < d:
+            parcial = tramos[j][2] * tasa.factor(tramos[j][0], d)
+        out[d] = acum + parcial
+    return out
 
 
 def _build_equity_curve(

@@ -252,6 +252,10 @@ class HomeTab(QWidget):
         self._ref_dia = None
         self._ref_calculando: set[int] = set()
         self._costo: dict[int, dict | None] = {}  # lo que le costó operar (tarea 386), leído al tildarla
+        # Lo que habría cobrado su caja en letras (tarea 470): la frase, por cuenta, y la tasa del
+        # cache, leída una vez por carga. Display: no se acredita en la cuenta.
+        self._interes: dict[int, str] = {}
+        self._tasa_caja: tuple | None = None  # (TasaDeCaja | None,), leída al primer uso
         self._cuentas_paper: dict[int, tuple[str, float]] = {}  # id → (nombre, capital inicial)
         self.cuenta_checks: dict[int | None, QCheckBox] = {}  # None = la cartera real (tarea 360)
         self._build_ui()
@@ -447,6 +451,8 @@ class HomeTab(QWidget):
             self._ref.clear()
             self._ref_dia = hoy
         self._costo.clear()
+        self._interes.clear()
+        self._tasa_caja = None
         self._cuentas_paper = {}
         cuentas = [(None, cartera)]
         try:
@@ -706,6 +712,53 @@ class HomeTab(QWidget):
             f"rotó {c['rotacion']:.1f} veces el capital{tenencia}."
         )
 
+    def _nota_interes(self, account_id: int) -> str:
+        """Lo que la caja habría cobrado en letras a 13 semanas (tarea 470). No se acredita.
+
+        La tasa sale del cache (``^IRX``, la baja el job diario del frame largo): Home no sale a
+        la red. Sin tasa, o con una vieja, se dice; no se calla.
+        """
+        if account_id in self._interes:
+            return self._interes[account_id]
+        from analysis.interes_de_caja import TICKER_TASA, SinTasa, interes_de_la_caja, tasa_del_cache
+
+        if self._tasa_caja is None:
+            try:
+                self._tasa_caja = (tasa_del_cache(),)
+            except Exception:
+                log.exception("Home: no se pudo leer la tasa de la caja (%s) del cache", TICKER_TASA)
+                self._tasa_caja = (None,)
+        tasa = self._tasa_caja[0]
+        serie = self._equity_paper(account_id)
+        nota = ""
+        if tasa is None:
+            nota = (
+                f"Sin la tasa de las letras ({TICKER_TASA}) en el cache: lo que habría cobrado la caja "
+                "aparece cuando la baje el job diario."
+            )
+        else:
+            try:
+                r = interes_de_la_caja([(d, caja) for d, caja, _p, _eq in serie], tasa)
+            except SinTasa:
+                r = None
+                nota = (
+                    f"La tasa de las letras ({TICKER_TASA}) del cache termina el {tasa.hasta:%d/%m}: lo "
+                    "que habría cobrado la caja aparece cuando se actualice."
+                )
+            except Exception:
+                log.exception(
+                    "Home: no se pudo calcular el interés de la caja de la cuenta paper %s", account_id
+                )
+                r = None
+            if r is not None:
+                nota = (
+                    f"En letras a 13 semanas ({TICKER_TASA}), la caja habría cobrado ${r.interes:,.2f} desde "
+                    f"el {r.desde:%d/%m} (caja media ${r.caja_media:,.0f}, tasa media {r.tasa_media:.2f}%): "
+                    "no se acredita a la cuenta, y un broker paga algo menos que la letra."
+                )
+        self._interes[account_id] = nota
+        return nota
+
     def _con_referencia(self, account_id: int, vista: str, linea: tuple, ylabel: str) -> bool:
         """Dibuja la cuenta junto a su referencia (tarea 377). ``False`` si no hay referencia."""
         ref = self._serie_referencia(account_id, vista)
@@ -790,9 +843,9 @@ class HomeTab(QWidget):
                     [SimpleNamespace(snapshot_at=d, total_equity=eq) for d, *_, eq in serie],
                     ylabel="Valor de la cuenta ($)",
                 )
-        nota = self._nota_costo(account_id)
-        if nota:
-            self.hero_sub.setText(f"{self.hero_sub.text()} {nota}")
+        for nota in (self._nota_costo(account_id), self._nota_interes(account_id)):
+            if nota:
+                self.hero_sub.setText(f"{self.hero_sub.text()} {nota}")
 
     def _serie_de(self, clave: int | None, vista: str) -> tuple[str, list, list[float]] | None:
         """La línea de una cuenta cuando hay varias tildadas (tarea 360): (rótulo, fechas, valores)."""

@@ -2425,6 +2425,9 @@ class HarnessConfig:
     # Default ``False``: ``simulate_portfolio`` sin ``rank_score`` los procesa en orden alfabético, que
     # es lo que corrió todo lo publicado.
     orden_del_vivo: bool = False
+    # Tarea 470 — ¿la caja cobra interés (``simulate_portfolio(tasa_caja=...)``)? Default ``False``:
+    # es lo que corre todo lo publicado y lo que hace la cuenta paper, que la deja al 0%.
+    interes_caja: bool = False
 
     # Espaciado de las entradas, en ruedas por ticker (Tarea 119). ``None`` ⇒ el
     # runner no lo declaró y el banner lo dice; los que arman con ``buy_entries``
@@ -2583,6 +2586,18 @@ TAJADA_SECUENCIAL_DESC = (
     "tickers, salida viva, al costo del harness, la 464) 193 de las 456 compras escaladas no son la "
     "primera de su día, y el precio del escalado pasa de −1.46pp a −2.38pp de CAGR. Se corrige con "
     "`simulate_portfolio(tajada_del_dia=True)` y `announce(tajada_del_dia=True)`"
+)
+
+
+# Tarea 470 — sólo con `interes_caja`: por defecto el harness deja la caja al 0%, igual que el vivo.
+INTERES_CAJA_DESC = (
+    "La caja COBRA interés en el harness y en la cuenta paper no (tarea 470): con "
+    "`simulate_portfolio(tasa_caja=...)` el saldo de cada día rinde la tasa de las letras a 13 "
+    "semanas (`^IRX`, base 360, piso en 0) y se acredita, así que compone y agranda las compras "
+    "siguientes. Es lo que haría un broker, y es el techo: un broker paga algo menos que la letra. "
+    "El motor vivo deja la caja al 0%, así que un CAGR absoluto con la opción no es comparable con "
+    "la cuenta; una diferencia entre brazos sí, si los dos lados la llevan (el lado pasivo, con "
+    "`mezcla_constante(tasa_caja=...)`)"
 )
 
 
@@ -2844,6 +2859,9 @@ def deviations_keyed(cfg: HarnessConfig) -> list[Deviation]:
     # Tarea 473 — sólo en un harness con cartera: sin slots no hay competencia por el lugar.
     if not cfg.per_trade and not cfg.orden_del_vivo:
         _add("orden_del_dia", ORDEN_DEL_DIA_DESC)
+    # Tarea 470 — sólo con la opción prendida: sin ella el harness deja la caja al 0%, como el vivo.
+    if cfg.interes_caja and not cfg.per_trade:
+        _add("interes_caja", INTERES_CAJA_DESC)
     # Tarea 471 — sólo hay pick frenado si el runner modela algún gate de compra.
     if (cfg.live_gates or cfg.models_earnings_blackout) and not cfg.models_lugar_del_bloqueado:
         _add("lugar_del_bloqueado", LUGAR_DEL_BLOQUEADO_DESC)
@@ -2970,6 +2988,7 @@ def announce(
     costo_por_lado: float = HARNESS_DEFAULT_COST_PER_SIDE,
     models_lugar_del_bloqueado: bool = False,
     orden_del_vivo: bool = False,
+    interes_caja: bool = False,
     entry_spacing: int | None = None,
     file: TextIO | None = None,
 ) -> HarnessConfig:
@@ -2988,6 +3007,7 @@ def announce(
         costo_por_lado=costo_por_lado,
         models_lugar_del_bloqueado=models_lugar_del_bloqueado,
         orden_del_vivo=orden_del_vivo,
+        interes_caja=interes_caja,
         max_positions=max_positions,
         universe_file=universe_file,
         n_tickers=n_tickers,

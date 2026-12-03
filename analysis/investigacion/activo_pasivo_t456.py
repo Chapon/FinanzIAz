@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from analysis.exit_replay import max_drawdown
+from analysis.interes_de_caja import TasaDeCaja
 from analysis.investigacion.exit_policy_t170 import (
     BOOT_BLOCK,
     BOOT_RESAMPLES,
@@ -81,7 +82,13 @@ def serie_en_calendario(fechas: list[str], cierres: dict[str, float]) -> dict[st
 
 
 def mezcla_constante(
-    fechas: list[str], precio: dict[str, float], w: float, *, costo: float, capital: float
+    fechas: list[str],
+    precio: dict[str, float],
+    w: float,
+    *,
+    costo: float,
+    capital: float,
+    tasa_caja: TasaDeCaja | None = None,
 ) -> list[tuple[str, float]]:
     """Valor diario de ``w`` en el activo y ``1 − w`` en caja al 0%, rebalanceado el primer día
     hábil de cada mes (y el primero de la serie, que es la compra inicial).
@@ -89,12 +96,21 @@ def mezcla_constante(
     En cada rebalanceo se paga ``costo`` (comisión + slippage de ``CostModel``) sobre lo operado,
     y el objetivo se recalcula una vez sobre el valor neto del costo, así que con ``w = 1`` la
     caja nunca queda negativa. Pura: no lee nada de afuera.
+
+    ``tasa_caja`` (tarea 470) ⇒ la caja cobra interés con las convenciones de
+    ``analysis.interes_de_caja``: la del cierre de un día rinde los días calendario hasta la fecha
+    siguiente, y se acredita. Es la del lado activo (``simulate_portfolio(tasa_caja=...)``): una
+    comparación la lleva en los dos lados o en ninguno. ``None`` ⇒ idéntico a no tenerla.
     """
     if not 0.0 <= w <= 1.0:
         raise ValueError(f"w fuera de [0, 1]: {w}")
     out: list[tuple[str, float]] = []
     acciones, caja, mes = 0.0, float(capital), None
+    anterior: str | None = None
     for d in fechas:
+        if tasa_caja is not None and anterior is not None:
+            caja += max(caja, 0.0) * tasa_caja.factor(anterior, d)
+        anterior = d
         p = precio[d]
         valor = acciones * p + caja
         if d[:7] != mes:
@@ -117,16 +133,19 @@ def w_por_regla(
     costo: float,
     capital: float,
     grilla: tuple[float, ...] = GRILLA_W,
+    tasa_caja: TasaDeCaja | None = None,
 ) -> float | None:
     """La ``w`` **más alta** de la grilla cuya caída máxima en el tramo de calibración no supera
     ``dd_objetivo`` (la del vivo en ese mismo tramo). ``None`` si ninguna cumple (§5.5).
 
     No supone que la caída crezca con ``w``: recorre la grilla entera y se queda con la mayor
-    que cumple.
+    que cumple. ``tasa_caja`` (tarea 470) se le pasa a ``mezcla_constante``.
     """
     mejor: float | None = None
     for w in grilla:
-        curva = mezcla_constante(fechas_calibracion, precio, w, costo=costo, capital=capital)
+        curva = mezcla_constante(
+            fechas_calibracion, precio, w, costo=costo, capital=capital, tasa_caja=tasa_caja
+        )
         if max_drawdown(curva) <= dd_objetivo + 1e-12:
             mejor = w if mejor is None else max(mejor, w)
     return mejor

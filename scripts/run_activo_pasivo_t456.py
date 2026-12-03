@@ -53,6 +53,7 @@ from analysis.harness_config import (
     parse_universe_file,
     universe_fingerprint,
 )
+from analysis.interes_de_caja import BASE_DIAS, TICKER_TASA, tasa_del_cache
 
 # Lo que este runner le presta a otros vive en analysis/investigacion/ (tarea 462);
 # se re-exporta para que ``from scripts.run_activo_pasivo_t456 import ...`` siga andando.
@@ -161,22 +162,33 @@ def control_pasivo(fechas: list[str], precio: dict[str, float], capital: float) 
     return {"err_w1": err, "err_w0": plano, "OK": bool(err <= CONTROL_TOL and plano <= CONTROL_TOL)}
 
 
-def tags_de_corrida(run_tag: str, tajada_del_dia: bool) -> tuple[str, str]:
+def tags_de_corrida(run_tag: str, tajada_del_dia: bool, interes_caja: bool = False) -> tuple[str, str]:
     """Los tags del cache de los dos brazos: ``(vivo_sin_regimen, vivo)``.
 
     Tarea 466. Sin la tajada por día son **los publicados**, así la 456 sigue reproduciendo
     desde su cache. Con ella **tienen que cambiar**: si no, la re-lectura leería del cache los
-    brazos secuenciales y los publicaría como corregidos sin que nada lo acuse.
+    brazos secuenciales y los publicaría como corregidos sin que nada lo acuse. Lo mismo con el
+    interés de la caja (tarea 470).
     """
-    sufijo = "|tajada" if tajada_del_dia else ""
+    sufijo = ("|tajada" if tajada_del_dia else "") + ("|interes" if interes_caja else "")
     return (
         f"t456|{VIVO_SIN_REGIMEN}|{run_tag}{sufijo}",
         f"t456|{VIVO}|f{LIVE_REGIME_SCALE_FACTOR}|{run_tag}{sufijo}",
     )
 
 
-def evaluar_sanity(sum_sin: dict, sum_vivo: dict, control: dict, escalada: float, w: float | None) -> dict:
-    repro = reproduce_t170(sum_sin)
+def evaluar_sanity(
+    sum_sin: dict,
+    sum_vivo: dict,
+    control: dict,
+    escalada: float,
+    w: float | None,
+    sum_repro: dict | None = None,
+) -> dict:
+    """Los cinco sanity del §5. ``sum_repro`` es el brazo con que se mide el 1 (la T170): por
+    defecto ``sum_sin``; con el interés de la caja, el mismo brazo **sin** tasa (tarea 470),
+    porque la T170 no la cobra y el sanity es de la maquinaria."""
+    repro = reproduce_t170(sum_sin if sum_repro is None else sum_repro)
     s = {
         "repro_t170": repro,
         "control_pasivo": control,
@@ -298,6 +310,12 @@ def main(argv: list[str] | None = None) -> int:
         help="tarea 466: las compras escaladas del día reciben la misma tajada, como en vivo "
         "(la re-lectura; sin la opción, el sizing secuencial con que se publicó la 456)",
     )
+    p.add_argument(
+        "--interes-caja",
+        action="store_true",
+        help=f"tarea 470: la caja cobra la tasa de las letras ({TICKER_TASA}, base {BASE_DIAS}) en los "
+        "DOS lados, el vivo y el pasivo (sin la opción, al 0%%, como la cuenta paper y lo publicado)",
+    )
     args = p.parse_args(argv)
     log = sys.stderr if args.json else sys.stdout
     cache = SimCache(Path(args.cache_dir) if args.cache_dir else None, None)
@@ -339,6 +357,19 @@ def main(argv: list[str] | None = None) -> int:
         print("*** ABORTA — sin SPY__max__1d en el cache ***", file=sys.stderr)
         return 1
 
+    # Tarea 470: la tasa de la caja, del cache (la baja el job diario de la app). La MISMA para
+    # los dos lados: el vivo (`tasa_caja` de `simulate_portfolio`) y el pasivo (`mezcla_constante`).
+    tasa = None
+    if args.interes_caja:
+        tasa = tasa_del_cache()
+        if tasa is None:
+            print(
+                f"*** ABORTA — sin {TICKER_TASA} (max, 1d) en el cache: lo baja el job diario de la app "
+                "(tarea 470), o `refrescar_benchmark_largo` de data/historical_series.py ***",
+                file=sys.stderr,
+            )
+            return 1
+
     window = artifact_window(bars_by)
     announce(
         args.max_positions,
@@ -352,6 +383,7 @@ def main(argv: list[str] | None = None) -> int:
         atr_trail_mult=LIVE_TRAIL_MULT,
         models_regime_scale=True,
         tajada_del_dia=args.tajada_del_dia,
+        interes_caja=args.interes_caja,
         file=log,
     )
     print(
@@ -365,6 +397,8 @@ def main(argv: list[str] | None = None) -> int:
         "so_params": _so_params(T219_BASELINE),
         "tajada_del_dia": args.tajada_del_dia,
     }
+    if tasa is not None:
+        common["tasa_caja"] = tasa
     print(
         "Sizing: "
         + (
@@ -374,9 +408,19 @@ def main(argv: list[str] | None = None) -> int:
         ),
         file=log,
     )
+    print(
+        "Caja: "
+        + (
+            f"COBRA {TICKER_TASA} ({tasa.desde} → {tasa.hasta}, base {BASE_DIAS}, piso 0) en los dos lados "
+            "(tarea 470)"
+            if tasa is not None
+            else "al 0%, como la cuenta paper (el publicado)"
+        ),
+        file=log,
+    )
     run_tag = f"{window}|n{len(bars_by)}|e{len(entries)}|mp{args.max_positions}|cap{args.cap_days}|${args.capital:.2f}"
     filtro = make_entry_filter(build_regime_series(spy_bars), mode="scale", factor=LIVE_REGIME_SCALE_FACTOR)
-    tag_sin, tag_vivo = tags_de_corrida(run_tag, args.tajada_del_dia)
+    tag_sin, tag_vivo = tags_de_corrida(run_tag, args.tajada_del_dia, args.interes_caja)
     print(f"  corriendo {VIVO_SIN_REGIMEN}…", file=log, flush=True)
     res_sin = cache.run(tag_sin, lambda: simulate_portfolio(entries, bars_by, sigs_by, **common))
     print(f"  corriendo {VIVO} (régimen ×{LIVE_REGIME_SCALE_FACTOR})…", file=log, flush=True)
@@ -397,24 +441,34 @@ def main(argv: list[str] | None = None) -> int:
         univ = indice_universo(cal, cierres_univ, costo=costo)
         cal_c = [d for d in cal if d <= CALIBRACION_HASTA]
         dd_obj = max_drawdown(cortar(res.equity_curve, None, CALIBRACION_HASTA))
-        w = w_por_regla(dd_obj, cal_c, spy, costo=costo, capital=args.capital)
-        w_u = w_por_regla(dd_obj, cal_c, univ, costo=costo, capital=args.capital)
+        kw = {"costo": costo, "capital": args.capital, "tasa_caja": tasa}  # tarea 470: el otro lado
+        w = w_por_regla(dd_obj, cal_c, spy, **kw)
+        w_u = w_por_regla(dd_obj, cal_c, univ, **kw)
         return {
             "cal": cal,
             "spy": spy,
             "dd_obj": dd_obj,
             "w": w,
             "w_univ": w_u,
-            "spy_caja": mezcla_constante(cal, spy, w, costo=costo, capital=args.capital) if w else None,
-            "univ_caja": mezcla_constante(cal, univ, w_u, costo=costo, capital=args.capital) if w_u else None,
-            "spy_solo": mezcla_constante(cal, spy, 1.0, costo=costo, capital=args.capital),
+            "spy_caja": mezcla_constante(cal, spy, w, **kw) if w else None,
+            "univ_caja": mezcla_constante(cal, univ, w_u, **kw) if w_u else None,
+            "spy_solo": mezcla_constante(cal, spy, 1.0, **kw),
         }
 
     pv = _pasivos(res_vivo)
     ps = _pasivos(res_sin)
     sum_vivo, sum_sin = summarise(res_vivo), summarise(res_sin)
+    sum_repro = None
+    if tasa is not None:
+        # Tarea 470: el sanity 1 es de la maquinaria, y la T170 no cobra interés: se mide sin tasa.
+        tag_repro, _ = tags_de_corrida(run_tag, args.tajada_del_dia)
+        sin_tasa = {k: v for k, v in common.items() if k != "tasa_caja"}
+        print(f"  corriendo {VIVO_SIN_REGIMEN} sin interés, para el sanity 1…", file=log, flush=True)
+        sum_repro = summarise(
+            cache.run(tag_repro, lambda: simulate_portfolio(entries, bars_by, sigs_by, **sin_tasa))
+        )
     control = control_pasivo(pv["cal"], pv["spy"], args.capital)
-    sanity = evaluar_sanity(sum_sin, sum_vivo, control, fraccion_escalada(res_vivo), pv["w"])
+    sanity = evaluar_sanity(sum_sin, sum_vivo, control, fraccion_escalada(res_vivo), pv["w"], sum_repro)
 
     if pv["spy_caja"] is None:  # §5.5: ninguna w cumple, no hay nada que comparar
         sin_w = {"completa": {}, "w": None, "w_univ": None, "dd_calibracion_vivo": pv["dd_obj"]}
@@ -450,8 +504,18 @@ def main(argv: list[str] | None = None) -> int:
         "regimen": regimen,
         "vivo_sin_regimen_vs_spy_caja": ev_sin,
         "vivo_vs_univ_caja": ev_univ,
+        # Tarea 470: lo que cobró la caja del lado activo (0 sin la opción).
+        "interes_caja": {VIVO: res_vivo.interes_caja, VIVO_SIN_REGIMEN: res_sin.interes_caja}
+        if tasa is not None
+        else None,
     }
     reporte(desc, ev, sanity, log)
+    if tasa is not None:
+        print(
+            f"\n  interés cobrado por la caja ({TICKER_TASA}): {VIVO} ${res_vivo.interes_caja:,.0f} · "
+            f"{VIVO_SIN_REGIMEN} ${res_sin.interes_caja:,.0f} (capital ${args.capital:,.0f})",
+            file=log,
+        )
     print("\n── Descriptivo (no decide) ───────────────────────────────────────", file=log)
     for etiqueta, e in (("vivo_sin_regimen vs SPY_caja", ev_sin), ("vivo vs UNIV_caja", ev_univ)):
         if e:

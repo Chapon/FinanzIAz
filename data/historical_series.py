@@ -255,12 +255,22 @@ def benchmark_largo_vencido(
     return edad > max_edad_dias
 
 
-def refrescar_benchmark_largo(ticker: str = "SPY", *, hoy: str, fetch=None) -> dict:
+def refrescar_benchmark_largo(
+    ticker: str = "SPY",
+    *,
+    hoy: str,
+    fetch=None,
+    max_edad_dias: int = BENCHMARK_LARGO_MAX_EDAD_DIAS,
+) -> dict:
     """Baja de nuevo el frame largo (``max``) del benchmark si está vencido (tareas 246/251). Red: sí.
 
     Lee el último día de ese frame en el parquet; si está vencido o no existe, lo pide a Yahoo
     con ``get_historical_data`` (que escribe el cache). **No toca el ``10y``**, que es del
     cohorte del harness. ``fetch`` se inyecta en los tests.
+
+    Tarea 470: también mantiene el ``max`` de ``^IRX``, la tasa con que Home mide el interés de
+    la caja, con ``max_edad_dias`` de un día: a SPY le alcanza con que se solape con el ``2y``,
+    y a la tasa le hacen falta los días recientes.
     """
     ultimo = None
     try:
@@ -273,7 +283,7 @@ def refrescar_benchmark_largo(ticker: str = "SPY", *, hoy: str, fetch=None) -> d
                 break
     except Exception:
         log.exception("benchmark largo: no se pudo leer el frame %s de %s", BENCHMARK_LARGO_PERIOD, ticker)
-    if not benchmark_largo_vencido(ultimo, hoy):
+    if not benchmark_largo_vencido(ultimo, hoy, max_edad_dias):
         return {"refrescado": False, "ultimo_dia": ultimo}
     if fetch is None:
         from data.yahoo_finance import get_historical_data as fetch

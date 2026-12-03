@@ -71,6 +71,14 @@ Los harness **no leen `paper_accounts`** (y está bien: un backtest de 10 años 
    entre D1 y D3, para los dos lados (celdas que caen 3 a 7 pp más en 2020 y lo mismo en la media
    de los tres, y dos que pasan con D1 y son peores en los otros estreses). No re-decide nada
    publicado. Doc: `docs/caida_un_episodio_t485_2026-12-02.md`.
+12. **La caja rinde 0% en el harness, como en la cuenta paper (tarea 470).** Un broker la paga, y
+   una comparación entre lados con caja distinta (activo contra pasivo, régimen contra caja
+   constante) penaliza al que tiene más. La opción existe, apagada por defecto:
+   `simulate_portfolio(tasa_caja=tasa_del_cache())` y `mezcla_constante(..., tasa_caja=...)`
+   (`analysis/interes_de_caja.py`: `^IRX`, base 360, piso en 0; el frame lo baja el job diario de la
+   app), **en los dos lados o en ninguno**, y `announce(interes_caja=True)`. El runner de la 456 la
+   trae como `--interes-caja`. Ahí, al costo del harness, la ventaja del pasivo pasa de +6,40 a
+   +7,22 pp OOS, y el gate sigue NO DECIDIBLE (`docs/interes_de_caja_t470_2026-12-03.md`).
 
 ### Una corrida por `--cache-dir` — ya lo impone el código (T59)
 

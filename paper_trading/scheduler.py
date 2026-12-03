@@ -68,7 +68,9 @@ Independent triggers, all gated by user settings:
 9. **SPY long frame** — tareas 246/251. 1×/día chequea la edad del frame ``max``
    de SPY y lo baja de nuevo si tiene más de 90 días: el VS SPY lo empalma con el
    ``2y`` rodante para cubrir la cuenta desde su arranque. **No** toca el ``10y``,
-   que es la serie de régimen del harness y la refresca ``refresh_cohort``.
+   que es la serie de régimen del harness y la refresca ``refresh_cohort``. Desde la
+   tarea 470 el mismo job baja el ``max`` de ``^IRX`` si tiene más de un día: es la
+   tasa con que Home mide el interés de la caja, y Home la lee sólo del cache.
 
 10. **Cloud sync** (``nube_sync_enabled``, default on) — tarea 356. Al arrancar y
     1×/día calendario baja de DynamoDB el consenso y las noticias que juntó la Lambda
@@ -481,7 +483,18 @@ class BenchmarkLargoWorker(QThread):
         try:
             from data.historical_series import refrescar_benchmark_largo
 
-            self.refresh_completed.emit(refrescar_benchmark_largo(hoy=utcnow_naive().date().isoformat()))
+            hoy = utcnow_naive().date().isoformat()
+            res = refrescar_benchmark_largo(hoy=hoy)
+            # Tarea 470: la tasa con que Home mide el interés de la caja. Que falle no tumba a SPY.
+            try:
+                from analysis.interes_de_caja import TASA_MAX_EDAD_DIAS, TICKER_TASA
+
+                res["tasa"] = refrescar_benchmark_largo(
+                    TICKER_TASA, hoy=hoy, max_edad_dias=TASA_MAX_EDAD_DIAS
+                )
+            except Exception as e:
+                res["tasa"] = {"refrescado": False, "error": f"{type(e).__name__}: {e}"}
+            self.refresh_completed.emit(res)
         except Exception as e:
             self.refresh_failed.emit(f"{type(e).__name__}: {e}")
 
@@ -1321,6 +1334,11 @@ class PaperScheduler(QObject):
                 res.get("ultimo_dia"),
                 res.get("ultimo_dia_antes"),
             )
+        tasa = res.get("tasa") if isinstance(res, dict) else None
+        if isinstance(tasa, dict) and tasa.get("error"):
+            log.warning("refresh de la tasa de la caja (^IRX) falló (reintenta mañana): %s", tasa["error"])
+        elif isinstance(tasa, dict) and tasa.get("refrescado"):
+            log.info("tasa de la caja (^IRX) refrescada: hasta %s", tasa.get("ultimo_dia"))
 
     def _on_bench_failed(self, err: str) -> None:
         log.warning("refresh del frame largo de SPY falló (reintenta mañana): %s", err)

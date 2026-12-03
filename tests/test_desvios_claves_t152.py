@@ -77,6 +77,8 @@ CLAVES_CONOCIDAS = frozenset(
         "lugar_del_bloqueado",
         # Tarea 473 — todo harness con cartera que no ordena los candidatos como el vivo.
         "orden_del_dia",
+        # Tarea 470 — sólo con `interes_caja`: la caja cobra en el harness y en la cuenta no.
+        "interes_caja",
         "reentry_gates",
         "reentry_gates_no_cartera",
     }
@@ -115,6 +117,7 @@ def _todas_las_ramas(monkeypatch) -> list[HarnessConfig]:
             models_earnings_blackout=True,
             models_universe_screen=True,
         ),
+        _cfg(interes_caja=True),  # tarea 470
     ]
 
 
@@ -166,7 +169,7 @@ def test_el_catalogo_no_tiene_claves_FANTASMA(monkeypatch):
     )
 
 
-@pytest.mark.parametrize("i", range(10))
+@pytest.mark.parametrize("i", range(11))
 def test_una_corrida_no_repite_claves(i, monkeypatch):
     """Dos desvíos con la misma clave en la misma corrida hacen que filtrar por clave
     devuelva de más — el defecto que se está arreglando, con otra ropa."""
