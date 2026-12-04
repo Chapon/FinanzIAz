@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "built_at": "2026-11-27T03:45:30.102588+00:00",
+    "built_at": "2026-12-04T15:26:50.026071+00:00",
     "source": "yfinance.get_earnings_dates",
     "version": "v0-free-T-CAT-5a",
     "caveat": "current-estimate per quarter, not point-in-time (T-CAT-5b replaces this)",
@@ -297,20 +297,20 @@
       "n_quarters": 24,
       "beat_rate": 0.9583,
       "miss_rate": 0.0417,
-      "mean_surprise": 0.18284,
+      "mean_surprise": 0.17034,
       "median_surprise": 0.128182,
-      "last_surprise": 0.5,
-      "directional_score": 0.6963
+      "last_surprise": 0.2,
+      "directional_score": 0.6863
     },
     "CSCO": {
       "ticker": "CSCO",
       "n_quarters": 24,
       "beat_rate": 1.0,
       "miss_rate": 0.0,
-      "mean_surprise": 0.033349,
+      "mean_surprise": 0.033681,
       "median_surprise": 0.027964,
-      "last_surprise": 0.052632,
-      "directional_score": 0.6267
+      "last_surprise": 0.060606,
+      "directional_score": 0.6269
     },
     "CVS": {
       "ticker": "CVS",
@@ -745,12 +745,12 @@
     "MRVL": {
       "ticker": "MRVL",
       "n_quarters": 24,
-      "beat_rate": 0.7083,
+      "beat_rate": 0.75,
       "miss_rate": 0.0833,
-      "mean_surprise": 0.026304,
+      "mean_surprise": 0.026683,
       "median_surprise": 0.017403,
-      "last_surprise": 0.010753,
-      "directional_score": 0.396
+      "last_surprise": 0.009091,
+      "directional_score": 0.4213
     },
     "MS": {
       "ticker": "MS",
@@ -837,10 +837,10 @@
       "n_quarters": 24,
       "beat_rate": 0.875,
       "miss_rate": 0.0417,
-      "mean_surprise": 0.083411,
+      "mean_surprise": 0.083229,
       "median_surprise": 0.08,
-      "last_surprise": 0.08502,
-      "directional_score": 0.5667
+      "last_surprise": 0.080645,
+      "directional_score": 0.5666
     },
     "O": {
       "ticker": "O",
