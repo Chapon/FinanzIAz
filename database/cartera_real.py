@@ -500,6 +500,37 @@ def unir_cierres(series: list) -> list[tuple[date, float]]:
 CARTERA_HOME = "Mis Acciones"
 
 
+def ultimos_precios(session, tickers) -> dict[str, tuple[float, datetime | None]]:
+    """``{ticker: (precio, fetched_at)}`` de la última fila de ``price_cache`` de cada uno. Sin red.
+
+    Un ticker sin fila, o con precio no positivo, no está en el resultado: quien lo use decide qué
+    hacer con él, sin valuarlo al costo en silencio (la 268 y la 281). Lo usan Home y la posición
+    que recibe la opinión de Claude (tarea 421).
+    """
+    from sqlalchemy import func
+
+    from database.models import PriceCache
+
+    tickers = sorted(set(tickers))
+    if not tickers:
+        return {}
+    ultimo = (
+        session.query(PriceCache.ticker, func.max(PriceCache.fetched_at).label("f"))
+        .filter(PriceCache.ticker.in_(tickers))
+        .group_by(PriceCache.ticker)
+        .subquery()
+    )
+    precios: dict[str, tuple[float, datetime | None]] = {}
+    for t, px, f in (
+        session.query(PriceCache.ticker, PriceCache.price, PriceCache.fetched_at)
+        .join(ultimo, (PriceCache.ticker == ultimo.c.ticker) & (PriceCache.fetched_at == ultimo.c.f))
+        .all()
+    ):
+        if px and px > 0:
+            precios[t] = (float(px), f)
+    return precios
+
+
 def resumen_home(session, nombre: str = CARTERA_HOME, cierres=None) -> dict | None:
     """Lo que Home muestra de la cartera real ``nombre``, o ``None`` si no existe.
 
@@ -511,9 +542,7 @@ def resumen_home(session, nombre: str = CARTERA_HOME, cierres=None) -> dict | No
     ``cierres`` (tarea 305) da los cierres diarios por ticker para ``valor_diario``; por
     default ``cierres_del_cache``, que tampoco usa la red.
     """
-    from sqlalchemy import func
-
-    from database.models import Alert, Portfolio, PriceCache
+    from database.models import Alert, Portfolio
 
     pf = session.query(Portfolio).filter(Portfolio.name == nombre).first()
     if pf is None:
@@ -526,22 +555,7 @@ def resumen_home(session, nombre: str = CARTERA_HOME, cierres=None) -> dict | No
         .all()
         if esta_abierta(p)
     ]
-    tickers = sorted({p.ticker for p in abiertas})
-    precios: dict[str, tuple[float, datetime | None]] = {}
-    if tickers:
-        ultimo = (
-            session.query(PriceCache.ticker, func.max(PriceCache.fetched_at).label("f"))
-            .filter(PriceCache.ticker.in_(tickers))
-            .group_by(PriceCache.ticker)
-            .subquery()
-        )
-        for t, px, f in (
-            session.query(PriceCache.ticker, PriceCache.price, PriceCache.fetched_at)
-            .join(ultimo, (PriceCache.ticker == ultimo.c.ticker) & (PriceCache.fetched_at == ultimo.c.f))
-            .all()
-        ):
-            if px and px > 0:
-                precios[t] = (float(px), f)
+    precios = ultimos_precios(session, [p.ticker for p in abiertas])
 
     con_precio = [p for p in abiertas if p.ticker in precios]
     valor = sum(float(p.quantity) * precios[p.ticker][0] for p in con_precio)

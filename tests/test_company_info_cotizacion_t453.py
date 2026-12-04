@@ -97,7 +97,7 @@ def test_la_opinion_de_la_pestana_lleva_el_pe_de_yahoo_con_el_cache_vigente(cach
     armar = tab.opinion_card.set_contexto.call_args.args[1]
     monkeypatch.setattr(oc, "noticias_y_cobertura", lambda *a, **k: ([], {}))
     monkeypatch.setattr(oc, "clasificador_a_demanda", lambda: None)
-    for nombre in ("anuales_de", "balance_de", "pares_de"):
+    for nombre in ("anuales_de", "balance_de", "pares_de", "cartera_de"):
         monkeypatch.setattr(oc, nombre, lambda *a, **k: None)
     datos = armar()
     assert datos["yfinance"] == {"pe_trailing": 33.6, "eps_trailing": 4.9, "beta": 2.1}

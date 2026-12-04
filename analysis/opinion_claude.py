@@ -34,8 +34,10 @@ de una sesión de Claude Code**, cuyas variables ``CLAUDE_CODE_*`` autenticaban 
 padre. Por eso ``entorno()`` también saca esas: la app nunca corre adentro de una sesión, y una
 verificación tampoco tiene que hacerlo (``scripts/probar_opinion_claude.py``).
 
-**No se manda la posición de Chapa** en la acción (decisión por default de la tarea 320): sólo
-datos de mercado.
+**La posición de Chapa en la acción va desde la tarea 421**, leída de su cartera real «Mis
+Acciones» (``cartera_de`` y ``bloque_posicion``). La 320 había decidido por default no mandarla, y
+Claude contestaba en condicional y la anotaba como faltante en cada opinión. Si la cartera no se
+puede leer, no va, y el prompt dice qué hacer sin ella.
 """
 
 from __future__ import annotations
@@ -78,7 +80,8 @@ DIAS_NOTICIAS = 14
 #  15 — las noticias: las más relevantes de cada día de la ventana, sin las de otras empresas (452).
 #  16 — el P/E, el EPS y la beta de Yahoo pedidos al armar la opinión, no del cache de 7 días (453).
 #  17 — el cierre anterior con su fecha: un lunes, «ayer» no es el cierre del viernes (454).
-VERSION_DATOS = 17
+#  18 — la posición real de la persona, de «Mis Acciones», con su peso en la cartera (421).
+VERSION_DATOS = 18
 RUEDAS_VOLUMEN = 20
 TRIMESTRES_SORPRESA = 4
 ANIOS_FUNDAMENTALES = 4
@@ -154,6 +157,14 @@ También trae la caja al cierre, el capex (lo pagado por activos fijos), el fluj
 (flujo operativo menos capex) y la ganancia operativa. La app NO tiene las partidas no \
 recurrentes (los 10-K no las presentan de forma estándar): no las anotes en datos_faltantes; si \
 te parecen decisivas, decilo en los riesgos.
+- posicion_usuario es la posición real de la persona en esta acción, de la cartera que cargó en \
+la app. Si tiene es true, trae la cantidad, el precio de entrada de las compras que siguen \
+abiertas, la ganancia o pérdida al precio de hoy, el peso sobre el valor de sus acciones (la app \
+no conoce su caja) y los días desde la compra más vieja que sigue abierta; si es false, no la \
+tiene. La cartera es la de la última operación registrada que dice el bloque: lo que operó \
+después, la app no lo sabe. Recomendá para su caso. Si no viene posicion_usuario, la app no \
+conoce su posición: contestá para los dos casos (si la tiene y si no) y no la anotes en \
+datos_faltantes.
 - Horizonte: de semanas a pocos meses.
 - COMPRAR = abrir o aumentar posición; MANTENER = no hacer nada; VENDER = reducir o cerrar si \
 la tiene, y no comprar si no la tiene.
@@ -243,13 +254,15 @@ def armar_datos(
     balance: dict | None = None,
     pares: dict | None = None,
     cobertura_noticias: dict | None = None,
+    cartera: dict | None = None,
 ) -> dict:
     """El resumen que se manda a Claude. **Puro**: todo llega por parámetro.
 
     ``obtenido`` es cuándo llegó el ``df`` a la pestaña (con zona horaria): con eso se sabe si la
     última barra es intradiaria (tarea 417). Sin él, ``estado_precio`` no se manda.
 
-    No incluye la posición del usuario en la acción.
+    ``cartera`` es la cartera real (``cartera_de``): con ella va ``posicion_usuario``, valuada al
+    mismo ``precio`` que recibe Claude (tarea 421). Sin ella, la posición no va.
     """
     close = df["Close"].astype(float)
     ultimo = float(close.iloc[-1])
@@ -330,6 +343,9 @@ def armar_datos(
         datos["cobertura_noticias"] = cobertura_noticias
     if pares:
         datos["pares"] = pares
+    posicion = bloque_posicion(ticker, ultimo, cartera, fecha_ultima)
+    if posicion is not None:
+        datos["posicion_usuario"] = posicion
     return datos
 
 
@@ -514,6 +530,118 @@ def anuales_de(ticker: str) -> list[dict]:
 
         get_logger(__name__).exception("Fundamentales anuales de %s para la opinión: fallaron", ticker)
         return []
+
+
+# ── La posición real (tarea 421) ─────────────────────────────────────────────
+
+NOTA_CARTERA = (
+    "es la cartera real que la persona cargó en la app; lo que operó después de la última "
+    "operación registrada, la app no lo sabe"
+)
+PESO_SOBRE = (
+    "el valor de sus acciones en esta cartera: esta acción al precio de la opinión y las demás al "
+    "último precio que guardó la app; la app no conoce su caja"
+)
+
+
+def bloque_posicion(ticker: str, precio: float, cartera: dict | None, al: date | None = None) -> dict | None:
+    """``posicion_usuario``: la posición real de la persona en ``ticker`` (tarea 421). **Pura.**
+
+    ``cartera`` es lo que devuelve ``cartera_de``: ``nombre``, ``posiciones`` (las abiertas, cada una
+    ``{"ticker", "cantidad", "precio_entrada", "desde"}``), ``precios`` (``{ticker: precio}``, el
+    último guardado) y ``ultima_operacion``. Con ``None`` la app no conoce la posición: no hay bloque.
+
+    La posición del ticker se valúa a ``precio``, el mismo que recibe Claude en el bloque de al lado:
+    con el precio guardado, la ganancia y el precio no cerrarían. Las demás, al guardado; la que no
+    tiene queda fuera del total del peso y se nombra, en vez de valuarse al costo (la 268 y la 281).
+    """
+    if cartera is None:
+        return None
+    t = ticker.upper()
+    ultima = cartera.get("ultima_operacion")
+    comun = {
+        "cartera": cartera.get("nombre"),
+        "ultima_operacion_registrada": str(ultima) if ultima else None,
+        "nota": NOTA_CARTERA,
+    }
+    posiciones = cartera.get("posiciones") or []
+    propias = [p for p in posiciones if str(p["ticker"]).upper() == t]
+    cantidad = sum(float(p["cantidad"]) for p in propias)
+    if cantidad <= 0:
+        return {"tiene": False, **comun}
+    entrada = sum(float(p["cantidad"]) * float(p["precio_entrada"]) for p in propias) / cantidad
+    desde = min((p["desde"] for p in propias if p.get("desde")), default=None)
+    valor = cantidad * float(precio)
+    precios = cartera.get("precios") or {}
+    otras = [p for p in posiciones if str(p["ticker"]).upper() != t]
+    sin_precio = sorted({p["ticker"] for p in otras if not precios.get(p["ticker"])})
+    total = valor + sum(
+        float(p["cantidad"]) * float(precios[p["ticker"]]) for p in otras if precios.get(p["ticker"])
+    )
+    out = {
+        "tiene": True,
+        "cantidad": _num(cantidad, 4),
+        "precio_entrada": _num(entrada),
+        "ganancia_usd": _num(valor - cantidad * entrada),
+        "ganancia_pct": _num((float(precio) / entrada - 1) * 100) if entrada > 0 else None,
+        "peso_en_la_cartera_pct": _num(valor / total * 100, 1) if total > 0 else None,
+        "peso_sobre": PESO_SOBRE,
+        "dias_desde_la_compra_mas_vieja_abierta": (al - desde).days if al and desde else None,
+        **comun,
+    }
+    if sin_precio:
+        out["fuera_del_peso_por_no_tener_precio"] = sin_precio
+    return out
+
+
+def cartera_de(nombre: str | None = None) -> dict | None:
+    """La cartera real ``nombre`` (por default la de Home, «Mis Acciones») para ``bloque_posicion``.
+
+    Sin red: los precios son el último de ``price_cache`` (``ultimos_precios``, el mismo de Home). Se
+    resuelve por **nombre**, como Home, no por id (la 264). ``None`` si no existe o si la lectura
+    falla, con el motivo en el log: entonces la opinión va sin posición y el prompt dice qué hacer.
+    """
+    from config.logging_config import get_logger
+
+    try:
+        from sqlalchemy import func
+
+        from database.cartera_real import CARTERA_HOME, esta_abierta, ultimos_precios
+        from database.models import Portfolio, Position, Transaction, session_scope
+
+        nombre = nombre or CARTERA_HOME
+        with session_scope() as s:
+            pf = s.query(Portfolio).filter(Portfolio.name == nombre).first()
+            if pf is None:
+                get_logger(__name__).warning("Opinión: no existe la cartera «%s»; va sin la posición", nombre)
+                return None
+            abiertas = [
+                p for p in s.query(Position).filter(Position.portfolio_id == pf.id).all() if esta_abierta(p)
+            ]
+            precios = ultimos_precios(s, [p.ticker for p in abiertas])
+            ultima = (
+                s.query(func.max(Transaction.date))
+                .join(Position, Transaction.position_id == Position.id)
+                .filter(Position.portfolio_id == pf.id)
+                .scalar()
+            )
+            return {
+                "nombre": pf.name,
+                "posiciones": [
+                    {
+                        "ticker": p.ticker,
+                        "cantidad": float(p.quantity),
+                        "precio_entrada": float(p.avg_buy_price),
+                        "desde": p.purchase_date.date() if p.purchase_date else None,
+                    }
+                    for p in abiertas
+                ],
+                "precios": {t: px for t, (px, _) in precios.items()},
+                "ultima_operacion": ultima.date() if ultima else None,
+            }
+    except Exception:
+        get_logger(__name__).exception("Opinión: no se pudo leer la cartera «%s»; va sin la posición", nombre)
+        return None
 
 
 def fundamentales_anuales(fund, fecha: str, splits=None, n: int = ANIOS_FUNDAMENTALES) -> list[dict]:

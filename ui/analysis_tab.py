@@ -714,6 +714,7 @@ class AnalysisTab(QWidget):
                 armar_datos,
                 bajar_noticias,
                 balance_de,
+                cartera_de,
                 clasificador_a_demanda,
                 completar_cotizacion,
                 noticias_y_cobertura,
@@ -742,6 +743,8 @@ class AnalysisTab(QWidget):
                 balance=balance_de(t),
                 pares=pares_de(t, c, d),
                 cobertura_noticias=cobertura,
+                # Tarea 421: la posición real, de «Mis Acciones», leída al pedir la opinión.
+                cartera=cartera_de(),
             )
 
         self.opinion_card.set_contexto(ticker, _datos_para_claude)

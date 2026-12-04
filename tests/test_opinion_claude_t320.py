@@ -5,7 +5,8 @@ Sin red y sin Claude: el ``runner`` es falso. Lo que se fija:
   que exige una API key) y corre FUERA del repo (si no, Claude Code carga el ``CLAUDE.md``);
 * ningún caso dudoso se presenta como opinión: sin Claude Code, demora, salida no-JSON, error del
   CLI o una respuesta fuera del esquema → ``OpinionError`` con el motivo;
-* no se manda la posición del usuario;
+* sin la cartera no se manda la posición del usuario (con la cartera, desde la 421: lo fija
+  ``test_opinion_posicion_t421.py``);
 * el registro es uno por ticker y día (para medir sin contar dos veces), y el texto de Claude se
   escapa antes de pintarlo.
 """
@@ -124,7 +125,7 @@ def test_lo_dudoso_es_OpinionError(runner, motivo):
 # ── Los datos ────────────────────────────────────────────────────────────────
 
 
-def test_los_datos_traen_el_analisis_y_NO_la_posicion():
+def test_los_datos_traen_el_analisis_y_sin_cartera_NO_la_posicion():
     from analysis.technical import analyze
 
     df = _df()
