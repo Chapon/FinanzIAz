@@ -15,6 +15,7 @@ cálculo de dividendos.
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime
 
 from database.models import Position, Transaction, utcnow_naive
@@ -612,6 +613,13 @@ def resumen_home(session, nombre: str = CARTERA_HOME, cierres=None) -> dict | No
     alertas = (
         session.query(Alert).filter(Alert.portfolio_id == pf.id).filter(Alert.is_active.is_(False)).count()
     )
+    # Tarea 492: los movimientos de cada tenencia abierta, para cruzarlos con los splits de Yahoo
+    # (`splits_sin_registrar`) cuando lleguen, sin volver a la DB desde otro hilo.
+    ids_abiertas = {p.id: p.ticker for p in abiertas}
+    movimientos_abiertas: dict[str, list] = {t: [] for t in ids_abiertas.values()}
+    for t in txs:
+        if t.position_id in ids_abiertas and t.date is not None:
+            movimientos_abiertas[ids_abiertas[t.position_id]].extend(movimientos_de([t]))
     fechas = [f for _, f in precios.values() if f is not None]
     return {
         "portfolio_id": pf.id,
@@ -637,6 +645,7 @@ def resumen_home(session, nombre: str = CARTERA_HOME, cierres=None) -> dict | No
         "ganancia_sin_calendario": sin_calendario,
         "alertas_disparadas": alertas,
         "precio_mas_viejo": min(fechas) if fechas else None,
+        "movimientos_abiertas": movimientos_abiertas,
     }
 
 
@@ -701,3 +710,71 @@ def valor_y_pl(positions, prices: dict) -> dict:
         "pl_pct": (pl / costo_con * 100.0) if costo_con > 0 else 0.0,
         "sin_precio": sorted(p.ticker for p in positions if not prices.get(p.ticker)),
     }
+
+
+# ── Splits que la cartera no registra (tarea 492) ────────────────────────────
+
+# La nota que deja `lotes.ajustar_por_splits` en cada movimiento que llevó a acciones de hoy:
+# «Ajustado por split 10:1 del 2024-06-10 (original: 7 a $681.22)»; con dos splits, separados por coma.
+_NOTA_AJUSTE = re.compile(r"(\d+(?:\.\d+)?):1 del (\d{4}-\d{2}-\d{2})")
+# Días tolerados entre la fecha del split que registró la cartera y la de Yahoo: el par que carga
+# Yahoo no cae siempre en el ex-date (NVDA: venta el 07/06, compra y ex-date el 10/06).
+_SPLIT_TOL_DIAS = 7
+# Diferencia relativa tolerada entre el ratio registrado y el de Yahoo.
+_SPLIT_TOL_RATIO = 0.01
+
+
+def _splits_registrados(movs) -> list[tuple[date, float | None]]:
+    """``(fecha, ratio)`` de los splits que dicen los movimientos; ``ratio`` ``None`` si no lo dice."""
+    out: list[tuple[date, float | None]] = []
+    for m in movs:
+        nota = m.nota or ""
+        ajustes = _NOTA_AJUSTE.findall(nota)
+        for ratio, fecha in ajustes:
+            out.append((date.fromisoformat(fecha), float(ratio)))
+        if not ajustes and "split" in nota.lower():
+            # El par de Yahoo que quedó literal (la 324 no lo aceptó): la cantidad ya es la de después.
+            out.append((m.fecha, None))
+    return out
+
+
+def splits_sin_registrar(movs, eventos) -> list[tuple[date, float]]:
+    """Los splits de ``eventos`` que la posición atravesó sin que la cartera los registre. **Pura.**
+
+    ``movs`` son los movimientos de la posición (``movimientos_de``) y ``eventos`` los splits que
+    informa Yahoo, ``[(ex_date 'YYYY-MM-DD', ratio)]`` (``get_split_events``). La posición
+    **atravesó** un split si tenía acciones la víspera: compras menos ventas con fecha anterior al
+    ex-date. Lo **registró** si algún movimiento lo dice, a ``_SPLIT_TOL_DIAS`` o menos del ex-date:
+    la nota de ajuste de la importación (la 324), con el mismo ratio, o la nota «split» del par de
+    Yahoo que quedó literal. Si no, cantidad y costo siguen en acciones de antes del split y se
+    valúan al precio de después: EMBJ, 4:1 del 2026-11-16, se veía con −66 % cuando ganaba.
+
+    No es «un split posterior a la última transacción»: una compra hecha después del split la
+    taparía, y las acciones de antes seguirían sin ajustar. Tampoco decide si el split es real: lo
+    dice Yahoo, y quien lo muestre se lo atribuye.
+    """
+    registrados = _splits_registrados(movs)
+    out = []
+    for ex, ratio in eventos:
+        try:
+            d = date.fromisoformat(str(ex)[:10])
+            r = float(ratio)
+        except (TypeError, ValueError):
+            continue
+        if r <= 0 or abs(r - 1.0) < 1e-9:
+            continue
+        vispera = sum((m.cantidad if m.tipo == "BUY" else -m.cantidad) for m in movs if m.fecha < d)
+        if vispera <= CERRADA_TOL:
+            continue
+        if any(
+            abs((fr - d).days) <= _SPLIT_TOL_DIAS and (rr is None or abs(rr - r) <= _SPLIT_TOL_RATIO * r)
+            for fr, rr in registrados
+        ):
+            continue
+        out.append((d, r))
+    return sorted(out)
+
+
+def texto_split(d: date, ratio: float) -> str:
+    """``4:1 del 2026-11-16``: como lo escribe la nota de ajuste de la 324."""
+    return f"{ratio:g}:1 del {d.isoformat()}"

@@ -81,7 +81,8 @@ DIAS_NOTICIAS = 14
 #  16 — el P/E, el EPS y la beta de Yahoo pedidos al armar la opinión, no del cache de 7 días (453).
 #  17 — el cierre anterior con su fecha: un lunes, «ayer» no es el cierre del viernes (454).
 #  18 — la posición real de la persona, de «Mis Acciones», con su peso en la cartera (421).
-VERSION_DATOS = 18
+#  19 — con un split que la cartera no registra, la posición va sin sus números y lo dice (492).
+VERSION_DATOS = 19
 RUEDAS_VOLUMEN = 20
 TRIMESTRES_SORPRESA = 4
 ANIOS_FUNDAMENTALES = 4
@@ -162,9 +163,11 @@ la app. Si tiene es true, trae la cantidad, el precio de entrada de las compras 
 abiertas, la ganancia o pérdida al precio de hoy, el peso sobre el valor de sus acciones (la app \
 no conoce su caja) y los días desde la compra más vieja que sigue abierta; si es false, no la \
 tiene. La cartera es la de la última operación registrada que dice el bloque: lo que operó \
-después, la app no lo sabe. Recomendá para su caso. Si no viene posicion_usuario, la app no \
-conoce su posición: contestá para los dos casos (si la tiene y si no) y no la anotes en \
-datos_faltantes.
+después, la app no lo sabe. Si trae split_sin_registrar, la tiene, pero Yahoo informa un split \
+posterior a su compra que la cartera no registra: la app no sabe cuántas acciones tiene ni a qué \
+precio en acciones de hoy, y no manda esos números; no los estimes. Recomendá para su caso. Si no \
+viene posicion_usuario, la app no conoce su posición: contestá para los dos casos (si la tiene y \
+si no) y no la anotes en datos_faltantes.
 - Horizonte: de semanas a pocos meses.
 - COMPRAR = abrir o aumentar posición; MANTENER = no hacer nada; VENDER = reducir o cerrar si \
 la tiene, y no comprar si no la tiene.
@@ -542,6 +545,10 @@ PESO_SOBRE = (
     "el valor de sus acciones en esta cartera: esta acción al precio de la opinión y las demás al "
     "último precio que guardó la app; la app no conoce su caja"
 )
+NOTA_SPLIT = (
+    "Yahoo informa un split posterior a su compra que la cartera no registra: la cantidad y el precio "
+    "de entrada están en acciones de antes del split, así que no van, ni la ganancia ni el peso"
+)
 
 
 def bloque_posicion(ticker: str, precio: float, cartera: dict | None, al: date | None = None) -> dict | None:
@@ -554,6 +561,11 @@ def bloque_posicion(ticker: str, precio: float, cartera: dict | None, al: date |
     La posición del ticker se valúa a ``precio``, el mismo que recibe Claude en el bloque de al lado:
     con el precio guardado, la ganancia y el precio no cerrarían. Las demás, al guardado; la que no
     tiene queda fuera del total del peso y se nombra, en vez de valuarse al costo (la 268 y la 281).
+
+    ``splits_sin_registrar`` (tarea 492, ``{ticker: [(fecha, ratio)]}``): si el ticker atravesó un
+    split que la cartera no registra, va que la tiene y por qué faltan los números, sin estimarlos
+    (EMBJ habría llegado con −66 % cuando ganaba); otra tenencia en esa situación queda fuera del
+    total del peso y se nombra, como la que no tiene precio.
     """
     if cartera is None:
         return None
@@ -569,11 +581,23 @@ def bloque_posicion(ticker: str, precio: float, cartera: dict | None, al: date |
     cantidad = sum(float(p["cantidad"]) for p in propias)
     if cantidad <= 0:
         return {"tiene": False, **comun}
+    splits = {str(k).upper(): v for k, v in (cartera.get("splits_sin_registrar") or {}).items() if v}
+    if t in splits:
+        from database.cartera_real import texto_split
+
+        return {
+            "tiene": True,
+            "split_sin_registrar": [texto_split(d, r) for d, r in splits[t]],
+            "nota_split": NOTA_SPLIT,
+            **comun,
+        }
     entrada = sum(float(p["cantidad"]) * float(p["precio_entrada"]) for p in propias) / cantidad
     desde = min((p["desde"] for p in propias if p.get("desde")), default=None)
     valor = cantidad * float(precio)
     precios = cartera.get("precios") or {}
     otras = [p for p in posiciones if str(p["ticker"]).upper() != t]
+    con_split = sorted({p["ticker"] for p in otras if str(p["ticker"]).upper() in splits})
+    otras = [p for p in otras if p["ticker"] not in con_split]
     sin_precio = sorted({p["ticker"] for p in otras if not precios.get(p["ticker"])})
     total = valor + sum(
         float(p["cantidad"]) * float(precios[p["ticker"]]) for p in otras if precios.get(p["ticker"])
@@ -591,6 +615,8 @@ def bloque_posicion(ticker: str, precio: float, cartera: dict | None, al: date |
     }
     if sin_precio:
         out["fuera_del_peso_por_no_tener_precio"] = sin_precio
+    if con_split:
+        out["fuera_del_peso_por_split_sin_registrar"] = con_split
     return out
 
 
@@ -600,13 +626,25 @@ def cartera_de(nombre: str | None = None) -> dict | None:
     Sin red: los precios son el último de ``price_cache`` (``ultimos_precios``, el mismo de Home). Se
     resuelve por **nombre**, como Home, no por id (la 264). ``None`` si no existe o si la lectura
     falla, con el motivo en el log: entonces la opinión va sin posición y el prompt dice qué hacer.
+
+    ``splits_sin_registrar`` (tarea 492) cruza los movimientos de cada tenencia con los splits que
+    Yahoo ya contestó en este proceso (``get_split_events`` sin red): los del ticker los pidió la
+    valuación de la pestaña al analizarlo, y los de las demás, Home al cargar. Lo que no está
+    memoizado no se avisa, que es la conducta de antes.
     """
     from config.logging_config import get_logger
 
     try:
         from sqlalchemy import func
 
-        from database.cartera_real import CARTERA_HOME, esta_abierta, ultimos_precios
+        from data.yahoo_finance import get_split_events
+        from database.cartera_real import (
+            CARTERA_HOME,
+            esta_abierta,
+            movimientos_de,
+            splits_sin_registrar,
+            ultimos_precios,
+        )
         from database.models import Portfolio, Position, Transaction, session_scope
 
         nombre = nombre or CARTERA_HOME
@@ -625,6 +663,14 @@ def cartera_de(nombre: str | None = None) -> dict | None:
                 .filter(Position.portfolio_id == pf.id)
                 .scalar()
             )
+            splits: dict[str, list] = {}
+            for p in abiertas:
+                faltan = splits_sin_registrar(
+                    movimientos_de([tx for tx in p.transactions if tx.date is not None]),
+                    get_split_events(p.ticker, allow_network=False),
+                )
+                if faltan:
+                    splits.setdefault(p.ticker, []).extend(faltan)
             return {
                 "nombre": pf.name,
                 "posiciones": [
@@ -638,6 +684,7 @@ def cartera_de(nombre: str | None = None) -> dict | None:
                 ],
                 "precios": {t: px for t, (px, _) in precios.items()},
                 "ultima_operacion": ultima.date() if ultima else None,
+                "splits_sin_registrar": splits,
             }
     except Exception:
         get_logger(__name__).exception("Opinión: no se pudo leer la cartera «%s»; va sin la posición", nombre)

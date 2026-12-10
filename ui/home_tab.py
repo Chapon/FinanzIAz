@@ -238,6 +238,35 @@ class ReferenciaWorker(BaseWorker):
 _REFERENCIAS_EN_CURSO: set[ReferenciaWorker] = set()
 
 
+class SplitsWorker(BaseWorker):
+    """Pide a Yahoo los splits de las tenencias de la cartera, fuera del hilo de la GUI (tarea 492).
+
+    Home no usa la red (la 264), pero los splits no están en la DB ni en el cache: los memoiza
+    ``get_split_events`` en memoria, 6 h. Se piden acá y Home se repinta cuando llegan. **No toca la
+    DB**: lo que registró la cartera lo cruza la GUI con el resumen que ya tiene. Una consulta que
+    falla da ``[]`` (``get_split_events`` es fail-safe): sin aviso, la conducta de antes de la tarea.
+    """
+
+    listos = pyqtSignal(object)  # {ticker: [(ex_date, ratio)]}
+
+    def __init__(self, tickers: list[str]):
+        super().__init__()
+        self.tickers = list(tickers)
+
+    def do_work(self):
+        from data.yahoo_finance import get_split_events
+
+        return {t: get_split_events(t, allow_network=True) for t in self.tickers}
+
+    def on_success(self, result) -> None:
+        self.listos.emit(result)
+
+
+_SPLITS_EN_CURSO: set[SplitsWorker] = set()
+#: ``(ticker, fecha)`` de los splits sin registrar que ya se loguearon: Home recarga en cada visita.
+_SPLITS_LOGUEADOS: set[tuple[str, date]] = set()
+
+
 class HomeTab(QWidget):
     navigate = pyqtSignal(str)
 
@@ -258,6 +287,8 @@ class HomeTab(QWidget):
         self._tasa_caja: tuple | None = None  # (TasaDeCaja | None,), leída al primer uso
         self._cuentas_paper: dict[int, tuple[str, float]] = {}  # id → (nombre, capital inicial)
         self.cuenta_checks: dict[int | None, QCheckBox] = {}  # None = la cartera real (tarea 360)
+        # Los splits de Yahoo que la cartera atravesó sin registrar (tarea 492): {ticker: [(fecha, ratio)]}.
+        self._splits: dict[str, list[tuple[date, float]]] = {}
         self._build_ui()
         self.load_data()
 
@@ -411,12 +442,9 @@ class HomeTab(QWidget):
 
         self._r = r
         self._pintar_hero()
-
-        # Valor y P&L sólo sobre las posiciones CON precio; las que no tienen, se dicen.
-        delta = f"{_pesos_con_signo(r['pl'])}  ({r['pl_pct']:+.2f}%)"
-        if r["sin_precio"]:
-            delta += f" · {len(r['sin_precio'])} sin precio"
-        self.kpi_pl.set_value(f"${r['valor']:,.0f}", delta=delta, delta_positive=(r["pl"] >= 0))
+        self._pintar_kpi_pl()
+        if r.get("movimientos_abiertas"):
+            self._lanzar_splits(sorted(r["movimientos_abiertas"]))
 
         self.kpi_trades.set_value(_abbrev(r["transacciones"]), delta="registradas", delta_positive=None)
         por_dia = Counter(r["tx_por_dia"])
@@ -430,6 +458,55 @@ class HomeTab(QWidget):
         self.donut.set_data(r["torta"])
 
         self.welcome_card.update_status(r["posiciones"], r["pl_pct"], r["alertas_disparadas"])
+
+    def _pintar_kpi_pl(self) -> None:
+        """La tarjeta «VALOR Y P/L» de la cartera, con lo que falta dicho."""
+        r = self._r
+        if r is None:
+            return
+        # Valor y P&L sólo sobre las posiciones CON precio; las que no tienen, se dicen.
+        delta = f"{_pesos_con_signo(r['pl'])}  ({r['pl_pct']:+.2f}%)"
+        if r["sin_precio"]:
+            delta += f" · {len(r['sin_precio'])} sin precio"
+        if self._splits:
+            # Tarea 492: el valor y el P/L de esa tenencia salen mal hasta registrar el split.
+            delta += f" · split sin registrar: {', '.join(sorted(self._splits))}"
+        self.kpi_pl.set_value(f"${r['valor']:,.0f}", delta=delta, delta_positive=(r["pl"] >= 0))
+
+    def _lanzar_splits(self, tickers: list[str]) -> None:
+        """Pide los splits de las tenencias en un worker (tarea 492). Los tests de dibujo lo reemplazan
+        por uno sincrónico, como ``_lanzar_referencia``."""
+        w = SplitsWorker(tickers)
+        w.listos.connect(self._splits_listos)
+        w.error.connect(
+            lambda exc: log.warning("Home: no se pudieron pedir los splits de la cartera: %s", exc)
+        )
+        w.finished.connect(lambda w=w: _SPLITS_EN_CURSO.discard(w))
+        _SPLITS_EN_CURSO.add(w)
+        w.start()
+
+    def _splits_listos(self, eventos: dict) -> None:
+        """Cruza los splits de Yahoo con lo que registró la cartera y repinta (tarea 492)."""
+        from database.cartera_real import splits_sin_registrar, texto_split
+
+        r = self._r or {}
+        movs = r.get("movimientos_abiertas") or {}
+        self._splits = {
+            t: s for t in sorted(movs) if (s := splits_sin_registrar(movs[t], eventos.get(t) or []))
+        }
+        for t, s in self._splits.items():
+            nuevos = [(d, ratio) for d, ratio in s if (t, d) not in _SPLITS_LOGUEADOS]
+            if nuevos:
+                _SPLITS_LOGUEADOS.update((t, d) for d, _ in nuevos)
+                log.warning(
+                    "Home: Yahoo informa un split %s de %s que «%s» no registra: cantidad y costo siguen "
+                    "en acciones de antes del split (tarea 492)",
+                    ", ".join(texto_split(d, ratio) for d, ratio in nuevos),
+                    t,
+                    r.get("nombre"),
+                )
+        self._pintar_kpi_pl()
+        self._pintar_hero()
 
     def _llenar_cuentas(self, cartera: str) -> None:
         """Los checkboxes de cuentas (tarea 360): la cartera real primero, después todas las paper.
@@ -532,6 +609,12 @@ class HomeTab(QWidget):
         serie = r.get("valor_diario") or []
         ganancia = r.get("ganancia_diaria") or []
         avisos = []
+        for t, s in sorted(self._splits.items()):
+            # Tarea 492: hasta registrarlo, la cantidad y el costo son de antes del split.
+            avisos.append(
+                f"{t}: Yahoo informa un split {', '.join(f'{ratio:g}:1 del {d:%d/%m/%y}' for d, ratio in s)} "
+                "que la cartera no registra (cantidad, costo y valor de antes del split)"
+            )
         if r.get("valor_diario_sin_historia"):
             avisos.append(f"sin historia: {', '.join(r['valor_diario_sin_historia'])}")
         for t, (compra, primer) in sorted((r.get("valor_diario_sin_cierre") or {}).items()):
