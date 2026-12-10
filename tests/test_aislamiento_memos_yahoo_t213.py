@@ -40,6 +40,10 @@ _ESPERADOS = (
     # pueda vaciar: el fixture llama `.clear()` sobre lo que encuentre.
     "_PROVISIONAL_AVISADO",
     "_PROVISIONAL_PENDIENTES",
+    # Tarea 493: desde que cada descarga con un salto pide los splits, el memo de la 262 lo
+    # llena cualquier test que baje un frame que salte; y el aviso, uno por (ticker, fecha).
+    "_split_events_cache",
+    "_SPLIT_SIN_AJUSTAR_AVISADO",
 )
 
 
@@ -67,6 +71,8 @@ def test_memos_1_este_test_los_ensucia():
     yfm._opinion_log["ZZZZ"] = {"veredicto": "sucio"}
     yfm._PROVISIONAL_AVISADO.add("ZZZZ")
     yfm._PROVISIONAL_PENDIENTES.append("ZZZZ")
+    yfm._split_events_cache["ZZZZ"] = (0.0, [])
+    yfm._SPLIT_SIN_AJUSTAR_AVISADO.add(("ZZZZ", "2026-11-16"))
 
     for nombre in _ESPERADOS:
         assert getattr(yfm, nombre), f"{nombre} tenía que quedar sucio"

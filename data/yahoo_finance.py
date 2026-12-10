@@ -26,6 +26,7 @@ from datetime import datetime, timedelta, timezone
 from io import StringIO
 from typing import TypeVar
 
+import numpy as np
 import pandas as pd
 import requests
 import yfinance as yf
@@ -2052,6 +2053,10 @@ def _finalize_historical(
         )
         return None
 
+    # Tarea 493: un split que Yahoo no aplicó se ajusta ANTES de la QA, porque el ffill de la
+    # QA rellenaría una fila vacía del día del split con el precio de antes y lo taparía.
+    df = _ajustar_si_yahoo_no_ajusto(ticker_upper, df, period, interval)
+
     # Quality check + light cleaning. Issues get logged; unusable frames
     # (all-NaN Close) are rejected so callers don't have to defend against
     # silent garbage.
@@ -2115,6 +2120,129 @@ def _serie_congelada(
         _CONGELADA_AVISADO.add(ticker_upper)
         log.warning("%s: %s. No se cachea y queda en Tickers fallidos (tarea 369).", ticker_upper, motivo)
     return True
+
+
+# Tarea 493 — Yahoo sirvió el histórico de EMBJ SIN ajustar por su split 4:1 del 2026-11-16,
+# aun con ``auto_adjust=True`` y bajado de cero: el frame saltaba de 78,73 (13/11) a 18,90
+# (17/11), y eso leían el análisis técnico, la opinión y el valor diario de Home. Ningún
+# chequeo lo veía: el guard de la 63 compara el último cierre con el precio (coinciden) y
+# ``scale_drift`` compara frames entre sí (todos sin ajustar). ``repair=True`` no lo arregla.
+#
+# Se AJUSTA antes de cachear, y no se descarta: el split sale de la misma fuente, tiene que
+# explicar el salto en su fecha y en su sentido, y el ajuste es lo que ``auto_adjust`` tenía
+# que haber hecho. Un frame ya ajustado no salta, así que repetirlo no cambia nada; descartarlo
+# dejaba al ticker sin histórico. A Yahoo se le piden los splits SÓLO ante un salto de un día
+# de ×1,4 o más en cualquier sentido —un 3:2 sin ajustar da ×0,67 y entra—, así que un 5:4 sin
+# ajustar (×0,8) no se ve. Sólo series diarias, como la 369.
+_SALTO_PIDE_SPLITS = 1.4
+_SPLIT_SIN_AJUSTAR_AVISADO: set[tuple[str, str]] = set()
+_COLS_DE_PRECIO = ("Open", "High", "Low", "Close", "Adj Close")
+
+
+def _dias_del_frame(df: pd.DataFrame) -> pd.DatetimeIndex:
+    idx = pd.DatetimeIndex(df.index)
+    return (idx.tz_localize(None) if idx.tz is not None else idx).normalize()
+
+
+def tiene_salto_de_un_dia(df: pd.DataFrame | None, factor: float = _SALTO_PIDE_SPLITS) -> bool:
+    """¿Algún cierre se mueve ×``factor`` o ÷``factor`` contra el anterior? (tarea 493)"""
+    if df is None or df.empty or "Close" not in df.columns:
+        return False
+    close = pd.to_numeric(df["Close"], errors="coerce")
+    close = close[close > 0]
+    if len(close) < 2:
+        return False
+    r = (close / close.shift(1)).dropna()
+    return bool(((r >= factor) | (r <= 1.0 / factor)).any())
+
+
+def ajustar_splits_sin_aplicar(
+    df: pd.DataFrame, eventos: list[tuple[str, float]], tol: float = _SPLIT_MATCH_TOL
+) -> tuple[pd.DataFrame, list[tuple[str, float, float, float]]]:
+    """Ajusta el frame por los splits de ``eventos`` que trae SIN aplicar (tarea 493).
+
+    Un split ``r`` está sin aplicar si el cierre cae por ``1/r`` (±``tol``) a través de su
+    fecha: el último cierre anterior a la fecha contra el primero en o después de ella —EMBJ
+    no tuvo rueda el día de su split—. Las barras anteriores se llevan a la escala de hoy:
+    precios ÷ ``r`` y volumen × ``r``. El sentido importa: un salto ×``r`` con un split ``r`` es
+    otra cosa, y no se toca. Un frame ya ajustado no salta y vuelve igual.
+
+    Devuelve el frame (una copia si ajustó algo) y ``[(fecha, r, cierre_antes, cierre_después)]``.
+    """
+    if df is None or df.empty or "Close" not in df.columns or not eventos:
+        return df, []
+    dias = _dias_del_frame(df)
+    out = df
+    hechos: list[tuple[str, float, float, float]] = []
+    for fecha, ratio in sorted(eventos):
+        try:
+            r = float(ratio)
+            corte = pd.Timestamp(fecha)
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(r) or r <= 0 or r == 1.0:
+            continue
+        close = pd.to_numeric(out["Close"], errors="coerce").to_numpy(dtype=float)
+        validos = np.isfinite(close) & (close > 0)
+        previas = validos & (dias < corte)
+        desde = validos & (dias >= corte)
+        if not previas.any() or not desde.any():
+            continue
+        c0 = float(close[np.flatnonzero(previas)[-1]])
+        c1 = float(close[np.flatnonzero(desde)[0]])
+        if abs(c1 * r / c0 - 1.0) > tol:
+            continue
+        if out is df:
+            out = df.copy()
+        antes = np.asarray(dias < corte)
+        for col in _COLS_DE_PRECIO:
+            if col in out.columns:
+                v = pd.to_numeric(out[col], errors="coerce").to_numpy(dtype=float)
+                out[col] = np.where(antes, v / r, v)
+        if "Volume" in out.columns:
+            tipo = out["Volume"].dtype
+            v = pd.to_numeric(out["Volume"], errors="coerce").to_numpy(dtype=float)
+            nuevo = np.where(antes, v * r, v)
+            out["Volume"] = np.round(nuevo).astype(tipo) if pd.api.types.is_integer_dtype(tipo) else nuevo
+        hechos.append((str(fecha), r, c0, c1))
+    return out, hechos
+
+
+def _ajustar_si_yahoo_no_ajusto(
+    ticker_upper: str, df: pd.DataFrame, period: str, interval: str
+) -> pd.DataFrame:
+    """El paso de ``_finalize_historical`` de la tarea 493: sólo pide red ante un salto.
+
+    Fail-safe: si algo falla, el frame sigue como vino, que es la conducta de antes.
+    """
+    try:
+        if interval != "1d" or not tiene_salto_de_un_dia(df):
+            return df
+        eventos = get_split_events(ticker_upper, allow_network=True)
+        if not eventos:
+            return df
+        out, hechos = ajustar_splits_sin_aplicar(df, eventos)
+    except Exception:
+        log.exception(
+            "%s: falló el chequeo de split sin ajustar (tarea 493); el frame queda como vino", ticker_upper
+        )
+        return df
+    for fecha, r, c0, c1 in hechos:
+        if (ticker_upper, fecha) in _SPLIT_SIN_AJUSTAR_AVISADO:
+            continue
+        _SPLIT_SIN_AJUSTAR_AVISADO.add((ticker_upper, fecha))
+        log.warning(
+            "%s (%s/%s): Yahoo sirvió el histórico SIN ajustar por el split %g:1 del %s (cierre %.2f → %.2f); "
+            "se ajustó antes de cachearlo (tarea 493)",
+            ticker_upper,
+            period,
+            interval,
+            r,
+            fecha,
+            c0,
+            c1,
+        )
+    return out
 
 
 def get_historical_data(ticker: str, period: str = "1y", interval: str = "1d") -> pd.DataFrame | None:

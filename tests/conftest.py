@@ -179,9 +179,9 @@ def _cortar_fetches_de_tooltip():
         mod.shutdown()
 
 
-# Los cuatro memos por ticker de ``data.yahoo_finance``, con nombre y motivo.
-# Todos son ``dict`` module-level y ninguno se borra solo: sobreviven de un test al
-# siguiente, y los cuatro **cambian si se pega o no a la red**.
+# Los memos por ticker de ``data.yahoo_finance``, con nombre y motivo.
+# Todos son module-level y ninguno se borra solo: sobreviven de un test al siguiente,
+# y los cuatro primeros **cambian si se pega o no a la red**.
 _MEMOS_POR_TICKER = (
     "_out_of_band_streak",  # n rechazos seguidos; a n>=_ESCALATE_AFTER habilita el fetch de splits
     "_split_factor_cache",  # lo contrario: un factor cacheado EVITA ese fetch
@@ -189,6 +189,10 @@ _MEMOS_POR_TICKER = (
     "_opinion_log",  # el veredicto que lee el guard del engine (tarea 201)
     "_PROVISIONAL_AVISADO",  # qué tickers ya avisaron barra provisional (tarea 112)
     "_PROVISIONAL_PENDIENTES",  # los que esperan el resumen de una línea (tarea 243)
+    # Tarea 493: desde que cada descarga con un salto pide los splits, éste lo llena cualquier
+    # test que baje un frame que salte, y un `[]` memoizado EVITA el fetch del test siguiente.
+    "_split_events_cache",
+    "_SPLIT_SIN_AJUSTAR_AVISADO",  # qué (ticker, fecha) ya avisó un split sin ajustar (tarea 493)
 )
 
 
