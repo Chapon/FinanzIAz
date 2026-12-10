@@ -683,8 +683,9 @@ class HomeTab(QWidget):
         else:
             # El invertido neto queda de respaldo: en una cartera comprada en un solo día es UN punto.
             self.hero_title.setText(f"{r['nombre']} — capital invertido neto (sin cierres en el cache)")
+            # Tarea 492: los avisos van también acá; el de un split sin registrar se perdía sin cierres.
             self.hero_sub.setText(
-                "Compras menos ventas acumuladas, a precio de transacción (no es valor de mercado)"
+                f"Compras menos ventas acumuladas, a precio de transacción (no es valor de mercado){cola}"
             )
             self.hero_chart.set_data(
                 [SimpleNamespace(snapshot_at=f, total_equity=v) for f, v in r["invertido_neto"]],

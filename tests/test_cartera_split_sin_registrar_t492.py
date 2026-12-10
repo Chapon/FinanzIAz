@@ -172,8 +172,28 @@ def _qapp():
     return _APP
 
 
+# Los cierres los fija el test: `cierres_del_cache` lee `data/parquet` del repo, que en la máquina de
+# Chapa existe y en el CI no. Con los de verdad, este test pasó en Windows por la rama del valor de
+# mercado y en el CI cayó a la del invertido neto, que no mostraba los avisos (el rojo de 95a367f).
+_CIERRES = {
+    t: [(date(2024, 1, 2), px), (date(2025, 8, 1), px), (date(2026, 11, 13), px), (date(2026, 12, 9), px)]
+    for t, px in (("EMBJ", 19.54), ("NVDA", 180.0))
+}
+RAMAS = {"con_cierres": "valor de mercado", "sin_cierres": "capital invertido neto"}
+
+
+@pytest.fixture(params=sorted(RAMAS))
+def rama(request, monkeypatch):
+    """Las dos ramas del gráfico de la cartera: con cierres en el cache y sin ninguno."""
+    import database.cartera_real as cr
+
+    cierres = _CIERRES if request.param == "con_cierres" else {}
+    monkeypatch.setattr(cr, "cierres_del_cache", lambda ts: {t: cierres[t] for t in ts if t in cierres})
+    return request.param
+
+
 @pytest.fixture
-def home_sincronica(cartera_embj, monkeypatch):
+def home_sincronica(cartera_embj, rama, monkeypatch):
     """HomeTab con los splits entregados en el hilo de la GUI: la DB en memoria no se ve desde otro."""
     import os
 
@@ -190,6 +210,7 @@ def home_sincronica(cartera_embj, monkeypatch):
     monkeypatch.setattr(HomeTab, "_lanzar_splits", _sincronico)
     home = HomeTab()
     home.pedidos = pedidos
+    home.rama = rama
     yield home
     home.hero_chart.cleanup()
     home.deleteLater()
@@ -197,16 +218,17 @@ def home_sincronica(cartera_embj, monkeypatch):
 
 def test_home_AVISA_el_split_de_EMBJ_y_no_el_de_NVDA(home_sincronica):
     home = home_sincronica
+    assert RAMAS[home.rama] in home.hero_title.text(), "el caso tiene que pasar por la rama que dice"
     assert home.pedidos == [["EMBJ", "NVDA"]], "pide los de las tenencias abiertas de «Mis Acciones»"
     assert home._splits == {"EMBJ": [(date(2026, 11, 16), 4.0)]}
     delta = home.kpi_pl.delta_lbl.text()
     assert "split sin registrar: EMBJ" in delta and "NVDA" not in delta
     sub = home.hero_sub.text()
     assert "EMBJ: Yahoo informa un split 4:1 del 16/11/26 que la cartera no registra" in sub
-    assert "NVDA" not in sub
+    assert "NVDA: Yahoo informa un split" not in sub
 
 
-def test_home_sin_splits_de_yahoo_no_dice_nada(cartera_embj, monkeypatch):
+def test_home_sin_splits_de_yahoo_no_dice_nada(cartera_embj, rama, monkeypatch):
     """El control: con los mismos datos y sin eventos, ni la tarjeta ni el gráfico hablan de splits."""
     import os
 
@@ -217,6 +239,7 @@ def test_home_sin_splits_de_yahoo_no_dice_nada(cartera_embj, monkeypatch):
     monkeypatch.setattr(HomeTab, "_lanzar_splits", lambda self, tickers: self._splits_listos({}))
     home = HomeTab()
     try:
+        assert RAMAS[rama] in home.hero_title.text()
         assert home._splits == {}
         assert "split" not in home.kpi_pl.delta_lbl.text()
         assert "split" not in home.hero_sub.text()
