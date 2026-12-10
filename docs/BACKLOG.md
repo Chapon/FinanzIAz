@@ -20,28 +20,7 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-- **WIP 415 — Tarea 491 (AUDITORIA-TANDA-2026-12) CERRADA 2026-12-10 — ocho hallazgos, dos MEDIUM y seis LOW, ninguno HIGH; dejan la 496 a la 501** (`docs/auditoria_tanda_2026-12-10.md`) (origen: pedido de Chapa, 2026-12-04). CI de `dbc4573` (la 493) VERDE al abrir. El de `af34776` (su hash) dio *no se sabe* (HTTP 502) y, releído con `--sha`, **VERDE**.
-  - **Cómo se corrió.**
-    - Los kill-criteria de las doce áreas se congelaron juntos a las 12:45, antes de abrir los archivos de ninguna, en las dos direcciones. La ventana es `f33fdc4..af34776`, con el log desde el 2026-11-11 18:42:59.
-    - La DB se leyó de una copia con `mode=ro`, y las funciones del repo, de otra copia.
-    - Se mutaron cuatro guards en el árbol, cada uno desde una copia y restaurado con `cmp`.
-    - Nada se le pidió a la SEC.
-  - **Los dos MEDIUM.**
-    - **[A-2] → 496.** La tira de Paper dice *«Commission: 0.10%»*, del campo legacy. Con el plan `tiered`, la cuenta 2 pagó 0,0132% (154,32 sobre 1.166.577,55). Es la frase que la 468 corrigió en el harness, viva en la pantalla.
-    - **[B-1] → 497.** La opinión cuenta los retornos de «5d» y «20d» en filas, y la referencia de MARA, BTC-USD, cotiza los siete días. Compara 29 días de MARA con 20 de bitcoin bajo el mismo rótulo. Ninguna opinión lo usó todavía.
-  - **Los seis LOW.**
-    - **[J-1] → 498.** Una opinión pedida durante el harvest diario no pudo guardar sus noticias: `database is locked`, 33 s después del pedido. La nota le dijo a Claude que fue la red.
-    - **[D-1] → 499.** El guard de la 408 sigue en verde con el harvest llamando a `python` pelado.
-    - **[K-2] y [K-1] → 500.** filelock 4.2.9, de desarrollo, tiene 30 CVE posteriores a la tanda del 16/11, y el audit del CI no mira las dependencias de desarrollo. `dateutil` se importa sin estar declarado.
-    - **[A-1], [A-3], la deuda de método y lo diferido → 501.**
-  - **Fase adversarial.** Como no quedó ningún HIGH, no se le pidió nada al `verificador`. La refutación de los dos MEDIUM fue propia: le sacó una pata a [A-2] (el campo sí reserva presupuesto) y angostó [B-1] a la referencia.
-  - **Retirados: ocho instrumentos** (§2). Entre ellos, el interés de la caja recalculado con el día de Buenos Aires, cuando la app usa el de Nueva York, y las ruedas leídas de `SPY__max`, que termina el 10-01, en vez de la serie empalmada.
-  - **Limpio.** C (desvíos), E (estado), G (cuentas, al centavo), H (Slack: 15 de 15 envíos; backups restaurables) e I (salvo lo diferido), y L sin ninguna firma sin clasificar. Seis arreglos de la ventana se confirman en el log: 455, 439, 397, 414, 489/490 y 432.
-  - **¿Por qué no antes?**
-    - Seis hallazgos son (a): la ventana los trajo.
-    - [A-2] es (b): las tandas anteriores miraban sólo los números nuevos.
-    - [A-3] es **(c-metodo)**: la tanda del 16/11 nombró el arranque y no armó la lista de lugares con `grep`. Va al §6 y a la 501.
-  - **Los cuatro comandos corrieron después de escribir este registro.**
+Nada en marcha.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -779,6 +758,8 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 > **Repriorizado 2026-12-10e** con el hash de la **493** (un histórico diario sin ajustar por un split que Yahoo informa se ajusta antes de cachearse), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 09:48), así que la próxima trabajable es la **491**. El orden queda **494 → 327 → 491 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-10f** al cerrar la **491** (la tanda de las 12 áreas, `docs/auditoria_tanda_2026-12-10.md`), que deja seis tareas: las dos MEDIA van primero entre las trabajables —la **497** (la referencia BTC de la opinión de MARA, una tenencia real: va antes de su próxima opinión) y la **496** (la tira de Paper con la comisión legacy)—, y después las cuatro BAJA: la **498** (las noticias a demanda contra el lock del harvest), la **500** (filelock y `dateutil`), la **499** (el guard de la 408) y la **501** (los textos, la deuda de método y lo diferido). La **494** y la **327** siguen esperando la app cerrada (abierta desde las 09:48). El orden queda **491 → 494 → 327 → 497 → 496 → 498 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-10g** con el hash de la **491** (la tanda de las 12 áreas), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 09:48), así que la próxima trabajable es la **497**. El orden queda **494 → 327 → 497 → 496 → 498 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2423,7 +2404,7 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 - **Kill-criteria.** EMBJ con 68 acciones a 14,45 (o lo que diga el CSV) y Home con su valor y su ganancia recalculados a mano; un test con una tenencia y un split posterior a su última transacción, en el que la versión de hoy se calla y la nueva lo ve. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna para (2) y (3); (1) escribe la DB, con la app cerrada, como la 327.
 
-### 491. AUDITORIA-TANDA-2026-12 — La tanda de las 12 áreas sobre lo que cambió desde la 429 (2026-11-16)  ·  origen: pedido de Chapa (2026-12-04, *«Tanda completa»*), con la cola entera esperando a alguien · severidad **MEDIA** (lo que la suite y el CI no ven por construcción)
+### 491. ~~AUDITORIA-TANDA-2026-12 — La tanda de las 12 áreas sobre lo que cambió desde la 429 (2026-11-16)~~ · **CERRADA 2026-12-10 — ocho hallazgos, dos MEDIUM y seis LOW, ninguno HIGH; dejan la 496 a la 501** (`docs/auditoria_tanda_2026-12-10.md`) (`bea3707`) · **movida a *Hecho reciente* con el detalle**  ·  origen: pedido de Chapa (2026-12-04, *«Tanda completa»*), con la cola entera esperando a alguien · severidad **MEDIA** (lo que la suite y el CI no ven por construcción)
 
 - **Qué.** Una corrida de `/audit` de las doce áreas (skill `auditoria`), con los kill-criteria de las doce congelados juntos antes de abrir los archivos de ninguna, como la 429 (`docs/auditoria_tanda_2026-11-16.md`). Ventana: desde la 429 hasta el `HEAD` al abrirla. En el medio se cerraron casi todas las tareas de la 430 a la 490: el CI atascado, el relanzado con el `.venv`, la marca de WIP en la opinión, EDGAR y los pares en la opinión, el interés de la caja, los scripts como librería de la app y el vigía.
 - **Entregable.** `docs/auditoria_tanda_<fecha>.md` con lo que sobrevivió al `verificador` (HIGH y CRITICAL, con mandato de refutar), lo rechazado con su motivo, el alcance no mirado y la tabla hallazgo → tarea, sin filas vacías.
@@ -5695,6 +5676,29 @@ Todo lo de arriba se construye sobre datos gratuitos con límites conocidos; ten
 
 Lo cerrado, del más nuevo al más viejo. **Hasta la tarea 338 (2026-10-09)** los cierres se apilaban en *En curso* como «WIP NNN … CERRADA» —eran 288 entradas: 228 «WIP», del 0 al 278, y 60 de contexto y de decisiones—; se movieron acá **enteras y en su orden**. Debajo de ellos siguen los `[x]` de julio, que es donde la sección se había dejado de usar.
 
+- **WIP 415 — Tarea 491 (AUDITORIA-TANDA-2026-12) CERRADA 2026-12-10 — ocho hallazgos, dos MEDIUM y seis LOW, ninguno HIGH; dejan la 496 a la 501** (`docs/auditoria_tanda_2026-12-10.md`) (`bea3707`) (origen: pedido de Chapa, 2026-12-04). CI de `dbc4573` (la 493) VERDE al abrir. El de `af34776` (su hash) dio *no se sabe* (HTTP 502) y, releído con `--sha`, **VERDE**.
+  - **Cómo se corrió.**
+    - Los kill-criteria de las doce áreas se congelaron juntos a las 12:45, antes de abrir los archivos de ninguna, en las dos direcciones. La ventana es `f33fdc4..af34776`, con el log desde el 2026-11-11 18:42:59.
+    - La DB se leyó de una copia con `mode=ro`, y las funciones del repo, de otra copia.
+    - Se mutaron cuatro guards en el árbol, cada uno desde una copia y restaurado con `cmp`.
+    - Nada se le pidió a la SEC.
+  - **Los dos MEDIUM.**
+    - **[A-2] → 496.** La tira de Paper dice *«Commission: 0.10%»*, del campo legacy. Con el plan `tiered`, la cuenta 2 pagó 0,0132% (154,32 sobre 1.166.577,55). Es la frase que la 468 corrigió en el harness, viva en la pantalla.
+    - **[B-1] → 497.** La opinión cuenta los retornos de «5d» y «20d» en filas, y la referencia de MARA, BTC-USD, cotiza los siete días. Compara 29 días de MARA con 20 de bitcoin bajo el mismo rótulo. Ninguna opinión lo usó todavía.
+  - **Los seis LOW.**
+    - **[J-1] → 498.** Una opinión pedida durante el harvest diario no pudo guardar sus noticias: `database is locked`, 33 s después del pedido. La nota le dijo a Claude que fue la red.
+    - **[D-1] → 499.** El guard de la 408 sigue en verde con el harvest llamando a `python` pelado.
+    - **[K-2] y [K-1] → 500.** filelock 4.2.9, de desarrollo, tiene 30 CVE posteriores a la tanda del 16/11, y el audit del CI no mira las dependencias de desarrollo. `dateutil` se importa sin estar declarado.
+    - **[A-1], [A-3], la deuda de método y lo diferido → 501.**
+  - **Fase adversarial.** Como no quedó ningún HIGH, no se le pidió nada al `verificador`. La refutación de los dos MEDIUM fue propia: le sacó una pata a [A-2] (el campo sí reserva presupuesto) y angostó [B-1] a la referencia.
+  - **Retirados: ocho instrumentos** (§2). Entre ellos, el interés de la caja recalculado con el día de Buenos Aires, cuando la app usa el de Nueva York, y las ruedas leídas de `SPY__max`, que termina el 10-01, en vez de la serie empalmada.
+  - **Limpio.** C (desvíos), E (estado), G (cuentas, al centavo), H (Slack: 15 de 15 envíos; backups restaurables) e I (salvo lo diferido), y L sin ninguna firma sin clasificar. Seis arreglos de la ventana se confirman en el log: 455, 439, 397, 414, 489/490 y 432.
+  - **¿Por qué no antes?**
+    - Seis hallazgos son (a): la ventana los trajo.
+    - [A-2] es (b): las tandas anteriores miraban sólo los números nuevos.
+    - [A-3] es **(c-metodo)**: la tanda del 16/11 nombró el arranque y no armó la lista de lugares con `grep`. Va al §6 y a la 501.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
+  - **CI:** `bea3707` VERDE.
 - **WIP 414 — Tarea 493 (HISTORICO-YAHOO-SIN-AJUSTAR-POR-SPLIT) CERRADA 2026-12-10 — un histórico diario que Yahoo sirve sin ajustar por un split que él mismo informa se ajusta antes de cachearse; en todo el cache había uno, el `1y` de EMBJ** (`dbc4573`) (origen: la 492, parte (3)). CI de `a56ff97` (la 495) VERDE al abrir; el de `ed816e1` (su hash), VERDE.
   - **La decisión (2), tomada antes de codear: ajustar, no descartar.** El split sale de la misma fuente, tiene que explicar el salto en su fecha y en su sentido (±20 %, la tolerancia de la 63), y el ajuste es lo que `auto_adjust` tenía que haber hecho; un frame ya ajustado no salta, así que repetirlo no cambia nada. Descartarlo dejaba al ticker sin histórico —Home, la opinión y el análisis, vacíos— y lo rebajaba en cada pedido. Es dato, no una decisión de trading: no hay umbral que backtestear.
   - **El cambio.** `data/yahoo_finance.py`: `_finalize_historical` llama, **antes de la QA**, a `_ajustar_si_yahoo_no_ajusto`. Con un frame diario que tiene un salto de un día de ×1,4 o más (`tiene_salto_de_un_dia`), y sólo entonces, pide los splits (`get_split_events`, con red y su memo de 6 h); `ajustar_splits_sin_aplicar` (pura) toma cada split `r` cuya fecha cruza una caída de `1/r` —el último cierre anterior contra el primero en o después de la fecha: EMBJ no tuvo rueda el 16/11— y lleva las barras anteriores a la escala de hoy: precios ÷ `r`, volumen × `r`, con el tipo de la columna. Un WARNING por (ticker, fecha) y proceso. Fail-safe: si algo falla, el frame queda como vino. Va antes de la QA porque su `ffill` rellenaría una fila vacía del día del split con el precio de antes, y lo taparía. Los dos caminos de descarga de producción (`get_historical_data` y el lote) terminan ahí; no hay otro.
