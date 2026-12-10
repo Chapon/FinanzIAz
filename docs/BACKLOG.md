@@ -20,7 +20,28 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 415 — Tarea 491 (AUDITORIA-TANDA-2026-12) CERRADA 2026-12-10 — ocho hallazgos, dos MEDIUM y seis LOW, ninguno HIGH; dejan la 496 a la 501** (`docs/auditoria_tanda_2026-12-10.md`) (origen: pedido de Chapa, 2026-12-04). CI de `dbc4573` (la 493) VERDE al abrir. El de `af34776` (su hash) dio *no se sabe* (HTTP 502) y, releído con `--sha`, **VERDE**.
+  - **Cómo se corrió.**
+    - Los kill-criteria de las doce áreas se congelaron juntos a las 12:45, antes de abrir los archivos de ninguna, en las dos direcciones. La ventana es `f33fdc4..af34776`, con el log desde el 2026-11-11 18:42:59.
+    - La DB se leyó de una copia con `mode=ro`, y las funciones del repo, de otra copia.
+    - Se mutaron cuatro guards en el árbol, cada uno desde una copia y restaurado con `cmp`.
+    - Nada se le pidió a la SEC.
+  - **Los dos MEDIUM.**
+    - **[A-2] → 496.** La tira de Paper dice *«Commission: 0.10%»*, del campo legacy. Con el plan `tiered`, la cuenta 2 pagó 0,0132% (154,32 sobre 1.166.577,55). Es la frase que la 468 corrigió en el harness, viva en la pantalla.
+    - **[B-1] → 497.** La opinión cuenta los retornos de «5d» y «20d» en filas, y la referencia de MARA, BTC-USD, cotiza los siete días. Compara 29 días de MARA con 20 de bitcoin bajo el mismo rótulo. Ninguna opinión lo usó todavía.
+  - **Los seis LOW.**
+    - **[J-1] → 498.** Una opinión pedida durante el harvest diario no pudo guardar sus noticias: `database is locked`, 33 s después del pedido. La nota le dijo a Claude que fue la red.
+    - **[D-1] → 499.** El guard de la 408 sigue en verde con el harvest llamando a `python` pelado.
+    - **[K-2] y [K-1] → 500.** filelock 4.2.9, de desarrollo, tiene 30 CVE posteriores a la tanda del 16/11, y el audit del CI no mira las dependencias de desarrollo. `dateutil` se importa sin estar declarado.
+    - **[A-1], [A-3], la deuda de método y lo diferido → 501.**
+  - **Fase adversarial.** Como no quedó ningún HIGH, no se le pidió nada al `verificador`. La refutación de los dos MEDIUM fue propia: le sacó una pata a [A-2] (el campo sí reserva presupuesto) y angostó [B-1] a la referencia.
+  - **Retirados: ocho instrumentos** (§2). Entre ellos, el interés de la caja recalculado con el día de Buenos Aires, cuando la app usa el de Nueva York, y las ruedas leídas de `SPY__max`, que termina el 10-01, en vez de la serie empalmada.
+  - **Limpio.** C (desvíos), E (estado), G (cuentas, al centavo), H (Slack: 15 de 15 envíos; backups restaurables) e I (salvo lo diferido), y L sin ninguna firma sin clasificar. Seis arreglos de la ventana se confirman en el log: 455, 439, 397, 414, 489/490 y 432.
+  - **¿Por qué no antes?**
+    - Seis hallazgos son (a): la ventana los trajo.
+    - [A-2] es (b): las tandas anteriores miraban sólo los números nuevos.
+    - [A-3] es **(c-metodo)**: la tanda del 16/11 nombró el arranque y no armó la lista de lugares con `grep`. Va al §6 y a la 501.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -756,6 +777,8 @@ Nada en marcha.
 > **Repriorizado 2026-12-10d** con el hash de la **495** (ningún test lee el cache de parquet de la máquina sin pedirlo), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** sigue primera y sigue esperando la app cerrada y la elección de Chapa, así que la próxima trabajable es la **493**. El orden queda **494 → 493 → 327 → 491 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-10e** con el hash de la **493** (un histórico diario sin ajustar por un split que Yahoo informa se ajusta antes de cachearse), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 09:48), así que la próxima trabajable es la **491**. El orden queda **494 → 327 → 491 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-10f** al cerrar la **491** (la tanda de las 12 áreas, `docs/auditoria_tanda_2026-12-10.md`), que deja seis tareas: las dos MEDIA van primero entre las trabajables —la **497** (la referencia BTC de la opinión de MARA, una tenencia real: va antes de su próxima opinión) y la **496** (la tira de Paper con la comisión legacy)—, y después las cuatro BAJA: la **498** (las noticias a demanda contra el lock del harvest), la **500** (filelock y `dateutil`), la **499** (el guard de la 408) y la **501** (los textos, la deuda de método y lo diferido). La **494** y la **327** siguen esperando la app cerrada (abierta desde las 09:48). El orden queda **491 → 494 → 327 → 497 → 496 → 498 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2305,6 +2328,69 @@ Nada en marcha.
 - **Alcance.** (1) Reproducirlo con `tests/lock_real.py`: una cuenta con un dividendo por acreditar y un `prices_provider` que escribe su cache por otra conexión. (2) Si se reproduce, pedir los precios antes de cualquier escritura de la sesión (o acreditar después de pedirlos, cuidando que el efectivo siga entrando al sizing de ese scan, que es la razón por la que la 222 lo puso antes de la estrategia). (3) Si no, decir por qué no y cerrar.
 - **Kill-criteria.** El test contra el lock real, en rojo antes del arreglo y en verde después; la paridad de la 461 sin regrabar. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna. Toca el motor vivo: va primera de la cola.
+
+### 501. TANDA-491-TEXTOS-METODO-Y-DIFERIDO — Dos textos que se quedaron cortos, la deuda de método de la tanda y lo que no alcanzó a mirar  ·  origen: `docs/auditoria_tanda_2026-12-10.md` [A-1], [A-3], §6 y §7 · severidad **BAJA** (textos, método y alcance)
+
+- **[A-1]** `config/settings_manager.py:293-300` (el comentario de `paper_regime_scale_factor`) cita la 465 —*«en 2021-08 → 2026-07 el escalado pierde contra la caja … y en 2017 → 2021 gana»*— sin la salvedad de la 473. Con el orden del vivo da al revés. Tampoco tiene la de la caja cobrando (487, 488). `docs/SETTINGS_REFERENCE.md:48` y la acción manual del factor sí las tienen.
+- **[A-3]** `.claude/skills/finanzias-conventions/SKILL.md:91` describe el arranque como *«leerlo al empezar»* y no pide `python scripts/check_ci.py --ultimo`. Lo piden la regla 7 y la sección *Backlog* de `CLAUDE.md`.
+- **§6, deuda de método, para `.claude/skills/auditoria/SKILL.md`:**
+  - (a) Antes de comparar un proceso lugar contra lugar, la lista de lugares se arma con un `grep` de su disparador (*«al empezar»*, *«al cerrar»*, *«reabr»*) en `CLAUDE.md`, `.claude/` y el header del backlog. Es la (c-metodo) de [A-3].
+  - (b) Una cifra **por día** de la app usa el día de Nueva York, el de la rueda (`equity_diaria_marcada`, el interés de la caja, las bandas de la 475), y se recalcula con ese día, no con el local ni con el UTC.
+  - (c) Una serie de referencia se lee con su empalme (`load_benchmark_series`), no del frame suelto.
+- **§7, lo diferido:**
+  - (1) Una muestra de tres tickers de la cartera real con opinión, con cada bloque contra su fuente: las noticias contra su texto, el volumen contra la barra del día, y la deuda, las acciones, la caja y el capex contra el balance de Yahoo. La tanda miró sólo AV (un ETF) y NVDA. Lo de EDGAR contra la SEC sigue en la 444 y la 447.
+  - (2) Los guards de la 431, 432, 433, 435 y 490, mutados en el sentido del falso positivo. La tanda los leyó sin mutarlos.
+- **Kill-criteria.** Los dos textos corregidos. La skill con (a) a (c), sin montos con `$` y un dígito (el test de la 437). (1) y (2) con su resultado en el registro: lo que salga se anota como tarea. Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna.
+
+### 500. DEPS-FILELOCK-Y-DATEUTIL — filelock 4.2.9, que está en el lock, tiene 30 CVE publicadas, y el audit del CI no mira las dependencias de desarrollo; y `dateutil` se importa sin estar declarado  ·  origen: `docs/auditoria_tanda_2026-12-10.md` [K-2] y [K-1] · severidad **BAJA** (desarrollo; sin superficie en la app)
+
+- **Qué pasa.**
+  - **[K-2]** `pip-audit -r requirements.lock` (2026-12-10) encuentra 30 CVE en filelock 4.2.9 (CVE-2026-1443xx), arregladas en 4.2.12 y 4.3.0, además de la PYSEC-2024-110 de scikit-learn, que está aceptada. filelock es de desarrollo: lo piden virtualenv, python-discovery y CacheControl[filecache] (de pip-audit), y está en el lock desde `3303f28` (2026-11-06). La tanda del 16/11 no lo vio, así que las CVE son posteriores.
+  - El job `audit` del CI (`ci.yml:113-121`) instala `requirements.txt -c requirements.lock` y `pip-audit` por separado: las dependencias de desarrollo del lock quedan fuera de su población. El done no audita. Nada lo iba a avisar.
+  - **[K-1]** `ui/paper/equity_chart.py:157` hace `from dateutil.tz import tzlocal` (la 476), y `python-dateutil` no está en ningún `requirements`. Llega con pandas 2.3.3 (`python-dateutil>=2.8.2`) y con matplotlib.
+- **Alcance.**
+  - (1) Subir filelock en el lock con `scripts/lock_requirements.py`, y que `pip-audit -r requirements.lock` quede sólo con lo aceptado.
+  - (2) Decidir si el job `audit` instala también `requirements-dev.txt -c requirements.lock`. Si no, decirlo en su comentario.
+  - (3) Declarar `python-dateutil` con rango y techo (la 391), o importarlo dentro de un `try` con `zoneinfo` de respaldo, como `_new_york_tz`.
+- **Kill-criteria.** `pip-audit -r requirements.lock` sólo con las aceptadas; el lock y el `.venv` iguales; `tests/test_dependencias_con_techo_t391.py` en verde con lo nuevo. Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna.
+
+### 499. GUARD-408-DECLARA-NO-USA — El test de la 408 verifica que el `.bat` del harvest declare el `.venv` en `PY`, no que sus llamadas lo usen  ·  origen: `docs/auditoria_tanda_2026-12-10.md` [D-1] · severidad **BAJA** (el `.bat` es manual desde la 240)
+
+- **Qué pasa.** `tests/test_bat_harvest_usa_el_venv_t408.py:14-17` pide la línea `set PY=%REPO%\.venv\Scripts\python.exe` y que no diga *anaconda*. Con `"%PY%" scripts\harvest_catalysts.py` cambiado a `python scripts\harvest_catalysts.py` da **2 passed** (mutación sobre una copia, restaurada). Con `python` pelado corre el primero del `PATH`, que en esta máquina incluye el stub de WindowsApps.
+- **Alcance.** Que el test exija que toda línea del `.bat` que invoque Python lo haga con `"%PY%"`. Mirar si `abrir_app.bat` y `refrescar_dashboard.bat` tienen el mismo hueco en sus tests.
+- **Kill-criteria.** La mutación de arriba, en rojo. Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna.
+
+### 498. NOTICIAS-A-DEMANDA-CONTRA-EL-HARVEST — Una opinión pedida durante el harvest diario no guarda las noticias que baja (`database is locked`), y le dice a Claude que fue la red  ·  origen: `docs/auditoria_tanda_2026-12-10.md` [J-1] · severidad **BAJA** (la opinión sale sin noticias frescas y con una causa falsa; display-only)
+
+- **Qué pasó.** El 2026-12-09, `14:54:50 USO opinión de Claude: pedida para AV` y, a las `14:55:23`, *«Noticias de AV a demanda: falló»*, con traceback hasta `data/guardar_recolectado.py:148` y `database is locked`. Son 33 s: el `busy_timeout` de 30 s más el fetch. El harvest diario corría de 14:48:22 a 14:59:50 (+4.661 noticias), y su fase 2 commitea ticker tras ticker sin pausa. La opinión guardó `bajadas_al_pedir = null`, con la nota *«no se pudieron bajar (sin red o sin respuesta de las fuentes)»*.
+- **Alcance.**
+  - (1) Que la nota distinga el lock de la falta de red y de una fuente que no contesta: el error está a mano.
+  - (2) Que guardar lo bajado no compita con el harvest. Por ejemplo, reintentar al terminar la fase 2; o usar lo bajado en la opinión aunque no se haya podido guardar, y guardarlo después.
+  - (3) Reproducirlo con `tests/lock_real.py`: un escritor que commitea en ráfaga y la opinión pidiendo noticias.
+- **Kill-criteria.** El test contra el lock real: en rojo antes, y en verde después con las noticias en la opinión. La nota con la causa real. Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna.
+
+### 497. OPINION-REFERENCIA-SIETE-DIAS — Los retornos «5d» y «20d» de la opinión se cuentan en filas, y la referencia de MARA (BTC-USD) cotiza los siete días: compara 29 días de MARA con 20 del bitcoin bajo el mismo rótulo  ·  origen: `docs/auditoria_tanda_2026-12-10.md` [B-1] · severidad **MEDIA** (la opinión de una tenencia real; display-only)
+
+- **Qué pasa.** `analysis/opinion_claude.py:1264` (`_retornos`) toma `serie[-6]` y `serie[-21]`. La referencia a mano de MARA (`REFERENCIA_A_MANO`, la 446) es `BTC-USD`, con fines de semana en el cache: para un último día del 2026-11-20, su fila −21 es el 2026-10-31 (20 días corridos). La de MARA, para un último día del 2026-12-09, es el 2026-11-10 (29 días). Los dos se rotulan `"20d"`, con la fecha `al` y sin la del arranque. Los pares (RIOT, CLSK, CIFR, HUT), el ETF y los índices cotizan en el mismo calendario que MARA: el defecto es sólo de la referencia.
+- **Por qué es MEDIA.** La 446 sumó la referencia para separar lo de la empresa de lo del bitcoin, y con ventanas distintas le atribuye a MARA lo que es diferencia de calendario. La cartera real tiene 138 acciones de MARA. Ninguna opinión lo usó todavía: la única de MARA es del 2026-11-20, anterior a la 446.
+- **Alcance.** Los retornos por fecha: el cierre en o antes del día que está N ruedas **del ticker** antes de `al`. O el calendario del ticker para la referencia. Que el bloque diga el día de arranque de cada retorno.
+- **Kill-criteria.** Un test con una serie de siete días por semana contra una de cinco: los dos «20d» arrancan el mismo día. La opinión de MARA reconstruida sobre la copia de la DB con la referencia alineada. Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna. Va antes de la próxima opinión de MARA.
+
+### 496. PAPER-TIRA-COMISION-LEGACY — La tira de configuración de Paper dice «Commission: 0.10%», que es el campo legacy, y con el plan `tiered` la cuenta 2 paga 0,013%  ·  origen: `docs/auditoria_tanda_2026-12-10.md` [A-2] · severidad **MEDIA** (pantalla: el número que la 468 encontró inflando los costos del harness)
+
+- **Qué pasa.**
+  - `ui/paper_tab.py:862-863` (`_refresh_config_strip`) muestra `acct.commission` y `acct.slippage` (0,10% y 0,05%). Con `ibkr_commission_plan = "tiered"`, el motor cobra IBKR Pro Tiered (`engine.py:2315-2325`): la cuenta 2 pagó 154,32 sobre 1.166.577,55 operados, **0,0132%** (0,0147% en los 41 fills desde el 2026-11-11).
+  - El campo sí se usa, pero como reserva del presupuesto de cada compra (`engine.py:2255`) y como estimación de lo que deja una venta (`strategies.py:529`).
+  - La misma pestaña ya usa el plan activo para la comisión estimada de cada orden y de cada posición (`:1046`, `:1468`).
+  - 0,10 + 0,05 es el 0,15% que la 468 encontró declarado como *«espejo de la cuenta viva»*.
+- **Alcance.** Que la tira diga el plan activo y la tasa efectiva de la cuenta (comisiones pagadas sobre lo operado), y que el campo legacy se rotule como lo que es, o se muestre sólo con el plan `legacy`. Lo mismo en el diálogo de la cuenta (`ui/paper/account_dialog.py:128-142`), que lo ofrece como *«Comisión»*.
+- **Kill-criteria.** Con `tiered`, la tira no muestra 0,10% como comisión, y su tasa efectiva coincide con la calculada a mano sobre la copia de la DB. Un test con los dos planes. Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna.
 
 ### 495. ~~SUITE-LEE-EL-CACHE-DE-PARQUET-VIVO — Un test que llega a `cierres_del_cache` lee `data/parquet` del repo, que en la máquina de Chapa está lleno y en el CI no existe, y el cuarto comando no lo aísla~~ · **CERRADA 2026-12-10 — ningún test lee el cache de parquet de la máquina sin pedirlo: el `conftest` lo apunta a un directorio vacío por test, y el escape es `cache_vivo`** (`tests/test_cache_parquet_aislado_t495.py`) (`a56ff97`) · **movida a *Hecho reciente* con el detalle**  ·  origen: el rojo del CI de `95a367f` (la 492, 2026-12-10) · severidad **MEDIA** (CI rojo con los cuatro comandos verdes: la familia de la 175, la 176 y la 300)
 
