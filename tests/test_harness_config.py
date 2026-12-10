@@ -771,6 +771,7 @@ def test_the_anchor_constants_match_the_measured_windows():
     assert POPULATION_LIVE_ACCT2 != POPULATION_LEGACY_41
 
 
+@pytest.mark.cache_vivo  # mide el cohorte real a propósito; sin él se saltea (tarea 495)
 def test_el_ancla_DESCRIBE_al_cohorte_real():
     """**El test que faltaba (tarea 145): nada en la suite comparaba jamas un ancla
     contra un cohorte real.**

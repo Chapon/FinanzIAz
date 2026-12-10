@@ -50,6 +50,12 @@ Lo que NO aísla, dicho en vez de sobreentendido
 * **La ``finanzias.db``.** No hace falta: ``conftest`` ya la re-liga a una temporal por
   PID (``_guard_real_db``) y además el archivo **no está versionado**, así que el CI
   nunca lo tuvo. Igual se declara acá porque es lo primero que uno supondría.
+* **El cache de parquet, ``data/parquet/``.** Tampoco hace falta desde la tarea 495, y
+  antes **sí** hacía: vive en el repo y no cuelga del home, así que este script lo dejaba
+  a la vista y un test de Home con tickers reales pasó acá y cayó en el CI (`95a367f`).
+  Ahora lo aísla ``conftest`` en las dos corridas (``_aislar_el_cache_de_parquet``, por
+  ``FINANZIAS_PARQUET_DIR``, que los hijos heredan); lo leen sólo los tests marcados
+  ``cache_vivo``, que miden el cohorte real a propósito y en el CI se saltean.
 * **Lo que sólo rompe en Linux de verdad:** separadores de path, permisos, locale,
   ``case`` del filesystem. Eso lo ve el CI y no esto. Este script cubre la clase
   *«estado vivo de la máquina»*, que es la que mordió dos veces, y no *«Windows vs

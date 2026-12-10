@@ -482,6 +482,35 @@ def _aislar_credenciales_de_aws(tmp_path, monkeypatch):
         monkeypatch.delenv(var, raising=False)
 
 
+#: La variable que mueve el cache de parquet (``data.parquet_cache.get_parquet_dir``).
+VAR_CACHE_PARQUET = "FINANZIAS_PARQUET_DIR"
+
+
+@pytest.fixture(autouse=True)
+def _aislar_el_cache_de_parquet(request, tmp_path, monkeypatch):
+    """Ningún test lee el cache de parquet de la máquina sin pedirlo (tarea 495).
+
+    ``data/parquet/`` vive en el repo, sin versionar: en la máquina de Chapa tiene los frames
+    de la app y en el CI no existe. Un test de Home con EMBJ y NVDA pasó los cuatro comandos y
+    cayó en el CI (`95a367f`): acá encontraba sus cierres y Home pintaba una rama; allá, otra.
+    El cuarto comando no lo veía, porque mueve el home y esto no cuelga del home. Medido al
+    abrir la 495: **30 tests** llegaban al cache vivo; 26 sin pedirlo —la mayoría, de Home, que
+    leía cierres y la tasa ``^IRX``— y 4 a propósito.
+
+    Va por **variable de entorno**, y no por ``set_parquet_dir``, por dos motivos: un hijo la
+    hereda (el argumento de la 108 y la 211), y un test que fija su propio directorio con
+    ``set_parquet_dir`` sigue ganando, porque el override va antes que la variable. Apunta a
+    un directorio que no existe dentro del ``tmp_path`` del test: se lee vacío y, si el test
+    escribe, escribe ahí.
+
+    **El escape es el marcador ``cache_vivo``**, para los que miden el cohorte real a
+    propósito y se saltean sin él (la 145, la 156, la 184, la 190): esos no se tocan.
+    """
+    if request.node.get_closest_marker("cache_vivo"):
+        return
+    monkeypatch.setenv(VAR_CACHE_PARQUET, str(tmp_path / "parquet_sin_estado"))
+
+
 # ── Cortafuegos de red (tareas 209 y 211) ────────────────────────────────────
 #
 # La implementación vive en `tests/_cortafuegos/cortafuegos_red.py` y NO acá, porque el

@@ -109,6 +109,7 @@ def test_file_key_es_el_token_que_ESCRIBE_el_cache(tmp_path):
 # ── El caso real ─────────────────────────────────────────────────────────────
 
 
+@pytest.mark.cache_vivo  # mide el cohorte real a propósito; sin él se saltea (tarea 495)
 def test_BRK_B_real_se_cruza_contra_sus_hermanos():
     """La medición del enunciado, sobre los frames de verdad: borrar una rueda interior del
     ``10y`` de BRK-B tiene que sumar un hueco. Antes daba 0 y 0."""

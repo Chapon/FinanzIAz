@@ -140,4 +140,5 @@ markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
     "network: tests that hit the real Yahoo Finance API (skip in CI)",
     "real_db: opt-out del rebind in-memory del guard autouse — desde la tarea 108 el test cae en la DB de archivo de la sesión (FINANZIAS_DB_PATH), NO en producción. Hoy no lo usa nadie",
+    "cache_vivo: el test lee A PROPÓSITO el cache de parquet de la máquina (data/parquet) y se saltea sin él; sin el marcador, conftest lo apunta a un directorio vacío por test (tarea 495)",
 ]

@@ -195,6 +195,7 @@ def test_el_INSTRUMENTO_ve_un_iliquido_con_guion(tmp_path):
     assert _min_adv(["AAA", "FALTA"], tmp_path, 20) == ((100_000_000.0, "AAA"), ["FALTA"])
 
 
+@pytest.mark.cache_vivo  # mide el cohorte real a propósito; sin él se saltea (tarea 495)
 def test_la_declaracion_no_promete_MAS_margen_que_el_medido():
     """**El número de verdad, en la dirección que importa.** El mínimo declarado tiene que ser
     menor o igual al medido hoy: si un refresh lo sube, la declaración queda conservadora; si

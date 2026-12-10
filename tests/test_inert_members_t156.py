@@ -171,6 +171,7 @@ def test_y_tambien_sale_cuando_la_cobertura_esta_CORTA(store):
 # ── El caso real ─────────────────────────────────────────────────────────────
 
 
+@pytest.mark.cache_vivo  # mide el cohorte real a propósito; sin él se saltea (tarea 495)
 def test_el_cohorte_vivo_ya_no_tiene_miembros_INERTES():
     """**Decisión de Chapa 2026-09-10: se fue por la (a)** — AVB salió de la watchlist de la
     cuenta viva, del universo del harness y del store PIT, y las anclas se re-midieron.

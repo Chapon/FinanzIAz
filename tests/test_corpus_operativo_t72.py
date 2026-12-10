@@ -69,6 +69,12 @@ _NO_SON_CONSTANTES: dict[str, str] = {
         "`ORACULO_PRIO`, no el de las otras dos. El corpus la nombra porque es la perilla que "
         "alguien tiene que poder buscar al depurar un subproceso que no sale a la red"
     ),
+    "FINANZIAS_PARQUET_DIR": (
+        "nombre de variable de entorno: mueve el cache de parquet (`parquet_cache.get_parquet_dir`). "
+        "El caso de FINANZIAS_BLOQUEAR_RED: vive en el código como el VALOR de `VAR_CACHE_PARQUET` "
+        "en `tests/conftest.py`, y la skill de testing la nombra porque es la que se busca al "
+        "depurar un test que no encuentra sus cierres (tarea 495)"
+    ),
     "ORACULO_PRIO": "es el VALOR de ORACLE_ARM en run_prio_event_t49, no una constante",
     "ANTI_ORACULO_PRIO": "es el VALOR de ANTI_ORACLE_ARM, no una constante propia",
     "FALTA_ESPEJO": (
