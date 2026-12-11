@@ -472,6 +472,10 @@ class NewsEvent(Base):
         Index("ix_news_ticker_published", "ticker", "published_at"),
         Index("ix_news_content_hash", "content_hash", unique=True),
         Index("ix_news_unclassified", "event_type"),
+        # Tarea 509: el dedup del harvest busca cada noticia por URL. Sin índice era un SCAN de la
+        # tabla (53 ms con 148 mil filas), adentro de la transacción de cada ticker y con el lock
+        # tomado: la fase 2 del 2026-12-09 tuvo la base ~4 min, y la opinión de AV no pudo escribir.
+        Index("ix_news_url", "url"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
