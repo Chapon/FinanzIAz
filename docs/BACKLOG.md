@@ -20,28 +20,7 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-- **WIP 419 — Tarea 503 (OPINION-NOTICIAS-DEL-DIA-DEL-BALANCE) CERRADA 2026-12-11 — la elección de noticias manda temas distintos dentro del día, y hasta tres de un día con muchas más noticias que el resto** (`tests/test_opinion_noticias_dia_cargado_t503.py`) (origen: los faltantes de la opinión de CRM del 2026-12-11, pedido de Chapa). Al abrir, el CI de `7799314` (la 502) todavía corría; terminó VERDE antes del cierre.
-  - **El criterio, decidido antes de codear** (alcance 1), con CRM y NVDA sobre la copia de la DB:
-    - Desempatar por `EVENT_PRIORS` (los pesos de `analysis/impact_score.py`) empeoraba NVDA: `executive_change` pesa 0,40 y sacaba la saga del CEO. Descartado.
-    - El elegido no usa pesos. Dentro del día va primero la más relevante; a igual relevancia, la de un tipo que todavía no salió, salvo los de poca señal (`stock_movement`, `macro_sector` y `other`); y después, la más nueva.
-    - Un día **cargado** aporta hasta tres por ronda. Cargado es tener al menos el triple de la mediana de noticias por día de la ventana, y no menos de 10. CRM: 38 el 2/12 y 71 el 3/12, con una mediana de 9.
-  - **El cambio.**
-    - `analysis/opinion_claude.py`: `_ordenar_el_dia` (pura) y el cupo por día en `elegir_noticias`. Las constantes son `CUPO_DIA_CARGADO`, `DIA_CARGADO_FACTOR`, `DIA_CARGADO_MINIMO` y `TIPOS_DE_POCA_SENAL`.
-    - Si no alcanzan los 15 lugares, quedan afuera los días más viejos, como en la 452.
-    - La nota de `cobertura_noticias` y el prompt lo dicen (alcance 3). `VERSION_DATOS` pasa de 21 a 22.
-  - **Kill-criteria, cumplidos.**
-    - CRM al 2026-12-11 15:40 manda *«CRM Stock Drops After-Hours On Soft Q4 Guidance…»* (2/12) y *«Salesforce shares fall 6% as weaker guidance overshadows AI momentum»* (3/12), más el recorte del precio objetivo de Macquarie a 185 (3/12). Antes no llegaba ninguna que nombrara la guía.
-    - NVDA al 2026-11-23 17:00 sigue mandando la salida de Huang y su regreso, y las investigaciones de la SEC, de California y del FBI. Cambian cuatro noticias, cada una por otra del mismo tema. Los tests de la 452 siguen en verde sin regrabarlos.
-    - Hay ocho tests, con datos donde la versión anterior da otra cosa.
-    - Un test de la 406 (`test_la_opinion_de_claude_no_manda_noticias_sin_tipo_ni_tono`) suponía el orden entre dos noticias de la misma hora. La heurística le pone `other` a la pendiente, y ahora va primero la del tipo con señal. Se cambió para que tome cada una por su clasificador; lo que prueba (que cada noticia lleve tipo, tono y clasificador) no cambió.
-    - **Seis mutaciones en rojo**, cada una sobre una copia y restaurada con verificación byte a byte: el cupo siempre en 1, sin el mínimo de 10, sin el desempate por tema, sin los tipos de poca señal, el tema antes que la relevancia, y los días de viejo a nuevo.
-  - **Lo que se pierde, y adónde va.** Los lugares siguen siendo 15. Los extras de los días cargados desplazan a los días más viejos y a las segundas noticias de los días recientes. En CRM se caen:
-    - un avance del balance (29/11) y la baja de Erste Group (28/11);
-    - la nota de CNBC del 4/12 y *«Down A Third…»* del 11/12;
-    - **la venta de Parker Harris del 10/12**. Ese titular era lo único que le contaba la venta a Claude.
-    - La **506** (las operaciones de insiders de Yahoo, en un bloque) la trae como dato y no como titular, y pasa adelante en la cola.
-  - **La app abierta desde las 11:36 corre el código de antes** hasta reabrirla con `abrir_app.bat`.
-  - **Los cuatro comandos corrieron después de escribir este registro.**
+Nada en marcha.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -795,6 +774,8 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 > **Repriorizado 2026-12-11e** con el hash de la **502** (la capitalización con las acciones de hoy), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **503**. El orden queda **494 → 327 → 503 → 498 → 504 → 505 → 506 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-11f** al cerrar la **503** (las noticias del día del balance), sin tareas nuevas. La 503 deja afuera de las 15 noticias de CRM la venta de Parker Harris, que la opinión veía sólo como titular: la **506** (las operaciones de insiders de Yahoo, en un bloque) pasa adelante de la 498, para que la vuelva a ver, ahora como dato. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **503 → 494 → 327 → 506 → 498 → 504 → 505 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-11g** con el hash de la **503** (las noticias del día del balance), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **506**. El orden queda **494 → 327 → 506 → 498 → 504 → 505 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2390,7 +2371,7 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 - **Kill-criteria.** CRM al 2026-12-11 con los números de arriba, calculados a mano de la copia de la DB; un test con el rótulo rotado a destiempo en el que el bloque no compara dos trimestres distintos. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna.
 
-### 503. OPINION-NOTICIAS-DEL-DIA-DEL-BALANCE — La elección de noticias da un lugar por día y desempata por hora: de las ~20 que explican la caída de CRM tras el balance no llegó ninguna  ·  origen: los faltantes de la opinión de CRM del 2026-12-11 (pedido de Chapa) · severidad **MEDIA** (lo que Claude no ve, en la opinión; display-only)
+### 503. ~~OPINION-NOTICIAS-DEL-DIA-DEL-BALANCE — La elección de noticias da un lugar por día y desempata por hora: de las ~20 que explican la caída de CRM tras el balance no llegó ninguna~~ · **CERRADA 2026-12-11 — temas distintos dentro del día, y hasta tres de un día con muchas más noticias que el resto** (`tests/test_opinion_noticias_dia_cargado_t503.py`) (`6f4b097`) · **movida a *Hecho reciente* con el detalle**  ·  origen: los faltantes de la opinión de CRM del 2026-12-11 (pedido de Chapa) · severidad **MEDIA** (lo que Claude no ve, en la opinión; display-only)
 
 - **Qué pasa.** `elegir_noticias` (la 452) reparte las 15 por rondas, una por día, y entre las de igual relevancia gana la más nueva. CRM al 2026-12-11: 340 noticias en la ventana, 165 entre el 2/12 a las 18:00 y el 5/12.
   - Unas 20 explican la caída: la guía de ventas del 4.º trimestre ~1% abajo del consenso, el cRPO guiado a ~9-10% contra ~11% esperado, las dudas sobre el crecimiento orgánico entre adquisiciones; y doce recortes de precio objetivo. Casi todas con `event_type` `guidance_cut` o `earnings_results` y relevancia 1,0.
@@ -5778,6 +5759,28 @@ Todo lo de arriba se construye sobre datos gratuitos con límites conocidos; ten
 
 Lo cerrado, del más nuevo al más viejo. **Hasta la tarea 338 (2026-10-09)** los cierres se apilaban en *En curso* como «WIP NNN … CERRADA» —eran 288 entradas: 228 «WIP», del 0 al 278, y 60 de contexto y de decisiones—; se movieron acá **enteras y en su orden**. Debajo de ellos siguen los `[x]` de julio, que es donde la sección se había dejado de usar.
 
+- **WIP 419 — Tarea 503 (OPINION-NOTICIAS-DEL-DIA-DEL-BALANCE) CERRADA 2026-12-11 — la elección de noticias manda temas distintos dentro del día, y hasta tres de un día con muchas más noticias que el resto** (`tests/test_opinion_noticias_dia_cargado_t503.py`) (`6f4b097`) (origen: los faltantes de la opinión de CRM del 2026-12-11, pedido de Chapa). Al abrir, el CI de `7799314` (la 502) todavía corría; terminó VERDE antes del cierre, y el de `e8976e7` (su hash), VERDE. El de `6f4b097`, **VERDE**.
+  - **El criterio, decidido antes de codear** (alcance 1), con CRM y NVDA sobre la copia de la DB:
+    - Desempatar por `EVENT_PRIORS` (los pesos de `analysis/impact_score.py`) empeoraba NVDA: `executive_change` pesa 0,40 y sacaba la saga del CEO. Descartado.
+    - El elegido no usa pesos. Dentro del día va primero la más relevante; a igual relevancia, la de un tipo que todavía no salió, salvo los de poca señal (`stock_movement`, `macro_sector` y `other`); y después, la más nueva.
+    - Un día **cargado** aporta hasta tres por ronda. Cargado es tener al menos el triple de la mediana de noticias por día de la ventana, y no menos de 10. CRM: 38 el 2/12 y 71 el 3/12, con una mediana de 9.
+  - **El cambio.**
+    - `analysis/opinion_claude.py`: `_ordenar_el_dia` (pura) y el cupo por día en `elegir_noticias`. Las constantes son `CUPO_DIA_CARGADO`, `DIA_CARGADO_FACTOR`, `DIA_CARGADO_MINIMO` y `TIPOS_DE_POCA_SENAL`.
+    - Si no alcanzan los 15 lugares, quedan afuera los días más viejos, como en la 452.
+    - La nota de `cobertura_noticias` y el prompt lo dicen (alcance 3). `VERSION_DATOS` pasa de 21 a 22.
+  - **Kill-criteria, cumplidos.**
+    - CRM al 2026-12-11 15:40 manda *«CRM Stock Drops After-Hours On Soft Q4 Guidance…»* (2/12) y *«Salesforce shares fall 6% as weaker guidance overshadows AI momentum»* (3/12), más el recorte del precio objetivo de Macquarie a 185 (3/12). Antes no llegaba ninguna que nombrara la guía.
+    - NVDA al 2026-11-23 17:00 sigue mandando la salida de Huang y su regreso, y las investigaciones de la SEC, de California y del FBI. Cambian cuatro noticias, cada una por otra del mismo tema. Los tests de la 452 siguen en verde sin regrabarlos.
+    - Hay ocho tests, con datos donde la versión anterior da otra cosa.
+    - Un test de la 406 (`test_la_opinion_de_claude_no_manda_noticias_sin_tipo_ni_tono`) suponía el orden entre dos noticias de la misma hora. La heurística le pone `other` a la pendiente, y ahora va primero la del tipo con señal. Se cambió para que tome cada una por su clasificador; lo que prueba (que cada noticia lleve tipo, tono y clasificador) no cambió.
+    - **Seis mutaciones en rojo**, cada una sobre una copia y restaurada con verificación byte a byte: el cupo siempre en 1, sin el mínimo de 10, sin el desempate por tema, sin los tipos de poca señal, el tema antes que la relevancia, y los días de viejo a nuevo.
+  - **Lo que se pierde, y adónde va.** Los lugares siguen siendo 15. Los extras de los días cargados desplazan a los días más viejos y a las segundas noticias de los días recientes. En CRM se caen:
+    - un avance del balance (29/11) y la baja de Erste Group (28/11);
+    - la nota de CNBC del 4/12 y *«Down A Third…»* del 11/12;
+    - **la venta de Parker Harris del 10/12**. Ese titular era lo único que le contaba la venta a Claude.
+    - La **506** (las operaciones de insiders de Yahoo, en un bloque) la trae como dato y no como titular, y pasa adelante en la cola.
+  - **La app abierta desde las 11:36 corre el código de antes** hasta reabrirla con `abrir_app.bat`.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 - **WIP 418 — Tarea 502 (OPINION-CAPITALIZACION-CON-ACCIONES-DE-HOY) CERRADA 2026-12-11 — la capitalización de la opinión usa las acciones de hoy de Yahoo, de todas las clases, y trae al lado las del 10-K y cuánto difieren** (`tests/test_opinion_acciones_de_hoy_t502.py`) (`7799314`) (origen: los faltantes de la opinión de CRM del 2026-12-11, pedido de Chapa). CI de `8610a7f` (el hash de la 496) VERDE al abrir. El de `7799314`, **VERDE**.
   - **La medición, antes de codear** (alcance 1). 141 tickers: los 128 del universo de la cuenta 2 y los de la cartera real. Yahoo con red y el almacén de EDGAR local, sin pedirle nada a la SEC. 121 tienen las dos cifras.
     - `sharesOutstanding` de Yahoo es **una sola clase** en 13 de 141: GOOGL 5.888 M de 12.294 M, y BRK-B, META, NKE, CHTR, DELL, DLO, TEAM, UPS, V, BIDU, SPG y GOOG. Con él, la capitalización de GOOGL salía a la mitad.
