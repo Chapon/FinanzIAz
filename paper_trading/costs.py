@@ -365,3 +365,28 @@ def commission_from_legacy(rate: float) -> CommissionModel:
 
 def slippage_from_legacy(rate: float) -> SlippageModel:
     return PercentSlippage(rate=float(rate))
+
+
+NOMBRE_DEL_PLAN = {"tiered": "IBKR Pro Tiered", "fixed": "IBKR Pro Fixed"}
+
+
+def rotulo_de_comision(plan, comision_de_la_cuenta: float, pagado: float, operado: float, fills: int) -> str:
+    """El texto de la comisión en la tira de Paper (tarea 496). **Puro**.
+
+    ``plan`` es ``ibkr_commission_plan``, leído como lo lee el motor (``_execute_trade``): ``legacy``
+    cobra ``comision_de_la_cuenta`` como % fijo, y cualquier otro valor cobra IBKR Pro por acción
+    (``fixed``, o ``tiered`` para todo lo demás, como ``get_active_commission_model``). Con IBKR el
+    campo de la cuenta **no** es lo cobrado: reserva esa fracción del presupuesto de cada compra y
+    estima lo que deja una venta. La tira lo mostraba como *«Commission: 0.10%»* con la cuenta 2
+    pagando 0,013% (auditoría 2026-12-10, [A-2]); así que el campo va sólo con ``legacy``, y en los
+    dos casos, lo que la cuenta **pagó** sobre lo operado (``pagado`` y ``operado`` en dólares,
+    sobre ``fills`` órdenes llenadas; ver ``account.comisiones_pagadas``).
+    """
+    plan = str(plan if plan is not None else "tiered").lower()
+    if plan == "legacy":
+        texto = f"Comisión: <b>{comision_de_la_cuenta * 100:.2f}%</b> fija"
+    else:
+        texto = f"Comisión: <b>{NOMBRE_DEL_PLAN.get(plan, NOMBRE_DEL_PLAN['tiered'])}</b>"
+    if fills > 0 and operado > 0:
+        return f"{texto}, pagó <b>{pagado / operado * 100:.3f}%</b> de lo operado en {fills} fills"
+    return f"{texto}, sin fills todavía"

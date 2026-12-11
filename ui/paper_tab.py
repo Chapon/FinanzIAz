@@ -62,6 +62,7 @@ log = get_logger(__name__)
 # real-portfolio crossover helpers; those moved to ui.paper.real_portfolio.
 from paper_trading.account import (
     add_watchlist_tickers,
+    comisiones_pagadas,
     compute_equity,
     count_orders,
     delete_account,
@@ -76,7 +77,7 @@ from paper_trading.account import (
     remove_watchlist_ticker,
     update_account_config,
 )
-from paper_trading.costs import get_active_commission_model
+from paper_trading.costs import get_active_commission_model, rotulo_de_comision
 from paper_trading.engine import approve_order, reject_order
 from paper_trading.presets import WATCHLIST_PRESETS
 from ui.dialogs import AddPositionDialog, SellPositionDialog
@@ -853,13 +854,22 @@ class PaperTradingTab(QWidget):
         if acct is None:
             self.config_label.setText("—")
             return
+        # La comisión, la que cobra el plan activo y lo que la cuenta pagó (tarea 496): el campo
+        # ``commission`` sólo se cobra con ``legacy``; con IBKR reserva presupuesto.
+        try:
+            from config.settings_manager import settings as _settings
+
+            plan = _settings.get("ibkr_commission_plan", "tiered")
+        except Exception:
+            plan = "tiered"
+        pagado, operado, fills = comisiones_pagadas(acct.id)
         parts = [
             f"Estrategia: <b>{acct.strategy}</b>",
             f"Modo: <b>{acct.mode}</b>",
             f"Asignación: <b>{acct.allocation_mode}</b>",
             f"Máx. posiciones: <b>{acct.max_positions}</b>",
             f"Capital inicial: <b>${acct.initial_capital:,.2f}</b>",
-            f"Commission: <b>{acct.commission * 100:.2f}%</b>",
+            rotulo_de_comision(plan, acct.commission, pagado, operado, fills),
             f"Slippage: <b>{acct.slippage * 100:.2f}%</b>",
             f"Drift: <b>{acct.drift_threshold * 100:.0f}%</b>",
         ]

@@ -20,7 +20,20 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 417 — Tarea 496 (PAPER-TIRA-COMISION-LEGACY) CERRADA 2026-12-11 — la tira de Paper dice el plan de comisiones y lo que la cuenta pagó sobre lo operado; el 0,10% del campo, sólo con el plan `legacy`** (`tests/test_tira_comision_paper_t496.py`) (origen: `docs/auditoria_tanda_2026-12-10.md` [A-2]). CI de `a751d75` (la 497) VERDE al abrir; el de su hash, `510fde9`, VERDE.
+  - **El cambio.**
+    - `paper_trading/costs.py`: `rotulo_de_comision` (pura) lee el plan como el motor (`legacy` cobra el campo; `fixed`, IBKR Pro Fixed; todo lo demás, Tiered). Con IBKR dice el plan, y en los dos casos *«pagó X% de lo operado en N fills»*, o *«sin fills todavía»*.
+    - `paper_trading/account.py`: `comisiones_pagadas(cuenta)` da Σ `commission_paid`, Σ `fill_price·fill_shares` y la cantidad, sobre las órdenes `filled` con comisión, precio y cantidad.
+    - `ui/paper_tab.py` (`_refresh_config_strip`): la tira usa las dos en vez de *«Commission: 0.10%»*. El slippage queda: se aplica como dice.
+    - `ui/paper/account_dialog.py`: el campo se rotula *«Comisión (plan legacy)»*, con un tooltip que dice que con IBKR sólo reserva presupuesto y estima lo que deja una venta.
+  - **Kill-criteria, cumplidos.**
+    - Con `tiered`, la tira de la cuenta 2 dice *«Comisión: IBKR Pro Tiered, pagó 0.013% de lo operado en 258 fills»*, sin el 0,10%. Las funciones reales sobre la copia de la DB del 2026-12-11 dan 155,22 / 1.172.172,90 = **0,01324%**, igual al centavo que la suma a mano con `sqlite3`.
+    - Diez tests, con los dos planes (y `fixed`, un plan desconocido y una cuenta sin fills). La suma tiene órdenes que no deben contar —pendiente, cancelada, sin comisión, de otra cuenta—, cada una con un monto que movería el número.
+    - **Siete mutaciones en rojo**, cada una sobre una copia y restaurada con verificación byte a byte: la tira de antes, la suma sin `filled`, con las órdenes sin comisión, de todas las cuentas, el rótulo sin rama `legacy`, `fixed` como Tiered y el diálogo con el rótulo de antes.
+  - **La cuenta 1 (cerrada) dice *«pagó 0.041%»*, y es cierto pero mezcla planes:** 23 de sus 91 fills (2026-04-30 a 2026-05-15) se cobraron al 0,10% legacy. El rótulo dice lo pagado, no lo que cobra el plan; la 2 no tiene ninguno. Sin tarea: no hay número que no cierre.
+  - **Sin hallazgos nuevos.**
+  - **La app abierta desde las 11:36 corre el código de antes** hasta reabrirla con `abrir_app.bat`.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -764,6 +777,8 @@ Nada en marcha.
 > **Repriorizado 2026-12-10h** al cerrar la **497** (los retornos de la opinión en las ruedas de la empresa), sin tareas nuevas. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 09:48). El orden queda **497 → 494 → 327 → 496 → 498 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-11** con el hash de la **497** (los retornos de la opinión en las ruedas de la empresa), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36 del 2026-12-11), así que la próxima trabajable es la **496**. El orden queda **494 → 327 → 496 → 498 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-11b** al cerrar la **496** (la tira de Paper con el plan de comisiones y lo pagado), sin tareas nuevas. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **496 → 494 → 327 → 498 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 

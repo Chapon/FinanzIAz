@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import date, timezone
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 
 from config.errors import ValidationError
 from database.models import session_scope, utcnow_naive
@@ -435,6 +435,32 @@ def count_orders(account_id: int, status: str | None = None) -> int:
 
 def get_pending_orders(account_id: int) -> list[PaperOrder]:
     return get_orders(account_id, status="pending")
+
+
+def comisiones_pagadas(account_id: int) -> tuple[float, float, int]:
+    """Lo que la cuenta pagó de comisión y lo que operó (tarea 496).
+
+    ``(Σ commission_paid, Σ fill_price·fill_shares, fills)`` sobre las órdenes ``filled`` que
+    tienen comisión, precio y cantidad: la tasa efectiva que muestra la tira de Paper. Una orden
+    sin comisión registrada no entra en ninguno de los dos lados.
+    """
+    with session_scope() as session:
+        pagado, operado, fills = (
+            session.query(
+                func.coalesce(func.sum(PaperOrder.commission_paid), 0.0),
+                func.coalesce(func.sum(PaperOrder.fill_price * PaperOrder.fill_shares), 0.0),
+                func.count(PaperOrder.id),
+            )
+            .filter(
+                PaperOrder.account_id == account_id,
+                PaperOrder.status == "filled",
+                PaperOrder.commission_paid.isnot(None),
+                PaperOrder.fill_price.isnot(None),
+                PaperOrder.fill_shares.isnot(None),
+            )
+            .one()
+        )
+    return float(pagado), float(operado), int(fills)
 
 
 # ── La cuenta VIVA para los jobs de fondo — Tarea 70 (CUENTA-VIVA-APP) ───────

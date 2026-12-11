@@ -131,7 +131,14 @@ class PaperAccountDialog(QDialog):
         self.commission_spin.setSingleStep(0.0005)
         self.commission_spin.setValue(0.001)
         self.commission_spin.setSuffix("  (fracción)")
-        form.addRow("Comisión", self.commission_spin)
+        # Tarea 496: lo ofrecía como «Comisión», y el motor sólo lo cobra con el plan legacy.
+        self.commission_spin.setToolTip(
+            "La comisión que se cobra sólo con el plan de comisiones «legacy» (Ajustes). "
+            "Con IBKR Pro Tiered o Fixed el motor cobra por acción, y este campo sólo "
+            "reserva esa fracción del presupuesto de cada compra y estima lo que deja "
+            "una venta. Lo que la cuenta pagó de verdad está en la tira de la pestaña Paper."
+        )
+        form.addRow("Comisión (plan legacy)", self.commission_spin)
 
         self.slippage_spin = QDoubleSpinBox()
         self.slippage_spin.setRange(0.0, 0.05)
