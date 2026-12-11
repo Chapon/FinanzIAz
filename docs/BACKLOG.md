@@ -20,44 +20,7 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-- **WIP 422 — Tarea 504 (OPINION-CONSENSO-ANTES-Y-DESPUES) CERRADA 2026-12-11 — la opinión recibe el consenso de Yahoo de antes del último balance y el de hoy, y compara un período sólo si está claro de cuál se trata** (`tests/test_opinion_consenso_t504.py`) (origen: los faltantes de la opinión de CRM del 2026-12-11, pedido de Chapa). Al abrir, el CI de `00460e5` (la 498) VERDE; el de `e58c073` (su hash) todavía corría.
-  - **La medición** (alcance 1) quedó en la tarea mientras se cerraba la 498. En 55 de 178 balances, el EPS y las ventas cambian de trimestre en días distintos. ORCL fue y volvió en junio. El `endDate` de Yahoo tampoco ancla: en CRM, el `0q` y el `+1q` tienen el mismo cierre. **Se descartó guardar el `endDate`**: también es de Yahoo y también falla, y la regla de abajo no lo necesita.
-  - **El criterio, sin cambiar el esquema.** Después del balance, el trimestre en curso ya no es el reportado.
-    - El trimestre se compara (el `+1q` de antes contra el `0q` de hoy) sólo si el `0q` se movió al menos 0,5% y quedó más cerca del `+1q` de antes que de su valor de antes.
-    - Si no se movió, Yahoo todavía da el estimado del trimestre reportado (CRM, el EPS).
-    - Si los dos trimestres se estimaban a menos de 1% (ORCL, las ventas), no se sabe.
-    - El año fiscal sigue la misma idea, con el `0y` y el `+1y`. Con el balance del cierre del año, el que era el siguiente pasa a ser el en curso (MU, septiembre).
-    - Lo que no se compara va en `sin_comparar`, con la razón.
-  - **El cambio.**
-    - `analysis/opinion_claude.py`: `bloque_consenso` (pura) con el precio objetivo medio, la recomendación media, y el EPS y las ventas en millones del trimestre siguiente al reportado y del año fiscal.
-      - La foto de antes es la última de un día **anterior** al del balance: una del mismo día puede ser posterior a un balance antes de la apertura. La de hoy tiene que ser posterior al día del balance.
-      - Lo que va por acción se lleva a la escala de hoy con `ajustar_por_split` (la 279).
-    - `rotacion_trimestre` y `rotacion_anio` (puras); `ultimo_balance`, del bloque `balance`; `consenso_de`, que lee las fotos y nunca levanta.
-    - `ui/analysis_tab.py` pide el balance una vez y se lo pasa a `consenso_de`.
-    - El prompt lo explica. `VERSION_DATOS` pasa de 24 a 25.
-  - **Kill-criteria, cumplidos, con una diferencia que se explica.**
-    - CRM al 2026-12-11, de la copia de la base:
-      - el precio objetivo, 282,37 → 252,34 (−10,6%);
-      - las ventas del trimestre siguiente, 12.345 → 12.231 M (−0,9%);
-      - las ventas del año fiscal siguiente, 50.737 → 50.564 M;
-      - el EPS del año fiscal en curso, 16,76 → 17,28 (+3,1%).
-    - El EPS del trimestre no se compara: por rótulo habría dado 3,56 → 3,80, que son dos trimestres distintos.
-    - **La diferencia con la tarea:** decía 281,23, la foto del 2/12. La regla toma la del 27/11, porque no hay fotos del 28/11 al 1/12 y una del mismo día no cuenta.
-    - ORCL, que reportó el 10/12: Yahoo todavía no rotó al día siguiente, y no compara ningún trimestre. MU: compara el año que era el siguiente.
-    - Trece tests, con casos en los que comparar por rótulo da otra cosa. Los de la 453 y la 506 suman `consenso_de` a sus falsos.
-    - **Diez mutaciones en rojo**, cada una restaurada con verificación byte a byte:
-      - la foto del día cuenta como de antes;
-      - la foto del día cuenta como de después;
-      - sin el chequeo de trimestres parecidos;
-      - «sin rotar» contado como rotado;
-      - la comparación por rótulo;
-      - el año rotado comparado por rótulo;
-      - sin el ajuste por split;
-      - un balance futuro que cuenta;
-      - el ticker sin mayúsculas;
-      - la pestaña que no lo pide.
-  - **La app abierta desde las 11:36 corre el código de antes** hasta reabrirla con `abrir_app.bat`.
-  - **Los cuatro comandos corrieron después de escribir este registro.**
+Nada en marcha.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -823,6 +786,8 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 > **Repriorizado 2026-12-11k** con el hash de la **498** (las noticias bajadas durante el harvest), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **504**. El orden queda **494 → 327 → 504 → 505 → 509 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-11l** al cerrar la **504** (el consenso antes y después del balance), sin tareas nuevas. Se descartó guardar el `endDate` de Yahoo, porque también falla. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **504 → 494 → 327 → 505 → 509 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-11m** con el hash de la **504** (el consenso antes y después del balance), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **505**. El orden queda **494 → 327 → 505 → 509 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2419,7 +2384,7 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 - **Kill-criteria.** Con un payload con el tag, el almacén lo guarda y la opinión da el flujo menos la SBC; con un almacén viejo, sin el concepto, el campo va `null` y no cero. Cuando el almacén de CRM se rehaga, su SBC del año fiscal 2026 igual a la de Yahoo (3.509 M). Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna para el código; verificar el tag contra la fuente espera que la app rehaga un almacén, como la 444 (o el permiso de Chapa para la SEC, como la 447).
 
-### 504. OPINION-CONSENSO-ANTES-Y-DESPUES — La opinión no recibe cómo se movió el consenso alrededor del balance, y la app guarda una foto diaria desde junio  ·  origen: los faltantes de la opinión de CRM del 2026-12-11 (pedido de Chapa) · severidad **BAJA** (display-only)
+### 504. ~~OPINION-CONSENSO-ANTES-Y-DESPUES — La opinión no recibe cómo se movió el consenso alrededor del balance, y la app guarda una foto diaria desde junio~~ · **CERRADA 2026-12-11 — el consenso de antes del último balance y el de hoy, comparando un período sólo si está claro cuál es** (`tests/test_opinion_consenso_t504.py`) (`a1a97b9`) · **movida a *Hecho reciente* con el detalle**  ·  origen: los faltantes de la opinión de CRM del 2026-12-11 (pedido de Chapa) · severidad **BAJA** (display-only)
 
 - **Qué pasa.** `analyst_estimate_snapshots` guarda una foto diaria del consenso de Yahoo: EPS y ventas del trimestre y del año (actual y siguiente), precio objetivo y recomendación media; de CRM hay 110 días desde el 2026-06-06. El bloque `analistas` de la opinión trae sólo las recomendaciones por mes y el precio objetivo de hoy. Para CRM, la foto dice qué decepcionó del balance del 2026-12-02, que Claude anotó como faltante:
   - El precio objetivo medio pasó de 281,23 (2/12) a 252,34 (9/12), −10,3%.
@@ -5825,6 +5790,44 @@ Todo lo de arriba se construye sobre datos gratuitos con límites conocidos; ten
 
 Lo cerrado, del más nuevo al más viejo. **Hasta la tarea 338 (2026-10-09)** los cierres se apilaban en *En curso* como «WIP NNN … CERRADA» —eran 288 entradas: 228 «WIP», del 0 al 278, y 60 de contexto y de decisiones—; se movieron acá **enteras y en su orden**. Debajo de ellos siguen los `[x]` de julio, que es donde la sección se había dejado de usar.
 
+- **WIP 422 — Tarea 504 (OPINION-CONSENSO-ANTES-Y-DESPUES) CERRADA 2026-12-11 — la opinión recibe el consenso de Yahoo de antes del último balance y el de hoy, y compara un período sólo si está claro de cuál se trata** (`tests/test_opinion_consenso_t504.py`) (`a1a97b9`) (origen: los faltantes de la opinión de CRM del 2026-12-11, pedido de Chapa). Al abrir, el CI de `00460e5` (la 498) VERDE; el de `e58c073` (su hash) todavía corría, y terminó VERDE. El de `a1a97b9`, **VERDE**.
+  - **La medición** (alcance 1) quedó en la tarea mientras se cerraba la 498. En 55 de 178 balances, el EPS y las ventas cambian de trimestre en días distintos. ORCL fue y volvió en junio. El `endDate` de Yahoo tampoco ancla: en CRM, el `0q` y el `+1q` tienen el mismo cierre. **Se descartó guardar el `endDate`**: también es de Yahoo y también falla, y la regla de abajo no lo necesita.
+  - **El criterio, sin cambiar el esquema.** Después del balance, el trimestre en curso ya no es el reportado.
+    - El trimestre se compara (el `+1q` de antes contra el `0q` de hoy) sólo si el `0q` se movió al menos 0,5% y quedó más cerca del `+1q` de antes que de su valor de antes.
+    - Si no se movió, Yahoo todavía da el estimado del trimestre reportado (CRM, el EPS).
+    - Si los dos trimestres se estimaban a menos de 1% (ORCL, las ventas), no se sabe.
+    - El año fiscal sigue la misma idea, con el `0y` y el `+1y`. Con el balance del cierre del año, el que era el siguiente pasa a ser el en curso (MU, septiembre).
+    - Lo que no se compara va en `sin_comparar`, con la razón.
+  - **El cambio.**
+    - `analysis/opinion_claude.py`: `bloque_consenso` (pura) con el precio objetivo medio, la recomendación media, y el EPS y las ventas en millones del trimestre siguiente al reportado y del año fiscal.
+      - La foto de antes es la última de un día **anterior** al del balance: una del mismo día puede ser posterior a un balance antes de la apertura. La de hoy tiene que ser posterior al día del balance.
+      - Lo que va por acción se lleva a la escala de hoy con `ajustar_por_split` (la 279).
+    - `rotacion_trimestre` y `rotacion_anio` (puras); `ultimo_balance`, del bloque `balance`; `consenso_de`, que lee las fotos y nunca levanta.
+    - `ui/analysis_tab.py` pide el balance una vez y se lo pasa a `consenso_de`.
+    - El prompt lo explica. `VERSION_DATOS` pasa de 24 a 25.
+  - **Kill-criteria, cumplidos, con una diferencia que se explica.**
+    - CRM al 2026-12-11, de la copia de la base:
+      - el precio objetivo, 282,37 → 252,34 (−10,6%);
+      - las ventas del trimestre siguiente, 12.345 → 12.231 M (−0,9%);
+      - las ventas del año fiscal siguiente, 50.737 → 50.564 M;
+      - el EPS del año fiscal en curso, 16,76 → 17,28 (+3,1%).
+    - El EPS del trimestre no se compara: por rótulo habría dado 3,56 → 3,80, que son dos trimestres distintos.
+    - **La diferencia con la tarea:** decía 281,23, la foto del 2/12. La regla toma la del 27/11, porque no hay fotos del 28/11 al 1/12 y una del mismo día no cuenta.
+    - ORCL, que reportó el 10/12: Yahoo todavía no rotó al día siguiente, y no compara ningún trimestre. MU: compara el año que era el siguiente.
+    - Trece tests, con casos en los que comparar por rótulo da otra cosa. Los de la 453 y la 506 suman `consenso_de` a sus falsos.
+    - **Diez mutaciones en rojo**, cada una restaurada con verificación byte a byte:
+      - la foto del día cuenta como de antes;
+      - la foto del día cuenta como de después;
+      - sin el chequeo de trimestres parecidos;
+      - «sin rotar» contado como rotado;
+      - la comparación por rótulo;
+      - el año rotado comparado por rótulo;
+      - sin el ajuste por split;
+      - un balance futuro que cuenta;
+      - el ticker sin mayúsculas;
+      - la pestaña que no lo pide.
+  - **La app abierta desde las 11:36 corre el código de antes** hasta reabrirla con `abrir_app.bat`.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 - **WIP 421 — Tarea 498 (NOTICIAS-A-DEMANDA-CONTRA-EL-HARVEST) CERRADA 2026-12-11 — una opinión pedida durante el harvest usa las noticias que bajó aunque no las pueda guardar, y la nota dice la causa real** (`tests/test_opinion_noticias_contra_el_harvest_t498.py`) (`00460e5`) (origen: `docs/auditoria_tanda_2026-12-10.md` [J-1]). Al abrir, el CI de `53c3436` (la 506) VERDE; el de `5f495cc` (su hash) todavía corría, y terminó VERDE. El de `00460e5`, **VERDE**.
   - **Reproducido antes de codear** (alcance 3). Con `tests/lock_real.py`, un escritor toma la base (`BEGIN IMMEDIATE`) mientras la opinión baja y guarda. Dio rojo, como AV el 2026-12-09: `database is locked`, ninguna noticia y la nota de «sin red». La opinión de AV guardó `harvest_en_curso: true`: el harvest era el de la app.
   - **El cambio** (`analysis/opinion_claude.py`).
