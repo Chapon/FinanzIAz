@@ -197,7 +197,9 @@ def test_la_opinion_de_claude_no_manda_noticias_sin_tipo_ni_tono(monkeypatch):
         nd, "fetch_news_window", lambda *a, **k: [_fila(i=1), _fila("ollama-7n", "earnings_beat", i=2)]
     )
     noticias = opinion_claude.noticias_recientes("NVDA")
-    pendiente, clasificada = noticias
+    # El orden entre las dos (misma hora, mismo día) no es lo que se prueba. Desde la 503, a igual
+    # relevancia va primero la de un tipo con señal, y la heurística le pone «other» a la pendiente.
+    pendiente, clasificada = sorted(noticias, key=lambda n: n["clasificador"] == "ollama-7n")
     # Antes de la 406: tipo y tono en None, sin decir por qué.
     assert pendiente["tipo"] is not None and pendiente["tono_-3_a_3"] is not None
     assert pendiente["clasificador"].startswith("heuristica provisional")

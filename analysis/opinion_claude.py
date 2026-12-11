@@ -47,6 +47,7 @@ import json
 import math
 import os
 import shutil
+import statistics
 import subprocess
 import tempfile
 import time
@@ -86,7 +87,8 @@ DIAS_NOTICIAS = 14
 #  20 — los retornos de los pares, el ETF, los índices y la referencia, en las ruedas de la
 #       empresa y con su día de arranque (497).
 #  21 — la capitalización con las acciones de hoy de Yahoo, y al lado las del 10-K (502).
-VERSION_DATOS = 21
+#  22 — las noticias: de temas distintos dentro del día, y hasta tres de un día cargado (503).
+VERSION_DATOS = 22
 RUEDAS_VOLUMEN = 20
 TRIMESTRES_SORPRESA = 4
 ANIOS_FUNDAMENTALES = 4
@@ -138,8 +140,10 @@ título (resumen null): un resumen que no está no es un dato faltante, no lo an
 y qué días no tiene ninguna. Si no hay noticias, es que la app no las tiene (lo dice su nota), no \
 que el bloque se haya perdido. Si dice que el harvest estaba corriendo, las de hoy pueden faltar. \
 Las noticias que se mandan no son las más nuevas: son las más relevantes de cada día de la ventana, \
-repartidas entre los días, de la más nueva a la más vieja; las de otras empresas (relevancia 0,2 o \
-menos) no van, y cobertura_noticias dice cuántas quedaron afuera por eso.
+repartidas entre los días, de la más nueva a la más vieja; a igual relevancia, de temas distintos. \
+Un día con muchas más noticias que el resto (como el del balance) manda hasta tres; si no alcanzan \
+los lugares, quedan afuera los días más viejos. Las de otras empresas (relevancia 0,2 o menos) no \
+van, y cobertura_noticias dice cuántas quedaron afuera por eso.
 - pares trae los retornos de tickers de la misma industria que la app tiene guardados (no la \
 industria entera), del ETF del sector y de los índices (SPY, QQQ), para separar lo que le pasa a \
 la empresa de lo que le pasa al sector y al mercado; cada uno dice desde qué día y a qué día \
@@ -978,6 +982,15 @@ def completar_cotizacion(company: dict | None, fresca: dict | None) -> dict:
 RELEVANCIA_DE_OTRA = 0.2
 # La que no midió un modelo (la heurística) no se descarta, ni le gana a una medida alta.
 _RELEVANCIA_DESCONOCIDA = 0.5
+# Tarea 503: un día con mucho más volumen que el resto (el del balance) aporta hasta
+# ``CUPO_DIA_CARGADO`` por ronda. Cargado es tener al menos ``DIA_CARGADO_FACTOR`` veces la mediana
+# de noticias por día de la ventana, y no menos de ``DIA_CARGADO_MINIMO``. CRM el 2026-12-11: 71 y
+# 38 noticias el 3 y el 2/12, con una mediana de 9.
+CUPO_DIA_CARGADO = 3
+DIA_CARGADO_FACTOR = 3.0
+DIA_CARGADO_MINIMO = 10
+# Los que la taxonomía rotula de poca señal: a igual relevancia, no ganan por ser de un tema nuevo.
+TIPOS_DE_POCA_SENAL = frozenset({"stock_movement", "macro_sector", "other"})
 
 
 def elegir_noticias(filas: list, zona=None, maximo: int = MAX_NOTICIAS) -> tuple[list, int]:
@@ -986,8 +999,18 @@ def elegir_noticias(filas: list, zona=None, maximo: int = MAX_NOTICIAS) -> tuple
     Iban las más nuevas: el 2026-11-23 NVDA tenía 933 en la ventana, las 15 salieron de ese día —7 de
     otras empresas— y quedaron afuera la renuncia del CEO y las investigaciones de los días previos,
     con relevancia 1,0. Ahora, fuera las de relevancia medida ≤ ``RELEVANCIA_DE_OTRA``; del resto, por
-    rondas, la más relevante todavía no elegida de cada día (ET), del día más nuevo al más viejo (a igual
-    relevancia, la más nueva), hasta ``maximo``. Salen de la más nueva a la más vieja, como antes.
+    rondas, la más relevante todavía no elegida de cada día (ET), del día más nuevo al más viejo, hasta
+    ``maximo``. Salen de la más nueva a la más vieja, como antes.
+
+    **Tarea 503.** Con un lugar por día y el desempate por hora, de las ~20 noticias que explicaban la
+    caída de CRM tras el balance del 2026-12-02 (la guía del 4.º trimestre, el cRPO) no llegó ninguna:
+    del 2/12 fue la más nueva de las de relevancia 1,0, un resumen de la llamada. Ahora:
+
+    - Dentro de cada día, a igual relevancia, va primero la de un tipo de evento que el día todavía no
+      tiene (salvo ``TIPOS_DE_POCA_SENAL``), y después la más nueva. La primera de cada día sigue
+      siendo la más relevante.
+    - Un día cargado (ver ``CUPO_DIA_CARGADO``) aporta hasta tres por ronda. Si no alcanzan los
+      lugares, se quedan afuera los días más viejos.
     """
 
     def momento(f):
@@ -1006,19 +1029,46 @@ def elegir_noticias(filas: list, zona=None, maximo: int = MAX_NOTICIAS) -> tuple
             continue
         m = f.published_at or f.fetched_at
         por_dia.setdefault(hora_et(m, zona)[:10] if m else "", []).append(f)
-    for lista in por_dia.values():
-        lista.sort(key=lambda f: (relevancia(f), momento(f)), reverse=True)
+    for d, lista in por_dia.items():
+        por_dia[d] = _ordenar_el_dia(lista, relevancia, momento)
+    mediana = statistics.median(len(v) for v in por_dia.values()) if por_dia else 0
+    cargado = max(DIA_CARGADO_MINIMO, DIA_CARGADO_FACTOR * mediana)
+    cupo = {d: CUPO_DIA_CARGADO if len(v) >= cargado else 1 for d, v in por_dia.items()}
     dias = sorted(por_dia, reverse=True)
     elegidas: list = []
     ronda = 0
     while len(elegidas) < maximo:
-        tanda = [por_dia[d][ronda] for d in dias if ronda < len(por_dia[d])]
+        tanda = [f for d in dias for f in por_dia[d][ronda * cupo[d] : (ronda + 1) * cupo[d]]]
         if not tanda:
             break
         elegidas.extend(tanda[: maximo - len(elegidas)])
         ronda += 1
     elegidas.sort(key=momento, reverse=True)
     return elegidas, descartadas
+
+
+def _ordenar_el_dia(lista: list, relevancia, momento) -> list:
+    """Las noticias de un día en el orden en que se eligen (tarea 503). **Pura**.
+
+    De a una: la más relevante; a igual relevancia, la de un tipo que todavía no salió (salvo los de
+    poca señal); y después, la más nueva.
+    """
+    orden: list = []
+    usados: set = set()
+    resto = list(lista)
+    while resto:
+        mejor = max(
+            resto,
+            key=lambda f: (
+                relevancia(f),
+                f.event_type not in usados and f.event_type not in TIPOS_DE_POCA_SENAL,
+                momento(f),
+            ),
+        )
+        orden.append(mejor)
+        usados.add(mejor.event_type)
+        resto.remove(mejor)
+    return orden
 
 
 # La heurística no mide relevancia: usa su confianza (0,20 sin pista), y el prompt dice que con 0,2
@@ -1131,8 +1181,9 @@ def bloque_cobertura(
         out["dias_sin_noticias"] = [d for d in rango if d not in con]
         nota = (
             "se mandan las más relevantes de cada día, repartidas entre los días de la ventana (no las "
-            "más nuevas), sin las de otras empresas; un día sin noticias en la app no es un día sin "
-            "noticias"
+            "más nuevas), de temas distintos a igual relevancia, y hasta tres de un día con muchas más "
+            "noticias que el resto; sin las de otras empresas; un día sin noticias en la app no es un "
+            "día sin noticias"
         )
     elif intento_bajar and bajadas is None:
         nota = (
