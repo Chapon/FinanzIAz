@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "built_at": "2026-12-04T15:26:50.026071+00:00",
+    "built_at": "2026-12-11T15:29:19.699177+00:00",
     "source": "yfinance.get_earnings_dates",
     "version": "v0-free-T-CAT-5a",
     "caveat": "current-estimate per quarter, not point-in-time (T-CAT-5b replaces this)",
@@ -47,10 +47,10 @@
       "n_quarters": 24,
       "beat_rate": 0.9583,
       "miss_rate": 0.0,
-      "mean_surprise": 0.03014,
-      "median_surprise": 0.025457,
-      "last_surprise": 0.006568,
-      "directional_score": 0.5991
+      "mean_surprise": 0.02812,
+      "median_surprise": 0.024663,
+      "last_surprise": 0.007899,
+      "directional_score": 0.5975
     },
     "AEP": {
       "ticker": "AEP",
@@ -127,10 +127,10 @@
       "n_quarters": 23,
       "beat_rate": 0.913,
       "miss_rate": 0.0,
-      "mean_surprise": 0.022385,
+      "mean_surprise": 0.021891,
       "median_surprise": 0.018519,
-      "last_surprise": 0.016667,
-      "directional_score": 0.5657
+      "last_surprise": 0.020888,
+      "directional_score": 0.5653
     },
     "AXP": {
       "ticker": "AXP",
@@ -287,10 +287,10 @@
       "n_quarters": 24,
       "beat_rate": 0.75,
       "miss_rate": 0.2083,
-      "mean_surprise": 0.024701,
+      "mean_surprise": 0.025667,
       "median_surprise": 0.017984,
-      "last_surprise": 0.033691,
-      "directional_score": 0.3448
+      "last_surprise": 0.145749,
+      "directional_score": 0.3455
     },
     "CRM": {
       "ticker": "CRM",
