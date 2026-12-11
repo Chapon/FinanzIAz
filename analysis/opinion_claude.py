@@ -85,7 +85,8 @@ DIAS_NOTICIAS = 14
 #  19 — con un split que la cartera no registra, la posición va sin sus números y lo dice (492).
 #  20 — los retornos de los pares, el ETF, los índices y la referencia, en las ruedas de la
 #       empresa y con su día de arranque (497).
-VERSION_DATOS = 20
+#  21 — la capitalización con las acciones de hoy de Yahoo, y al lado las del 10-K (502).
+VERSION_DATOS = 21
 RUEDAS_VOLUMEN = 20
 TRIMESTRES_SORPRESA = 4
 ANIOS_FUNDAMENTALES = 4
@@ -157,8 +158,10 @@ contra las empresas del almacén de la app (100 es lo mejor en las cuatro patas,
 donde 100 es la menos endeudada); sus definiciones vienen en el bloque.
 - fundamentales_anuales trae también la deuda de largo plazo, los activos y el patrimonio al cierre \
 de cada año fiscal, y las acciones diluidas promedio del año: una deuda null es que el 10-K no la \
-informó con los conceptos que lee la app, no que sea cero. multiplos usa el último año fiscal, y \
-su capitalización es el precio de hoy por las acciones promedio de ese año, no por las de hoy. \
+informó con los conceptos que lee la app, no que sea cero. multiplos usa las ventas, la deuda y el \
+patrimonio del último año fiscal; su capitalización es el precio de hoy por las acciones de hoy \
+(Yahoo, todas las clases), y trae al lado las promedio del 10-K y cuánto difieren; si Yahoo no \
+las dio, es por las promedio de ese año, no por las de hoy, y la nota lo dice. \
 También trae la caja al cierre, el capex (lo pagado por activos fijos), el flujo de caja libre \
 (flujo operativo menos capex) y la ganancia operativa. La app NO tiene las partidas no \
 recurrentes (los 10-K no las presentan de forma estándar): no las anotes en datos_faltantes; si \
@@ -332,7 +335,8 @@ def armar_datos(
         datos["valuacion"] = v
     if anuales:
         datos["fundamentales_anuales"] = anuales
-    m = bloque_multiplos(ultimo, anuales)
+    # Tarea 502: las acciones de hoy, de Yahoo al pedir (``completar_cotizacion``).
+    m = bloque_multiplos(ultimo, anuales, (company or {}).get("implied_shares"))
     if m:
         datos["multiplos"] = m
     if balance:
@@ -761,20 +765,32 @@ def fundamentales_anuales(fund, fecha: str, splits=None, n: int = ANIOS_FUNDAMEN
     return out
 
 
-def bloque_multiplos(precio, anuales: list[dict] | None) -> dict | None:
+def bloque_multiplos(precio, anuales: list[dict] | None, acciones_hoy=None) -> dict | None:
     """Capitalización, precio/ventas y deuda/patrimonio con el último año fiscal de ``anuales`` (440).
 
-    **Puro.** La capitalización es el precio de hoy por las acciones diluidas **promedio** de ese
-    año, que es lo que trae el 10-K, y no por las de hoy: si después hubo emisiones o recompras,
-    difiere. Sin las acciones del último año no hay capitalización: las de un año anterior, con una
-    dilución como la de MARA (de ~113 a ~355 M en cuatro años), serían de otra empresa.
+    **Puro.** Con ``acciones_hoy`` (las de Yahoo, todas las clases: ``implied_shares`` de
+    ``get_company_info``), la capitalización es el precio de hoy por ellas (tarea 502): con las
+    diluidas **promedio** del 10-K, la de CRM salía 20% inflada (956 M contra 796 M, tras recomprar
+    USD 27.248 M después del cierre). Van también las del 10-K y la diferencia, para que una que no
+    cierre se vea (HON: 613 M en el 10-K y 317 M en Yahoo, el 2026-12-11, sin explicar).
+
+    Sin ``acciones_hoy``, las promedio del último año, y la nota lo dice. Sin ninguna de las dos no
+    hay capitalización: las de un año anterior, con una dilución como la de MARA (de ~113 a ~355 M
+    en cuatro años), serían de otra empresa.
     """
     if not anuales or precio is None:
         return None
     u = anuales[-1]
     acciones, ventas = u.get("acciones_diluidas_m"), u.get("ventas_musd")
     deuda, patrimonio = u.get("deuda_lp_musd"), u.get("patrimonio_musd")
-    cap = _num(float(precio) * acciones, 0) if acciones else None
+    try:
+        hoy_m = float(acciones_hoy) / 1e6 if acciones_hoy else None
+    except (TypeError, ValueError):
+        hoy_m = None
+    if hoy_m is not None and not (math.isfinite(hoy_m) and hoy_m > 0):
+        hoy_m = None
+    base = hoy_m or acciones
+    cap = _num(float(precio) * base, 0) if base else None
     out = {
         "fin_anio_fiscal": u.get("fin_anio_fiscal"),
         "capitalizacion_musd": cap,
@@ -786,9 +802,20 @@ def bloque_multiplos(precio, anuales: list[dict] | None) -> dict | None:
     }
     if all(v is None for k, v in out.items() if k != "fin_anio_fiscal"):
         return None
-    out["nota"] = (
-        "capitalización = precio de hoy × acciones diluidas promedio de ese año fiscal, no las de hoy"
-    )
+    if hoy_m is not None:
+        out["acciones_hoy_m"] = _num(hoy_m, 1)
+        out["acciones_promedio_10k_m"] = acciones
+        out["acciones_hoy_vs_10k_pct"] = _pct(hoy_m / acciones - 1) if acciones else None
+        out["nota"] = (
+            "capitalización = precio de hoy × acciones de hoy (Yahoo, todas las clases); "
+            "precio_ventas usa las ventas de ese año fiscal. acciones_promedio_10k_m son las "
+            "diluidas promedio del año: si difieren mucho de las de hoy, hubo recompras o "
+            "emisiones después, o uno de los dos datos está mal"
+        )
+    else:
+        out["nota"] = (
+            "capitalización = precio de hoy × acciones diluidas promedio de ese año fiscal, no las de hoy"
+        )
     return out
 
 
@@ -925,7 +952,8 @@ def _noticias_para_claude(filas: list, clasificar, zona) -> tuple[list[dict], in
 # ── La cotización de Yahoo, fresca (tarea 453) ──────────────────────────────
 
 # Lo que cambia con el precio y no guarda el cache de 7 días de ``get_company_info``.
-CAMPOS_DE_COTIZACION = ("pe_ratio", "eps", "beta", "dividend_yield")
+# ``implied_shares``: las acciones de hoy, todas las clases, para la capitalización (tarea 502).
+CAMPOS_DE_COTIZACION = ("pe_ratio", "eps", "beta", "dividend_yield", "implied_shares")
 
 
 def completar_cotizacion(company: dict | None, fresca: dict | None) -> dict:

@@ -1791,6 +1791,10 @@ def get_company_info(ticker: str, *, fresco: bool = False) -> dict:
             "eps": info.get("trailingEps"),
             "dividend_yield": dividendo_como_fraccion(info.get("dividendYield")),
             "beta": info.get("beta"),
+            # Tarea 502: las acciones de hoy, de TODAS las clases (marketCap / precio). No
+            # ``sharesOutstanding``: en 13 de 141 tickers es una sola clase (GOOGL 5.888 M de
+            # 12.294 M, el 2026-12-11), y la capitalización saldría a la mitad.
+            "implied_shares": info.get("impliedSharesOutstanding"),
         }
 
     fallback = {"name": ticker, "sector": "N/A"}

@@ -20,7 +20,27 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 418 — Tarea 502 (OPINION-CAPITALIZACION-CON-ACCIONES-DE-HOY) CERRADA 2026-12-11 — la capitalización de la opinión usa las acciones de hoy de Yahoo, de todas las clases, y trae al lado las del 10-K y cuánto difieren** (`tests/test_opinion_acciones_de_hoy_t502.py`) (origen: los faltantes de la opinión de CRM del 2026-12-11, pedido de Chapa). CI de `8610a7f` (el hash de la 496) VERDE al abrir.
+  - **La medición, antes de codear** (alcance 1). 141 tickers: los 128 del universo de la cuenta 2 y los de la cartera real. Yahoo con red y el almacén de EDGAR local, sin pedirle nada a la SEC. 121 tienen las dos cifras.
+    - `sharesOutstanding` de Yahoo es **una sola clase** en 13 de 141: GOOGL 5.888 M de 12.294 M, y BRK-B, META, NKE, CHTR, DELL, DLO, TEAM, UPS, V, BIDU, SPG y GOOG. Con él, la capitalización de GOOGL salía a la mitad.
+    - `impliedSharesOutstanding` es igual a `marketCap / precio` en los 141 y cuenta todas las clases: GOOGL da 12.294 M, contra 12.230 M en el 10-K.
+    - Con ésas, **31 de 121 difieren más de 5%** del promedio del 10-K. Casi todas son recompras (CRM −16,7%, PYPL −14,2%, GM −13,3%, C −11,6%, BAC −10,2%) o emisiones (TSLA +12,0%, INTC +17,3%, MARA +9,1%, KMB +84,2%). En la cartera real: PYPL, NFLX, ORCL, MARA, TSLA e INTC.
+  - **La fuente elegida** (alcance 2): `impliedSharesOutstanding`, al día y de todas las clases. La tapa de EDGAR (`dei:EntityCommonStockSharesOutstanding`) necesitaba pedirle a la SEC, sin el permiso de Chapa.
+  - **El cambio.**
+    - `data/yahoo_finance.py`: `get_company_info` devuelve `implied_shares`. El cache de 7 días sigue guardando sólo nombre, sector e industria.
+    - `analysis/opinion_claude.py`: `CAMPOS_DE_COTIZACION` suma `implied_shares`, que llega con la cotización fresca que la opinión ya pide (la 453). `bloque_multiplos(precio, anuales, acciones_hoy)` usa las de hoy si son un número finito y positivo. Trae `acciones_hoy_m`, `acciones_promedio_10k_m` y `acciones_hoy_vs_10k_pct`, y una nota que lo explica. Sin las de hoy, todo es como antes y la nota lo dice.
+    - El prompt explica las dos cifras. `VERSION_DATOS` pasa de 20 a 21.
+  - **Kill-criteria, cumplidos.**
+    - CRM al 2026-12-11: 167,15 × 796 M = **133.051 M**, y precio/ventas **3,20**. Con las del 10-K eran 159.795 M y 3,85; la opinión guardada dice 159.800 porque su precio tenía más decimales.
+    - Nueve tests; los de la 440 y la 453 siguen en verde sin tocarlos.
+    - **Cinco mutaciones en rojo**, cada una sobre una copia y restaurada con verificación byte a byte: `armar_datos` sin las de hoy, el bloque que las ignora, sin el chequeo de finito y positivo, `sharesOutstanding` como fuente y la cotización fresca sin el campo.
+  - **Un hallazgo → 508.** Hay tres casos donde las de hoy no cierran con el 10-K y la medición no lo explica:
+    - HON: 613 M en el 10-K, contra 317 M en Yahoo. El balance trimestral de Yahoo dice 317 M ya al 2025-12-31, el mismo día del cierre del 10-K.
+    - SPG: +16%; puede ser que cuente las unidades de la sociedad operativa.
+    - CHTR: +30%.
+    - El bloque ahora lo muestra con la diferencia, pero cuál de los dos números está mal no se sabe sin la fuente primaria.
+  - **La app abierta desde las 11:36 corre el código de antes** hasta reabrirla con `abrir_app.bat`.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -768,6 +788,8 @@ Nada en marcha.
 > **Repriorizado 2026-12-11b** al cerrar la **496** (la tira de Paper con el plan de comisiones y lo pagado), sin tareas nuevas. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **496 → 494 → 327 → 498 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-11c** con el hash de la **496** (la tira de Paper con el plan de comisiones), que se consume, y el análisis de los cuatro faltantes de la opinión de CRM del 2026-12-11 (pedido de Chapa), que deja seis tareas: tres de los cuatro datos ya están en la app o en una fuente que ya usa, y falta cablearlos. Las dos MEDIA van primero entre las trabajables, porque son números o noticias que Claude recibe mal: la **502** (la capitalización con las acciones promedio del 10-K, 20% inflada en CRM) y la **503** (la elección de noticias que dejó afuera el día del balance). Después la **498**, que ya estaba, y las tres BAJA que completan los faltantes: la **504** (el consenso antes y después del balance), la **505** (la SBC) y la **506** (las operaciones de insiders de Yahoo). La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **494 → 327 → 502 → 503 → 498 → 504 → 505 → 506 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-11d** al cerrar la **502** (la capitalización de la opinión con las acciones de hoy), que deja la **508**: tres empresas donde las acciones de hoy de Yahoo y las del 10-K no cierran sin una explicación (HON, SPG, CHTR). Es BAJA, display-only (la opinión ya muestra las dos cifras), y verificarla es leer los 10-K y los 10-Q, o sea pedirle a la SEC: va fuera de la cola, con la 444 y la 447. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **502 → 494 → 327 → 503 → 498 → 504 → 505 → 506 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2317,6 +2339,16 @@ Nada en marcha.
 - **Alcance.** (1) Reproducirlo con `tests/lock_real.py`: una cuenta con un dividendo por acreditar y un `prices_provider` que escribe su cache por otra conexión. (2) Si se reproduce, pedir los precios antes de cualquier escritura de la sesión (o acreditar después de pedirlos, cuidando que el efectivo siga entrando al sizing de ese scan, que es la razón por la que la 222 lo puso antes de la estrategia). (3) Si no, decir por qué no y cerrar.
 - **Kill-criteria.** El test contra el lock real, en rojo antes del arreglo y en verde después; la paridad de la 461 sin regrabar. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna. Toca el motor vivo: va primera de la cola.
+
+### 508. ACCIONES-DE-HOY-QUE-NO-CIERRAN — En HON, SPG y CHTR, las acciones de hoy de Yahoo y las del 10-K difieren sin recompra ni emisión que lo explique: HON 317 M contra 613 M  ·  origen: la medición de la 502 (2026-12-11) · severidad **BAJA** (display-only: la opinión muestra las dos cifras desde la 502)
+
+- **Qué pasa.** La 502 midió 141 tickers con `impliedSharesOutstanding` de Yahoo y las acciones diluidas promedio del último 10-K del almacén. De los 31 que difieren más de 5%, tres no tienen una explicación a la vista:
+  - **HON:** 612,9 M en el 10-K del año 2025, contra 317 M en Yahoo. El balance trimestral de Yahoo dice 317,65 M ya al 2025-12-31, el mismo día del cierre del 10-K. Los «splits» de Yahoo son ajustes de escisión (1,061 el 2025-10-30 y 0,9535 el 2026-06-29), que no explican la mitad.
+  - **SPG:** 326,4 M en el 10-K, contra 379 M implícitas y 322 M de `sharesOutstanding`. Puede ser que Yahoo sume las unidades de la sociedad operativa.
+  - **CHTR:** 137,7 M en el 10-K, contra 179 M implícitas y 114 M de `sharesOutstanding`.
+- **Alcance.** Para cada uno, la cifra de la fuente primaria: la tapa del último 10-Q y la nota de acciones del 10-K. Si la de Yahoo está mal, que la opinión no la use, con una regla escrita (por ejemplo, si difiere del balance trimestral de Yahoo mismo). Si la que está mal es la del almacén, va con la 444.
+- **Kill-criteria.** Los tres explicados contra la fuente primaria, con la cifra de cada lado. Si hay regla, un test con el caso de HON. Los cuatro comandos y el CI en verde.
+- **Dependencias:** leer los 10-K y 10-Q es pedirle a la SEC (el permiso de Chapa, como la 444 y la 447), o la página de inversores de cada empresa.
 
 ### 507. OPINION-10B5-1-DESDE-EL-FORM-4 — Si la venta de un directivo fue por un plan programado (10b5-1) lo dice sólo su Form 4, y la app no lo baja  ·  origen: los faltantes de la opinión de CRM del 2026-12-11 (pedido de Chapa) · severidad **BAJA** (display-only) · **necesita a Chapa**
 
