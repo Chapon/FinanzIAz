@@ -20,34 +20,7 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-- **WIP 421 — Tarea 498 (NOTICIAS-A-DEMANDA-CONTRA-EL-HARVEST) CERRADA 2026-12-11 — una opinión pedida durante el harvest usa las noticias que bajó aunque no las pueda guardar, y la nota dice la causa real** (`tests/test_opinion_noticias_contra_el_harvest_t498.py`) (origen: `docs/auditoria_tanda_2026-12-10.md` [J-1]). Al abrir, el CI de `53c3436` (la 506) VERDE; el de `5f495cc` (su hash) todavía corría.
-  - **Reproducido antes de codear** (alcance 3). Con `tests/lock_real.py`, un escritor toma la base (`BEGIN IMMEDIATE`) mientras la opinión baja y guarda. Dio rojo, como AV el 2026-12-09: `database is locked`, ninguna noticia y la nota de «sin red». La opinión de AV guardó `harvest_en_curso: true`: el harvest era el de la app.
-  - **El cambio** (`analysis/opinion_claude.py`).
-    - `bajar_noticias` devuelve una `Bajada`: las guardadas, lo traído y, si no se guardó, la causa (`sin_respuesta`, `base_ocupada` o `error_al_guardar`). El lock va al log en una sola línea, como WARNING y sin traceback.
-    - `noticias_y_cobertura`: si no se pudo guardar, lo traído entra igual a la ventana, clasificado por la heurística. Lo arma `filas_sin_guardar` (pura): sin `id`, sin las que ya están (por URL o por título) y sin las fechadas fuera de la ventana.
-    - Después no se guarda: la próxima opinión las vuelve a bajar (alcance 2).
-    - `bloque_cobertura` trae `bajadas_sin_guardar`, y la nota dice la causa (alcance 1). «Sin red» queda sólo para cuando las fuentes no contestaron.
-    - `clasificar_a_demanda` no guarda la clasificación de una fila sin `id`.
-    - `VERSION_DATOS` pasa de 23 a 24. Un `bajar` que devuelva el entero de antes sigue andando (`_como_bajada`).
-  - **Kill-criteria, cumplidos.**
-    - El test contra el lock real dio rojo antes y da verde después: las dos noticias llegan a la opinión, y la nota dice la causa.
-    - Hay ocho tests. Tres de la 442 pasan a la `Bajada`.
-    - **Diez mutaciones en rojo**, cada una restaurada con verificación byte a byte:
-      - no suma las sin guardar;
-      - el lock pierde lo traído;
-      - la nota no lo dice;
-      - «sin red» para cualquier causa;
-      - sin el dedup contra lo que ya está;
-      - sin la ventana;
-      - sin pasar la zona horaria a UTC;
-      - guarda la clasificación sin `id`;
-      - el lock con traceback;
-      - un `bajar` falso que devuelve `None` contado como cero.
-  - **Lo que no resuelve → 509.**
-    - Guardar todavía espera el `busy_timeout` de 30 s antes de rendirse. La opinión de AV habría tardado lo mismo, pero ahora con noticias.
-    - Cada clasificación de qwen que se guarda durante el harvest puede esperar lo mismo, con un tope de 45 s para todas. No aparece en el log (ninguna opinión con noticias por clasificar se pidió durante un harvest), pero el mecanismo es el de AV.
-  - **La app abierta desde las 11:36 corre el código de antes** hasta reabrirla con `abrir_app.bat`.
-  - **Los cuatro comandos corrieron después de escribir este registro.**
+Nada en marcha.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -809,6 +782,8 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 > **Repriorizado 2026-12-11i** con el hash de la **506** (las operaciones de directivos en la opinión), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **498**. El orden queda **494 → 327 → 498 → 504 → 505 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-11j** al cerrar la **498** (las noticias bajadas durante el harvest), que deja la **509**: durante el harvest de la app, cada escritura de la opinión (guardar lo bajado, y cada clasificación de qwen) espera hasta 30 s por el lock. Es BAJA y no está observada: se deduce del caso de AV. Va después de la 505, con las de la opinión. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **498 → 494 → 327 → 504 → 505 → 509 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-11k** con el hash de la **498** (las noticias bajadas durante el harvest), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **504**. El orden queda **494 → 327 → 504 → 505 → 509 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2415,6 +2390,10 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
   - **Medido en el universo (2026-12-11, mientras se cerraba la 498; el script no quedó en el repo, el método es éste).** Los balances salen de las 8-K del ítem 2.02 en `news_events`, desde el 2026-06-10: 279, de los que 178 tienen fotos alrededor. Con la heurística «el `0q` rotó si se acerca al `+1q` de antes y se aleja de su valor», en 123 el EPS y las ventas rotan juntos y en 55 no. CRM del 2/12 sale como se esperaba: el EPS no rota en 9 días y las ventas sí.
   - **Pero el instrumento falla, verificado a mano con ORCL del 2026-06-10.** Las ventas rotaron el 11/6 (el `0q` pasó de 19,094 a 19,014, que era el `+1q`), pero los dos trimestres valían casi lo mismo y la heurística dio «no rotó». El EPS rota el 11/6, **vuelve atrás el 14/6** y pasa a 1,739 el 6/7: Yahoo va y viene con el rótulo.
   - Así que ni el rótulo ni los valores alcanzan para saber el trimestre cuando dos seguidos se estiman parecido. El bloque necesita otro ancla (el cierre del período, que la tabla no guarda), o comparar sólo lo que no depende del rótulo: el precio objetivo, y el año fiscal (`0y`/`+1y`) con su cambio de año.
+  - **El cierre del período sí viene en Yahoo, y tampoco es confiable** (consultado el 2026-12-11 a las ~16:10 ET). Está en el campo `endDate` del módulo `earningsTrend`; yfinance lo descarta del frame, y queda en `t._analysis._earnings_trend`.
+    - CRM: el `0q` y el `+1q` tienen el **mismo** cierre, 2027-01-31. Las ventas del `0q` (12,231 mil M) son del trimestre nuevo, y el EPS del `0q` (3,4466) sigue siendo el del trimestre a 2026-10-31, ya reportado.
+    - ORCL: `0q` 2026-11-30, `+1q` 2027-02-28, `0y` 2027-05-31 y `+1y` 2028-05-31. Es coherente.
+    - Posible diseño: que el harvest guarde el `endDate` (una columna nueva, de ahora en adelante), y que el bloque compare un trimestre sólo si los cierres son coherentes (distintos y separados unos tres meses). Si no, que diga «en transición» y compare sólo el precio objetivo y el año fiscal.
 - **Alcance.** (1) Medir en el universo cómo rueda Yahoo los rótulos alrededor de cada balance: si el EPS va siempre a destiempo, o sólo a veces. (2) Un bloque `consenso` con la última foto anterior al último balance y la de hoy, comparando el mismo período, y el precio objetivo; ajustado por split con `analysis/consenso_pit.py` (la 279). Display-only.
 - **Kill-criteria.** CRM al 2026-12-11 con los números de arriba, calculados a mano de la copia de la DB; un test con el rótulo rotado a destiempo en el que el bloque no compara dos trimestres distintos. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna.
@@ -2475,7 +2454,7 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 - **Kill-criteria.** La mutación de arriba, en rojo. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna.
 
-### 498. NOTICIAS-A-DEMANDA-CONTRA-EL-HARVEST — Una opinión pedida durante el harvest diario no guarda las noticias que baja (`database is locked`), y le dice a Claude que fue la red  ·  origen: `docs/auditoria_tanda_2026-12-10.md` [J-1] · severidad **BAJA** (la opinión sale sin noticias frescas y con una causa falsa; display-only)
+### 498. ~~NOTICIAS-A-DEMANDA-CONTRA-EL-HARVEST — Una opinión pedida durante el harvest diario no guarda las noticias que baja (`database is locked`), y le dice a Claude que fue la red~~ · **CERRADA 2026-12-11 — las noticias bajadas van en la opinión aunque no se puedan guardar, y la nota dice la causa real** (`tests/test_opinion_noticias_contra_el_harvest_t498.py`) (`00460e5`) · **movida a *Hecho reciente* con el detalle**  ·  origen: `docs/auditoria_tanda_2026-12-10.md` [J-1] · severidad **BAJA** (la opinión sale sin noticias frescas y con una causa falsa; display-only)
 
 - **Qué pasó.** El 2026-12-09, `14:54:50 USO opinión de Claude: pedida para AV` y, a las `14:55:23`, *«Noticias de AV a demanda: falló»*, con traceback hasta `data/guardar_recolectado.py:148` y `database is locked`. Son 33 s: el `busy_timeout` de 30 s más el fetch. El harvest diario corría de 14:48:22 a 14:59:50 (+4.661 noticias), y su fase 2 commitea ticker tras ticker sin pausa. La opinión guardó `bajadas_al_pedir = null`, con la nota *«no se pudieron bajar (sin red o sin respuesta de las fuentes)»*.
 - **Alcance.**
@@ -5807,6 +5786,34 @@ Todo lo de arriba se construye sobre datos gratuitos con límites conocidos; ten
 
 Lo cerrado, del más nuevo al más viejo. **Hasta la tarea 338 (2026-10-09)** los cierres se apilaban en *En curso* como «WIP NNN … CERRADA» —eran 288 entradas: 228 «WIP», del 0 al 278, y 60 de contexto y de decisiones—; se movieron acá **enteras y en su orden**. Debajo de ellos siguen los `[x]` de julio, que es donde la sección se había dejado de usar.
 
+- **WIP 421 — Tarea 498 (NOTICIAS-A-DEMANDA-CONTRA-EL-HARVEST) CERRADA 2026-12-11 — una opinión pedida durante el harvest usa las noticias que bajó aunque no las pueda guardar, y la nota dice la causa real** (`tests/test_opinion_noticias_contra_el_harvest_t498.py`) (`00460e5`) (origen: `docs/auditoria_tanda_2026-12-10.md` [J-1]). Al abrir, el CI de `53c3436` (la 506) VERDE; el de `5f495cc` (su hash) todavía corría, y terminó VERDE. El de `00460e5`, **VERDE**.
+  - **Reproducido antes de codear** (alcance 3). Con `tests/lock_real.py`, un escritor toma la base (`BEGIN IMMEDIATE`) mientras la opinión baja y guarda. Dio rojo, como AV el 2026-12-09: `database is locked`, ninguna noticia y la nota de «sin red». La opinión de AV guardó `harvest_en_curso: true`: el harvest era el de la app.
+  - **El cambio** (`analysis/opinion_claude.py`).
+    - `bajar_noticias` devuelve una `Bajada`: las guardadas, lo traído y, si no se guardó, la causa (`sin_respuesta`, `base_ocupada` o `error_al_guardar`). El lock va al log en una sola línea, como WARNING y sin traceback.
+    - `noticias_y_cobertura`: si no se pudo guardar, lo traído entra igual a la ventana, clasificado por la heurística. Lo arma `filas_sin_guardar` (pura): sin `id`, sin las que ya están (por URL o por título) y sin las fechadas fuera de la ventana.
+    - Después no se guarda: la próxima opinión las vuelve a bajar (alcance 2).
+    - `bloque_cobertura` trae `bajadas_sin_guardar`, y la nota dice la causa (alcance 1). «Sin red» queda sólo para cuando las fuentes no contestaron.
+    - `clasificar_a_demanda` no guarda la clasificación de una fila sin `id`.
+    - `VERSION_DATOS` pasa de 23 a 24. Un `bajar` que devuelva el entero de antes sigue andando (`_como_bajada`).
+  - **Kill-criteria, cumplidos.**
+    - El test contra el lock real dio rojo antes y da verde después: las dos noticias llegan a la opinión, y la nota dice la causa.
+    - Hay ocho tests. Tres de la 442 pasan a la `Bajada`.
+    - **Diez mutaciones en rojo**, cada una restaurada con verificación byte a byte:
+      - no suma las sin guardar;
+      - el lock pierde lo traído;
+      - la nota no lo dice;
+      - «sin red» para cualquier causa;
+      - sin el dedup contra lo que ya está;
+      - sin la ventana;
+      - sin pasar la zona horaria a UTC;
+      - guarda la clasificación sin `id`;
+      - el lock con traceback;
+      - un `bajar` falso que devuelve `None` contado como cero.
+  - **Lo que no resuelve → 509.**
+    - Guardar todavía espera el `busy_timeout` de 30 s antes de rendirse. La opinión de AV habría tardado lo mismo, pero ahora con noticias.
+    - Cada clasificación de qwen que se guarda durante el harvest puede esperar lo mismo, con un tope de 45 s para todas. No aparece en el log (ninguna opinión con noticias por clasificar se pidió durante un harvest), pero el mecanismo es el de AV.
+  - **La app abierta desde las 11:36 corre el código de antes** hasta reabrirla con `abrir_app.bat`.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 - **WIP 420 — Tarea 506 (OPINION-OPERACIONES-DE-INSIDERS) CERRADA 2026-12-11 — la opinión trae las operaciones de los directivos de los últimos 90 días, de Yahoo, y dice si Yahoo no contestó** (`tests/test_opinion_insiders_t506.py`) (`53c3436`) (origen: los faltantes de la opinión de CRM del 2026-12-11, pedido de Chapa). Al abrir, el CI de `6f4b097` (la 503) VERDE; el de `c4b81f5` (su hash) todavía corría, y terminó VERDE. El de `53c3436`, **VERDE**.
   - **La medición, antes de codear.** El `insider_transactions` de Yahoo en 16 tickers el 2026-12-11: CRM, NVDA, los de la cartera real y otros.
     - `Transaction` viene vacía en todas las filas. El tipo y el precio están en `Text` (*«Sale at price 181.33 - 186.00 per share.»*).
