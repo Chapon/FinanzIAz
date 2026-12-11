@@ -91,7 +91,8 @@ DIAS_NOTICIAS = 14
 #  22 — las noticias: de temas distintos dentro del día, y hasta tres de un día cargado (503).
 #  23 — las operaciones de directivos de los últimos 90 días, de Yahoo (506).
 #  24 — las noticias bajadas al pedir que no se pudieron guardar van igual, y la nota dice por qué (498).
-VERSION_DATOS = 24
+#  25 — el consenso de Yahoo de antes del último balance y el de hoy (504).
+VERSION_DATOS = 25
 RUEDAS_VOLUMEN = 20
 TRIMESTRES_SORPRESA = 4
 ANIOS_FUNDAMENTALES = 4
@@ -173,6 +174,13 @@ También trae la caja al cierre, el capex (lo pagado por activos fijos), el fluj
 (flujo operativo menos capex) y la ganancia operativa. La app NO tiene las partidas no \
 recurrentes (los 10-K no las presentan de forma estándar): no las anotes en datos_faltantes; si \
 te parecen decisivas, decilo en los riesgos.
+- consenso compara el consenso de Yahoo de antes del último balance (la última foto de un día \
+anterior, la fecha va en foto_antes) con el de hoy: el precio objetivo medio, la recomendación \
+media (1 = compra fuerte, 5 = venta), y las estimaciones de EPS y de ventas (en millones, en la \
+moneda en que reporta la empresa) del año fiscal y del trimestre siguiente al reportado. Yahoo \
+pasa de un período al siguiente a destiempo: lo que no se puede comparar sin mezclar dos \
+períodos distintos no va, y sin_comparar dice por qué; no lo estimes. Si no viene, la app no \
+tiene fotos de antes y de después del último balance.
 - insiders trae las operaciones de directivos, directores y grandes accionistas de los últimos \
 90 días, de Yahoo: quién, cargo, tipo, acciones, precio, valor y fecha, de la más nueva a la más \
 vieja, y un resumen de ventas y compras de todas. Yahoo NO dice si una venta fue por un plan \
@@ -280,6 +288,7 @@ def armar_datos(
     cobertura_noticias: dict | None = None,
     cartera: dict | None = None,
     insiders: dict | None = None,
+    consenso: dict | None = None,
 ) -> dict:
     """El resumen que se manda a Claude. **Puro**: todo llega por parámetro.
 
@@ -355,6 +364,8 @@ def armar_datos(
         datos["multiplos"] = m
     if balance:
         datos["balance"] = balance
+    if consenso:
+        datos["consenso"] = consenso
     if insiders:
         # Tarea 506: va también sin operaciones; la nota dice si no hubo o si Yahoo no contestó.
         datos["insiders"] = insiders
@@ -668,6 +679,174 @@ def insiders_de(ticker: str, hoy: date | None = None) -> dict | None:
         from config.logging_config import get_logger
 
         get_logger(__name__).exception("Operaciones de directivos de %s para la opinión: falló", ticker)
+        return None
+
+
+# ── El consenso antes y después del último balance (tarea 504) ───────────────
+
+# Yahoo pasa de un trimestre al siguiente cuando quiere (medido el 2026-12-11 en el universo): en 55
+# de 178 balances el EPS y las ventas cambian de trimestre en días distintos; ORCL fue y volvió en junio;
+# CRM seguía dando el EPS del trimestre ya reportado una semana después. Un período se compara sólo si
+# está claro de cuál se trata.
+MOVIO_MIN = 0.005  # el 0q de después del balance se movió al menos esto: ya no es el trimestre reportado
+DISTINTOS_MIN = 0.01  # dos trimestres seguidos estimados más parecido que esto no se distinguen
+ANIOS_DISTINTOS_MIN = 0.02
+DIAS_FOTOS_ANTES = 45  # desde cuántos días antes del balance se buscan las fotos
+
+
+def rotacion_trimestre(q0_antes, q1_antes, q0_hoy) -> str | None:
+    """Si el ``0q`` de Yahoo ya pasó al trimestre siguiente al reportado (tarea 504). **Pura**.
+
+    Después del balance, el trimestre en curso ya no es el reportado. ``roto``: el ``0q`` se movió al
+    menos ``MOVIO_MIN`` y quedó más cerca del ``+1q`` de antes que de su valor de antes. ``sin_rotar``:
+    no se movió (CRM, el EPS en diciembre de 2026). ``dudoso``: los dos trimestres se estimaban casi
+    igual (ORCL, las ventas en junio de 2026), o se movió hacia otro lado. ``None``: falta un dato.
+    """
+    if None in (q0_antes, q1_antes, q0_hoy) or not q0_antes:
+        return None
+    if abs(q1_antes / q0_antes - 1) < DISTINTOS_MIN:
+        return "dudoso"
+    if abs(q0_hoy / q0_antes - 1) < MOVIO_MIN:
+        return "sin_rotar"
+    return "roto" if abs(q0_hoy - q1_antes) < abs(q0_hoy - q0_antes) else "dudoso"
+
+
+def rotacion_anio(y0_antes, y1_antes, y0_hoy) -> str | None:
+    """Si el ``0y`` sigue siendo el mismo año fiscal (``igual``) o pasó al siguiente (``roto``). **Pura**.
+
+    Pasa con el balance del cierre del año fiscal. ``dudoso`` si los dos años se estimaban casi igual.
+    """
+    if None in (y0_antes, y1_antes, y0_hoy) or not y0_antes:
+        return None
+    if abs(y1_antes / y0_antes - 1) < ANIOS_DISTINTOS_MIN:
+        return "dudoso"
+    return "roto" if abs(y0_hoy - y1_antes) < abs(y0_hoy - y0_antes) else "igual"
+
+
+def bloque_consenso(fotos: dict, fecha_balance: date | None, splits=()) -> dict | None:
+    """El consenso de Yahoo de antes del último balance y el de hoy (tarea 504). **Pura**.
+
+    ``fotos`` es ``{'AAAA-MM-DD': {'metrica:periodo': valor}}``, de ``analyst_estimate_snapshots``.
+    La foto de antes es la última de un día ANTERIOR al del balance: una del mismo día puede ser
+    posterior a un balance antes de la apertura. La de hoy es la última, y tiene que ser posterior al
+    día del balance. Lo que va por acción se lleva a la escala de hoy con ``splits``
+    (``analysis.consenso_pit``). ``None`` si falta alguna de las dos fotos.
+    """
+    from analysis.consenso_pit import ajustar_por_split
+
+    if fecha_balance is None or not fotos:
+        return None
+    dia = fecha_balance.isoformat()
+    d_antes = max((d for d in fotos if d < dia), default=None)
+    d_hoy = max((d for d in fotos if d > dia), default=None)
+    if d_antes is None or d_hoy is None:
+        return None
+    antes, hoy = fotos[d_antes], fotos[d_hoy]
+
+    def valor(foto, fecha, metrica, periodo):
+        v = _float(foto.get(f"{metrica}:{periodo}"))
+        return None if v is None else ajustar_por_split([(fecha, v)], list(splits), metrica)[0][1]
+
+    def par(metrica, periodo_antes, periodo_hoy, escala=1.0, nd=2):
+        va, vh = valor(antes, d_antes, metrica, periodo_antes), valor(hoy, d_hoy, metrica, periodo_hoy)
+        if va is None or vh is None:
+            return None
+        return {
+            "antes": _num(va / escala, nd),
+            "hoy": _num(vh / escala, nd),
+            "cambio_pct": _num((vh / va - 1) * 100, 1) if va else None,
+        }
+
+    out: dict = {"balance": dia, "foto_antes": d_antes, "foto_hoy": d_hoy}
+    pt = par("price_target", "current", "current")
+    if pt:
+        out["precio_objetivo_medio"] = pt
+    rec = par("rec_mean", "current", "current")
+    if rec:
+        out["recomendacion_media"] = {"antes": rec["antes"], "hoy": rec["hoy"]}
+    sin_comparar: list[str] = []
+    for metrica, clave, nombre, escala, nd in (
+        ("eps", "eps", "el EPS", 1.0, 2),
+        ("revenue", "ventas_m", "las ventas", 1e6, 0),
+    ):
+        b: dict = {}
+        q = rotacion_trimestre(
+            valor(antes, d_antes, metrica, "0q"),
+            valor(antes, d_antes, metrica, "+1q"),
+            valor(hoy, d_hoy, metrica, "0q"),
+        )
+        if q == "roto":
+            b["trimestre_siguiente_al_reportado"] = par(metrica, "+1q", "0q", escala, nd)
+        elif q == "sin_rotar":
+            sin_comparar.append(
+                f"{nombre} del trimestre: Yahoo todavía da el estimado del trimestre ya reportado"
+            )
+        elif q == "dudoso":
+            sin_comparar.append(
+                f"{nombre} del trimestre: no se puede saber si Yahoo ya pasó al trimestre siguiente"
+            )
+        y = rotacion_anio(
+            valor(antes, d_antes, metrica, "0y"),
+            valor(antes, d_antes, metrica, "+1y"),
+            valor(hoy, d_hoy, metrica, "0y"),
+        )
+        if y == "igual":
+            b["anio_fiscal_en_curso"] = par(metrica, "0y", "0y", escala, nd)
+            b["anio_fiscal_siguiente"] = par(metrica, "+1y", "+1y", escala, nd)
+        elif y == "roto":
+            # Fue el balance del cierre del año: el que era el siguiente es ahora el en curso.
+            b["anio_fiscal_en_curso"] = par(metrica, "+1y", "0y", escala, nd)
+        elif y == "dudoso":
+            sin_comparar.append(
+                f"{nombre} del año fiscal: no se puede saber si Yahoo ya pasó al año siguiente"
+            )
+        b = {k: v for k, v in b.items() if v}
+        if b:
+            out[clave] = b
+    if sin_comparar:
+        out["sin_comparar"] = sin_comparar
+    return out
+
+
+def ultimo_balance(balance: dict | None, hoy: date | None = None) -> date | None:
+    """El día del último balance ya presentado, del bloque ``balance`` (tarea 504). **Pura**."""
+    if not balance:
+        return None
+    hoy = hoy or date.today()
+    fechas = [f.get("fecha") for f in balance.get("sorpresas_eps") or []] + [balance.get("ultimo_conocido")]
+    dias = []
+    for f in fechas:
+        d = _fecha(f)
+        if d is not None and d <= hoy:
+            dias.append(d)
+    return max(dias, default=None)
+
+
+def consenso_de(ticker: str, balance: dict | None) -> dict | None:
+    """``bloque_consenso`` con las fotos de la app y el último balance; nunca levanta."""
+    try:
+        fecha = ultimo_balance(balance)
+        if fecha is None:
+            return None
+        from data.yahoo_finance import get_split_events
+        from database.models import AnalystEstimateSnapshot as Foto
+        from database.models import session_scope
+
+        desde = datetime.combine(fecha - timedelta(days=DIAS_FOTOS_ANTES), datetime.min.time())
+        fotos: dict = {}
+        with session_scope() as s:
+            filas = (
+                s.query(Foto.snapshot_date, Foto.metric, Foto.period_label, Foto.consensus_value)
+                .filter(Foto.ticker == ticker.upper(), Foto.snapshot_date >= desde)
+                .all()
+            )
+        for cuando, metrica, periodo, v in filas:
+            fotos.setdefault(str(cuando)[:10], {})[f"{metrica}:{periodo}"] = v
+        return bloque_consenso(fotos, fecha, get_split_events(ticker))
+    except Exception:
+        from config.logging_config import get_logger
+
+        get_logger(__name__).exception("Consenso de %s para la opinión: falló", ticker)
         return None
 
 

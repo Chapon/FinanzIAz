@@ -178,7 +178,7 @@ def test_la_pestana_lo_pide_al_armar_la_opinion(monkeypatch):
     monkeypatch.setattr(oc, "noticias_y_cobertura", lambda *a, **k: ([], {}))
     monkeypatch.setattr(oc, "clasificador_a_demanda", lambda: None)
     monkeypatch.setattr(yfm, "get_company_info", lambda t, **k: {"name": t})
-    for nombre in ("anuales_de", "balance_de", "pares_de", "cartera_de"):
+    for nombre in ("anuales_de", "balance_de", "pares_de", "cartera_de", "consenso_de"):
         monkeypatch.setattr(oc, nombre, lambda *a, **k: None)
     pedidos: list[str] = []
     monkeypatch.setattr(oc, "insiders_de", lambda t: pedidos.append(t) or {"nota": "de prueba"})

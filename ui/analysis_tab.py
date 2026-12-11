@@ -717,6 +717,7 @@ class AnalysisTab(QWidget):
                 cartera_de,
                 clasificador_a_demanda,
                 completar_cotizacion,
+                consenso_de,
                 insiders_de,
                 noticias_y_cobertura,
                 pares_de,
@@ -729,6 +730,8 @@ class AnalysisTab(QWidget):
             # Tarea 453: el P/E, el EPS y la beta, de Yahoo al pedir; el `company` de la pestaña es
             # el del cache de 7 días, que no los guarda.
             c = completar_cotizacion(c, get_company_info(t, fresco=True))
+            # Tarea 504: el consenso de antes del último balance necesita la fecha del balance.
+            bal = balance_de(t)
 
             return armar_datos(
                 t,
@@ -741,13 +744,14 @@ class AnalysisTab(QWidget):
                 obtenido=ob,
                 valuacion=v,
                 anuales=anuales_de(t),
-                balance=balance_de(t),
+                balance=bal,
                 pares=pares_de(t, c, d),
                 cobertura_noticias=cobertura,
                 # Tarea 421: la posición real, de «Mis Acciones», leída al pedir la opinión.
                 cartera=cartera_de(),
                 # Tarea 506: las operaciones de directivos, de Yahoo al pedir la opinión.
                 insiders=insiders_de(t),
+                consenso=consenso_de(t, bal),
             )
 
         self.opinion_card.set_contexto(ticker, _datos_para_claude)
