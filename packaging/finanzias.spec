@@ -15,7 +15,8 @@
 #   on its own — typically those imported via ``__import__`` or registered
 #   as plugins by their host library (yfinance/SQLAlchemy/matplotlib).
 # - ``collect_data_files`` is used for libraries that ship resource files
-#   alongside their .py modules (matplotlib backends, mplfinance styles).
+#   alongside their .py modules (matplotlib backends). mplfinance salio el 2026-12-11
+#   (tarea 500): estaba declarada y nadie la importaba.
 
 # -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
@@ -38,7 +39,6 @@ hiddenimports = [
 
 datas = []
 datas += collect_data_files("matplotlib")
-datas += collect_data_files("mplfinance")
 
 a = Analysis(
     [str(ROOT / "main.py")],

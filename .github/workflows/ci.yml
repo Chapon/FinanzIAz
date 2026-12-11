@@ -113,7 +113,10 @@ jobs:
           python -m pip install --upgrade pip setuptools
           pip install pip-audit
           # Con el lock (tarea 391): se audita lo que corre en la máquina, no lo último.
-          pip install -r requirements.txt -c requirements.lock
+          # Con las de desarrollo (tarea 500): filelock 4.2.9, que pedían virtualenv y pip-audit,
+          # tuvo 30 CVE en el lock sin que este job las viera, porque instalaba sólo las de
+          # tiempo de ejecución. Las de desarrollo corren en la máquina igual (el done, el CI).
+          pip install -r requirements.txt -r requirements-dev.txt -c requirements.lock
           # Riesgos ACEPTADOS por escrito (tarea 399): cada `--ignore-vuln` lleva su motivo en
           # requirements.txt, al lado del paquete, y un test verifica que coincidan.
           #   PYSEC-2024-110 (scikit-learn 1.4.2, fix 1.5.0): es sobre TfidfVectorizer y el

@@ -20,7 +20,39 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 426 — Tarea 500 (DEPS-FILELOCK-Y-DATEUTIL) CERRADA 2026-12-11 — filelock 4.5.1 en el lock, el audit del CI mira también las de desarrollo, y un guard que exige declarar lo que importa la app (con él sale `mplfinance`, que nadie importaba)** (`tests/test_imports_declarados_t500.py`) (origen: `docs/auditoria_tanda_2026-12-10.md` [K-2] y [K-1]). Al abrir, el CI de `920cf4b` (la 499) VERDE; el de `6c6a310` (su hash) todavía corría.
+  - **(1) filelock.** `pip-audit -r requirements.lock --no-deps --disable-pip` (sin instalar nada) daba las CVE de filelock 4.2.9; casi todas se arreglan recién en la 4.3.0, no en la 4.2.12. virtualenv la acepta hasta `<5`.
+    - Se instaló la 4.5.1 en el `.venv` y se regeneró el lock con `scripts/lock_requirements.py`.
+    - Antes se comparó el `pip freeze --all` del `.venv` con el lock: eran iguales, así que el lock nuevo cambia sólo filelock y `mplfinance` (abajo).
+    - `pip check` limpio. Después: `pip-audit` da sólo PYSEC-2024-110 (scikit-learn 1.4.2), el riesgo que el CI ya acepta por escrito (la 399).
+  - **(2) El job `audit` instala también `requirements-dev.txt`**, con el lock. Las de desarrollo corren en la máquina igual (el done, el CI). El job sigue siendo advisory (`continue-on-error`).
+  - **(3) `python-dateutil>=2.8.2,<3` declarado** en `requirements.txt`, con el criterio de urllib3 en la 284.
+  - **Además: un guard en las dos direcciones** (`tests/test_imports_declarados_t500.py`). Lee los `import` con el AST, de toda carpeta del repo que no sea de desarrollo (una nueva entra sola), y traduce el módulo a su distribución con `packages_distributions()`.
+    - **Todo import de terceros de la app está declarado.** Hay tres excepciones con su motivo:
+      - `pytz`: un respaldo adentro de un `try`;
+      - `anthropic`: opcional;
+      - `botocore`: llega con `boto3`, que la fija a su versión.
+    - **Todo lo declarado lo importa la app.** Hay dos excepciones:
+      - `lxml`: el parser de `pd.read_html`;
+      - `soupsieve`: el piso por CVE de la 435.
+    - **Cada excepción tiene que seguir haciendo falta**, en los dos sentidos.
+    - **Con él salió `mplfinance`:** estaba declarada y ningún archivo del repo la importaba.
+      - Se desinstaló del `.venv` y sale del lock.
+      - Sale también del `collect_data_files` de `packaging/finanzias.spec`, que la habría buscado al empaquetar, del README y de un comentario de `pyproject.toml`.
+    - Un tropiezo del instrumento, corregido antes de creerle: la carpeta `alembic/` del repo (sin `__init__.py`) se llama como el paquete, y contarla como local daba a `alembic` por no importado. Ahora una carpeta es local salvo que se llame como un paquete instalado. Es una de las mutaciones.
+  - **Kill-criteria, cumplidos.** `pip-audit` sólo con lo aceptado; el lock y el `.venv` iguales; la 391 en verde con lo nuevo.
+    - **Ocho mutaciones en rojo**, cada una restaurada con verificación byte a byte:
+      - dateutil sin declarar;
+      - `mplfinance` de vuelta;
+      - el audit sin las de desarrollo;
+      - `botocore` sin su excepción;
+      - una excepción que ya no hace falta (la primera versión del test la dejaba pasar, y se corrigió);
+      - `pytz` declarada con su excepción puesta;
+      - los imports relativos contados como de terceros;
+      - `alembic/` como local.
+  - **Un hallazgo, anotado como tarea:** `python scripts/lock_requirements.py --help` reescribió el lock, porque el script mira sólo `--forzar`. Era lo que había que hacer, así que no hubo daño. Hay nueve scripts así, y dos escriben la config de la app: es la **519**.
+  - **La app abierta desde las 11:36 tiene cargado lo de antes.** filelock y `mplfinance` no los importa.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -800,6 +832,8 @@ Nada en marcha.
 > **Repriorizado 2026-12-11r** al cerrar la **499** (los `.bat` invocan Python con el `.venv`), sin tareas nuevas. Se adelantó a la **500**, porque quedó lista en un clon mientras corría el done de la 509. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **499 → 494 → 327 → 500 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-11s** con el hash de la **499** (los `.bat` invocan Python con el `.venv`), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **500**. El orden queda **494 → 327 → 500 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-11t** al cerrar la **500** (filelock, el audit con las de desarrollo y el guard de los imports declarados), con una tarea nueva: la **519** (nueve scripts no atienden `--help` y hacen su trabajo igual), de severidad media pero sin daño hasta hoy, antes de la 355. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **500 → 494 → 327 → 501 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2349,6 +2383,24 @@ Nada en marcha.
 - **Alcance.** (1) Reproducirlo con `tests/lock_real.py`: una cuenta con un dividendo por acreditar y un `prices_provider` que escribe su cache por otra conexión. (2) Si se reproduce, pedir los precios antes de cualquier escritura de la sesión (o acreditar después de pedirlos, cuidando que el efectivo siga entrando al sizing de ese scan, que es la razón por la que la 222 lo puso antes de la estrategia). (3) Si no, decir por qué no y cerrar.
 - **Kill-criteria.** El test contra el lock real, en rojo antes del arreglo y en verde después; la paridad de la 461 sin regrabar. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna. Toca el motor vivo: va primera de la cola.
+
+### 519. SCRIPTS-SIN-HELP — Nueve scripts de `scripts/` no leen `--help` y hacen su trabajo igual: `lock_requirements.py --help` reescribió el lock, y dos de los otros escriben la config de la app  ·  origen: la 500 (2026-12-11) · severidad **MEDIA** (un `--help` puede pisar `~/.finanzias/settings.json` con la app abierta)
+
+- **Qué pasó.** En la 500, `python scripts/lock_requirements.py --help` reescribió `requirements.lock`, porque el script mira sólo `--forzar` en `argv`. Esta vez era lo que había que hacer, así que no hubo daño.
+- **Los nueve:** los scripts con `if __name__ == "__main__"` y sin `argparse`. Hay un décimo, `run_suite_sin_estado_vivo.py`, que no tiene `argparse` pero le pasa los argumentos a pytest, así que `--help` muestra la ayuda de pytest.
+  - **Escriben:**
+    - `apply_guardrail_settings.py` y `apply_followups_2026-06-05.py`: la config, con `write_text` del JSON entero (el que ve la app abierta; ver la regla de no editar `settings.json` con la app abierta);
+    - `lock_requirements.py`: el lock.
+  - **Llama a Claude de verdad:** `probar_opinion_claude.py`.
+  - Los otros cuatro (`apply_t71_adv_cap_2026-06-10.py`, `audit_dependencies.py`, `dump_mara_5y.py`, `tp_mult_sweep_2026-07-22.py`) corren su trabajo entero.
+  - `refresh_dashboard.py` toma `--help` como la ruta del artifact. Como esa ruta no existe, sale con error sin escribir: no hace daño, pero tampoco muestra el uso.
+- **Por qué importa.** Correr un script con `--help` para ver si importa bien desde fuera del repo es una práctica de las sesiones (la 191). Con estos nueve, eso ejecuta el script.
+- **Alcance.**
+  1. Que todo script de `scripts/` con `__main__` atienda `--help` sin efectos: `argparse`, o un chequeo explícito que imprima el uso y salga.
+  2. Un guard que lo exija por el AST para los que se agreguen.
+  3. Los que son de una sola vez y ya corrieron (`apply_*` con fecha) pueden ir a un archivo de históricos en vez de arreglarse.
+- **Kill-criteria.** Correr cada uno con `--help`, desde fuera del repo y con `HOME` apuntando a un directorio vacío, sale con 0 y sin escribir ningún archivo; el guard da rojo con un script nuevo sin `--help`. Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna.
 
 ### 509. ~~OPINION-ESCRIBE-DURANTE-EL-HARVEST — Durante el harvest de la app, cada escritura de la opinión espera hasta 30 s por el lock: guardar lo bajado y cada clasificación de qwen~~ · **CERRADA 2026-12-11 — un índice sobre `news_events.url`: la fase 2 del harvest pasa de 338 s a 5 s, y la opinión escribe en el medio** (`tests/test_dedup_url_indice_t509.py`) (`848f785`) · **movida a *Hecho reciente* con el detalle**  ·  origen: la 498 (2026-12-11) · severidad **BAJA** (cuánto tarda la opinión; display-only)
 

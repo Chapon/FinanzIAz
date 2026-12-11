@@ -73,7 +73,12 @@ duckdb>=1.0,<2
 
 # Charts
 matplotlib>=3.8.0,<4.0
-mplfinance>=0.12.10b0,<0.13
+# mplfinance salio el 2026-12-11 (tarea 500): estaba declarada y ningun archivo del repo la
+# importaba. Lo verifica tests/test_imports_declarados_t500.py, en las dos direcciones.
+# python-dateutil: ui/paper/equity_chart.py lo importa DIRECTO (dateutil.tz.tzlocal, la 476),
+# asi que se declara aunque llegue con pandas y matplotlib (tarea 500, [K-1]; el criterio de
+# urllib3 en la 284). pandas 2.3 pide >=2.8.2; botocore, <3.
+python-dateutil>=2.8.2,<3
 
 # Reports
 reportlab>=4.0.0,<6

@@ -97,7 +97,7 @@ skip-magic-trailing-comma = false
 # ── mypy (gradual typing) ────────────────────────────────────────────────────
 # https://mypy.readthedocs.io
 # We run mypy in "best-effort" mode — strict on our own modules, lenient on
-# third-party libraries that ship without stubs (yfinance, mplfinance, …).
+# third-party libraries that ship without stubs (yfinance, …).
 
 [tool.mypy]
 python_version = "3.10"

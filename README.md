@@ -14,7 +14,7 @@ Aplicación de escritorio para seguimiento de cartera de inversión, paper tradi
 ## Stack
 
 - Python 3.10+ / 3.13
-- PyQt6, SQLAlchemy (SQLite), pandas, matplotlib, mplfinance
+- PyQt6, SQLAlchemy (SQLite), pandas, matplotlib
 - yfinance, hmmlearn, arch, reportlab, openpyxl
 
 ## Instalación
