@@ -20,30 +20,7 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-- **WIP 425 — Tarea 499 (GUARD-408-DECLARA-NO-USA) CERRADA 2026-12-11 — todo `.bat` del repo invoca Python con el `.venv`, línea por línea; y `refrescar_dashboard.bat` ya no cae a `python` sin él** (`tests/test_bat_invocan_el_venv_t499.py`) (origen: `docs/auditoria_tanda_2026-12-10.md` [D-1]). Al abrir, el CI de `848f785` (la 509) VERDE; el de `ef7a660` (su hash) todavía corría.
-  - **Lo que había, además de lo de la tarea.**
-    - El test de `abrir_app.bat` (la 401) buscaba `"\npython main.py"` por substring: con `python.exe main.py` pasaba igual.
-    - `refrescar_dashboard.bat` no tenía test, y sin el `.venv` caía a `python`, el primero del `PATH` (la Anaconda o el stub de WindowsApps).
-  - **El cambio.**
-    - `problemas(texto)` revisa cada línea de todo `.bat` del repo (la raíz y `scripts/`, también los que se agreguen):
-      - un script `.py` se invoca sólo como `"%PY%" script.py`;
-      - un intérprete (`python`, `py`, `…\python.exe`) no aparece como comando;
-      - `PY` se declara sólo con el `.venv`;
-      - las líneas `REM`, `::` y `echo` son texto y no cuentan.
-    - CRLF para todos (regla 4). El detector tiene sus propios casos: nueve formas de saltearse el `.venv` y ocho que tienen que pasar.
-    - `refrescar_dashboard.bat` (en CRLF binario, verificado): sin el `.venv` avisa y sale, como `abrir_app.bat`, con un `exit /b 0` en el camino feliz para no caer en la etiqueta.
-    - Los tests de la 408 y la 401 quedan como estaban.
-  - **Kill-criteria, cumplidos.**
-    - La mutación de la tarea (`"%PY%" scripts\harvest_catalysts.py` → `python …`) da rojo en el test nuevo; el de la 408 sigue pasando con ella, como decía la tarea.
-    - **Seis mutaciones en rojo**, cada una restaurada con verificación byte a byte:
-      - la de la tarea;
-      - `abrir_app.bat` con `python.exe main.py`;
-      - `refrescar_dashboard.bat` que vuelve a caer a `python`;
-      - `PY` apuntando a la Anaconda;
-      - el detector que no saltea los `echo` (el sentido del falso positivo);
-      - el detector que no mira los `.py`.
-  - **Un tropiezo del primer done:** dio rojo el guard de la 300, porque uno de los casos del detector era una ruta de Windows literal (`C:\Users\x\anaconda3\python.exe main.py`), que en Linux no se separa. El caso pasó a `%USERPROFILE%\anaconda3\python.exe main.py`, que el detector sigue viendo por el `\python.exe` del final. El test se había corrido solo en el clon del scratchpad, sin la suite entera.
-  - **Los cuatro comandos corrieron después de escribir este registro.**
+Nada en marcha.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -821,6 +798,8 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 > **Repriorizado 2026-12-11q** con el hash de la **509** (el índice sobre `news_events.url`), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **500**. El orden queda **494 → 327 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-11r** al cerrar la **499** (los `.bat` invocan Python con el `.venv`), sin tareas nuevas. Se adelantó a la **500**, porque quedó lista en un clon mientras corría el done de la 509. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **499 → 494 → 327 → 500 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-11s** con el hash de la **499** (los `.bat` invocan Python con el `.venv`), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **500**. El orden queda **494 → 327 → 500 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2489,7 +2468,7 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 - **Kill-criteria.** `pip-audit -r requirements.lock` sólo con las aceptadas; el lock y el `.venv` iguales; `tests/test_dependencias_con_techo_t391.py` en verde con lo nuevo. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna.
 
-### 499. GUARD-408-DECLARA-NO-USA — El test de la 408 verifica que el `.bat` del harvest declare el `.venv` en `PY`, no que sus llamadas lo usen  ·  origen: `docs/auditoria_tanda_2026-12-10.md` [D-1] · severidad **BAJA** (el `.bat` es manual desde la 240)
+### 499. ~~GUARD-408-DECLARA-NO-USA — El test de la 408 verifica que el `.bat` del harvest declare el `.venv` en `PY`, no que sus llamadas lo usen~~ · **CERRADA 2026-12-11 — todo `.bat` del repo invoca Python con el `.venv`, línea por línea; y `refrescar_dashboard.bat` ya no cae a `python` sin él** (`tests/test_bat_invocan_el_venv_t499.py`) (`920cf4b`) · **movida a *Hecho reciente* con el detalle**  ·  origen: `docs/auditoria_tanda_2026-12-10.md` [D-1] · severidad **BAJA** (el `.bat` es manual desde la 240)
 
 - **Qué pasa.** `tests/test_bat_harvest_usa_el_venv_t408.py:14-17` pide la línea `set PY=%REPO%\.venv\Scripts\python.exe` y que no diga *anaconda*. Con `"%PY%" scripts\harvest_catalysts.py` cambiado a `python scripts\harvest_catalysts.py` da **2 passed** (mutación sobre una copia, restaurada). Con `python` pelado corre el primero del `PATH`, que en esta máquina incluye el stub de WindowsApps.
 - **Alcance.** Que el test exija que toda línea del `.bat` que invoque Python lo haga con `"%PY%"`. Mirar si `abrir_app.bat` y `refrescar_dashboard.bat` tienen el mismo hueco en sus tests.
@@ -5832,6 +5811,30 @@ Todo lo de arriba se construye sobre datos gratuitos con límites conocidos; ten
 
 Lo cerrado, del más nuevo al más viejo. **Hasta la tarea 338 (2026-10-09)** los cierres se apilaban en *En curso* como «WIP NNN … CERRADA» —eran 288 entradas: 228 «WIP», del 0 al 278, y 60 de contexto y de decisiones—; se movieron acá **enteras y en su orden**. Debajo de ellos siguen los `[x]` de julio, que es donde la sección se había dejado de usar.
 
+- **WIP 425 — Tarea 499 (GUARD-408-DECLARA-NO-USA) CERRADA 2026-12-11 — todo `.bat` del repo invoca Python con el `.venv`, línea por línea; y `refrescar_dashboard.bat` ya no cae a `python` sin él** (`tests/test_bat_invocan_el_venv_t499.py`) (`920cf4b`) (origen: `docs/auditoria_tanda_2026-12-10.md` [D-1]). Al abrir, el CI de `848f785` (la 509) VERDE; el de `ef7a660` (su hash) todavía corría, y terminó VERDE. El de `920cf4b`, **VERDE**.
+  - **Lo que había, además de lo de la tarea.**
+    - El test de `abrir_app.bat` (la 401) buscaba `"\npython main.py"` por substring: con `python.exe main.py` pasaba igual.
+    - `refrescar_dashboard.bat` no tenía test, y sin el `.venv` caía a `python`, el primero del `PATH` (la Anaconda o el stub de WindowsApps).
+  - **El cambio.**
+    - `problemas(texto)` revisa cada línea de todo `.bat` del repo (la raíz y `scripts/`, también los que se agreguen):
+      - un script `.py` se invoca sólo como `"%PY%" script.py`;
+      - un intérprete (`python`, `py`, `…\python.exe`) no aparece como comando;
+      - `PY` se declara sólo con el `.venv`;
+      - las líneas `REM`, `::` y `echo` son texto y no cuentan.
+    - CRLF para todos (regla 4). El detector tiene sus propios casos: nueve formas de saltearse el `.venv` y ocho que tienen que pasar.
+    - `refrescar_dashboard.bat` (en CRLF binario, verificado): sin el `.venv` avisa y sale, como `abrir_app.bat`, con un `exit /b 0` en el camino feliz para no caer en la etiqueta.
+    - Los tests de la 408 y la 401 quedan como estaban.
+  - **Kill-criteria, cumplidos.**
+    - La mutación de la tarea (`"%PY%" scripts\harvest_catalysts.py` → `python …`) da rojo en el test nuevo; el de la 408 sigue pasando con ella, como decía la tarea.
+    - **Seis mutaciones en rojo**, cada una restaurada con verificación byte a byte:
+      - la de la tarea;
+      - `abrir_app.bat` con `python.exe main.py`;
+      - `refrescar_dashboard.bat` que vuelve a caer a `python`;
+      - `PY` apuntando a la Anaconda;
+      - el detector que no saltea los `echo` (el sentido del falso positivo);
+      - el detector que no mira los `.py`.
+  - **Un tropiezo del primer done:** dio rojo el guard de la 300, porque uno de los casos del detector era una ruta de Windows literal (`C:\Users\x\anaconda3\python.exe main.py`), que en Linux no se separa. El caso pasó a `%USERPROFILE%\anaconda3\python.exe main.py`, que el detector sigue viendo por el `\python.exe` del final. El test se había corrido solo en el clon del scratchpad, sin la suite entera.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 - **WIP 424 — Tarea 509 (OPINION-ESCRIBE-DURANTE-EL-HARVEST) CERRADA 2026-12-11 — un índice sobre `news_events.url`: la fase 2 del harvest pasa de 338 s a 5 s, y la opinión escribe en el medio** (`tests/test_dedup_url_indice_t509.py`) (`848f785`) (origen: la 498). Al abrir, el CI de `cc8ebeb` (la 505) VERDE; el de `b87ae32` (su hash) todavía corría, y terminó VERDE. El de `848f785`, **VERDE**.
   - **La causa** se midió mientras se cerraba la 505 y quedó en la tarea. El dedup por URL de `insert_news_if_new` recorría la tabla entera: 53 ms por noticia, adentro de la transacción de cada ticker y con el lock tomado.
   - **El cambio.**
