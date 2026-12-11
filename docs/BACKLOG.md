@@ -20,7 +20,37 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 423 — Tarea 505 (OPINION-SBC-EN-FUNDAMENTALES) CERRADA 2026-12-11 — la opinión recibe la compensación en acciones (SBC) y el flujo de caja libre menos ella, por año; la verificación contra la fuente pasa a la 444** (`tests/test_opinion_sbc_t505.py`) (origen: los faltantes de la opinión de CRM del 2026-12-11, pedido de Chapa). Al abrir, el CI de `a1a97b9` (la 504) VERDE; el de `05307ba` (su hash) todavía corría.
+  - **El cambio.**
+    - `data/fundamentos_pit.py`: el concepto `sbc` en `CONCEPTOS`, de flujo y anual.
+      - Manda `ShareBasedCompensation`, la línea del estado de flujo de caja que la suma de vuelta.
+      - Si no está, `AllocatedShareBasedCompensationExpense`, el gasto que informa la nota.
+    - El almacén guarda además los conceptos que leía la app al armarse (`conceptos`, en el mismo esquema 1: uno sin el campo se lee igual). `Fundamentos.leyo(concepto)` dice si lo leyó; con un registro del concepto, sí aunque el almacén no lo diga.
+    - `analysis/opinion_claude.py`: cada año de `fundamentales_anuales` trae `sbc_musd` y `flujo_caja_libre_menos_sbc_musd`.
+      - Sin SBC o sin capex, el segundo va `null`: con 0 sería el flujo libre entero.
+      - Si el almacén es de antes de la 505, el último año trae `sbc_sin_leer` con la fecha del almacén. Así Claude no lo confunde con una empresa que no la informa.
+    - El prompt lo explica. `VERSION_DATOS` pasa de 25 a 26.
+  - **Kill-criteria.**
+    - **Cumplido con un payload que tiene el tag.** El almacén lo guarda, y la opinión da CRM del año fiscal 2026 con un flujo libre de 14.402 M, SBC de 3.509 M y 10.893 M sin ella. Va por el parser real (`parse_registros`).
+    - **Cumplido con un almacén viejo, sin el concepto.** El campo va `null` y no cero, y el último año lo dice.
+    - Nueve tests.
+    - **Diez mutaciones en rojo**, cada una restaurada con verificación byte a byte:
+      - sin el tag del flujo de caja;
+      - el gasto de la nota antes que la línea del flujo;
+      - la SBC tomada como saldo;
+      - sin SBC se resta cero;
+      - la marca en el primer año;
+      - `leyo` sólo por la lista o sólo por los registros (dos mutaciones);
+      - `unir` no guarda los conceptos;
+      - `de_json` no los lee;
+      - `a_json` no los escribe.
+    - **Pendiente: la SBC de CRM contra la fuente** (3.509 M en Yahoo).
+      - Espera que la app rehaga el almacén de CRM. El de hoy es de las 12:38 y no la leía, así que se rehace a partir del 2027-01-10, a los 30 días.
+      - Rehacerlo a mano es pedirle a la SEC, y el 2026-12-04 Chapa no dio el permiso.
+      - Pasa a la **444**, que espera lo mismo para la caja, el capex y la ganancia operativa de la 441.
+  - **Lo que no hace, a propósito:** rehacer los almacenes que no leyeron un concepto nuevo. Sería sumar pedidos a la SEC, y eso espera la decisión de Chapa. Hasta que cada uno se rehaga, la opinión dice `sbc_sin_leer`.
+  - **La app abierta desde las 11:36 corre el código de antes** hasta reabrirla con `abrir_app.bat`.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -788,6 +818,8 @@ Nada en marcha.
 > **Repriorizado 2026-12-11l** al cerrar la **504** (el consenso antes y después del balance), sin tareas nuevas. Se descartó guardar el `endDate` de Yahoo, porque también falla. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **504 → 494 → 327 → 505 → 509 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-11m** con el hash de la **504** (el consenso antes y después del balance), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **505**. El orden queda **494 → 327 → 505 → 509 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-11n** al cerrar la **505** (la SBC en los fundamentales de la opinión), sin tareas nuevas: la **509** suma su medición (el dedup por URL recorre la tabla entera; el arreglo pasa a ser un índice) y sigue en su lugar. La verificación de la 505 contra la fuente pasa a la **444**, que espera lo mismo. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **505 → 494 → 327 → 509 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2349,6 +2381,11 @@ Nada en marcha.
   - (2) Si se confirma, hay dos salidas. Una: con `harvest_en_curso()`, que la opinión no escriba (usa lo bajado y la clasificación en memoria, y los guarda el classify diario). La otra: un `busy_timeout` corto para estas escrituras.
 - **Kill-criteria.** El test en ráfaga, con la espera medida antes y después. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna.
+- **2026-12-11 — medido (alcance 1) mientras se cerraba la 505: la causa no es la ráfaga, es el dedup por URL, que recorre la tabla entera.**
+  - En el mismo proceso y con la base vacía, la fase 2 del harvest (128 tickers × 20 noticias, 2,5 s) deja entrar a `_guardar_clasificacion` en 0,2 s: los huecos entre tickers alcanzan.
+  - Pero `insert_news_if_new` (`data/guardar_recolectado.py`) busca la URL con `news_events.url = ?`, y `url` no tiene índice: `SCAN news_events`, 53 ms por noticia sobre las 148.404 filas de la copia del 2026-12-11. Cada noticia que pasa el hash paga eso adentro de la transacción de su ticker, que tiene el lock desde la primera inserción: AAPL, con 225 nuevas el 2026-12-09, son ~12 s con el lock tomado.
+  - La fase 2 de ese día insertó de 14:54:17 a 14:59:50 (`fetched_at`, que se pone al insertar; hora local): 4.661 nuevas × 53 ms ≈ 4 min. La opinión de AV se pidió a las 14:54:50, adentro.
+  - **El arreglo pasa a ser un índice sobre `news_events.url`** (migración de alembic): acorta la fase 2 para todo el que escribe, no sólo para la opinión. Las dos salidas de (2) quedan de respaldo si el índice no alcanza. Kill-criteria que se suma: la consulta por URL usa el índice (`EXPLAIN QUERY PLAN`), y la fase 2 medida contra una copia de la base, antes y después.
 
 ### 508. ACCIONES-DE-HOY-QUE-NO-CIERRAN — En HON, SPG y CHTR, las acciones de hoy de Yahoo y las del 10-K difieren sin recompra ni emisión que lo explique: HON 317 M contra 613 M  ·  origen: la medición de la 502 (2026-12-11) · severidad **BAJA** (display-only: la opinión muestra las dos cifras desde la 502)
 
@@ -2775,6 +2812,10 @@ Nada en marcha.
 - **Alcance.** Con tres almacenes rehechos (MSFT, TTWO y uno de otro sector), comparar caja, capex y ganancia operativa de los dos últimos años con el 10-K, leído a mano. Si un tag alternativo tomó un lugar que no le corresponde (por ejemplo, la caja con la restringida), corregir la prioridad en `CONCEPTOS` con un test.
 - **Kill-criteria.** Los 18 valores (3 tickers × 2 años × 3 conceptos) coinciden con el 10-K al millón, o el desvío queda explicado y corregido con su test. Los cuatro comandos y el CI en verde.
 - **Dependencias:** la 441; que la app rehaga los almacenes, o el permiso de Chapa para la SEC.
+- **2026-12-11 — suma la SBC de la 505**, que se cerró sin verificarla contra la fuente.
+  - Al rehacerse el almacén de CRM (`generado` 2026-12-11 a las 12:38, sin la SBC; a partir del 2027-01-10), su SBC del año fiscal a 2026-01-31 tiene que dar 3.509 M, la de Yahoo (`cashflow`, *Stock Based Compensation*).
+  - Con los mismos tres almacenes, la SBC de los dos últimos años contra el 10-K: 42 valores en vez de 36.
+  - Desde la 505, cada almacén guarda los conceptos que leyó (`conceptos`): uno rehecho se distingue de uno viejo sin mirar la fecha.
 - **2026-12-04 — Chapa no da el permiso para la SEC (*«No, que espere»*):** sigue esperando que la app rehaga los almacenes. Ese día había uno rehecho de los tres: NVDA (`generado` 2026-11-23); los otros 127 seguían del 2026-10-21 y del 2026-11-20.
 - **2026-11-23 — suma el (3) de la 437, que se cerró sin él:** los bloques de EDGAR que recibe la opinión, contra la fuente primaria, más allá del año fiscal 2025 de MU (que coincidía con el 10-K: ventas 37.378 M, ganancia 8.539 M, EPS 7,59). Pide lo mismo —tres tickers × dos años contra el 10-K— y espera lo mismo, así que con los mismos tres almacenes se comparan también las ventas, la ganancia neta y el EPS: 36 valores en vez de 18.
 

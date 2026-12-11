@@ -129,6 +129,13 @@ CONCEPTOS: dict[str, tuple[str, ...]] = {
         "OperatingIncomeLoss",
         "ProfitLossFromOperatingActivities",
     ),
+    # Tarea 505: la compensación en acciones (SBC), que el flujo operativo suma de vuelta porque no
+    # es caja. El primero es la línea del estado de flujo de caja; el segundo, el gasto que informa
+    # la nota (suele ser el mismo número).
+    "sbc": (
+        "ShareBasedCompensation",
+        "AllocatedShareBasedCompensationExpense",
+    ),
 }
 
 # Los de stock son instantáneos (un balance a una fecha); el resto cubre un período.
@@ -224,6 +231,10 @@ class Fundamentos:
     extranjera: bool = False
     ciks: tuple[int, ...] = ()
     generado: str = ""
+    # Los conceptos que leía la app cuando se armó (tarea 505). Un almacén de antes de que se sumara
+    # uno no lo tiene, y eso no es que la empresa no lo informe. Vacío: no se sabe (los de antes de
+    # la 505 no lo guardaban).
+    conceptos: tuple[str, ...] = ()
 
     def serie(
         self, concepto: str, fecha: str, splits: list[tuple[str, float]] | None = None
@@ -275,6 +286,10 @@ class Fundamentos:
                     mejor[r.end] = r
         return sorted((end, r.val) for end, r in mejor.items())
 
+    def leyo(self, concepto: str) -> bool:
+        """¿El almacén se armó leyendo ``concepto``? Con un registro de él, sí aunque no lo diga."""
+        return concepto in self.conceptos or any(r.concepto == concepto for r in self.registros)
+
     def al(self, fecha: str) -> dict[str, list[tuple[str, float]]]:
         """Todos los conceptos como se los conocía antes de ``fecha``."""
         return {c: self.serie(c, fecha) for c in CONCEPTOS}
@@ -288,6 +303,7 @@ class Fundamentos:
             "ciks": list(self.ciks),
             "extranjera": self.extranjera,
             "generado": self.generado,
+            "conceptos": list(self.conceptos),
             "registros": [[r.concepto, r.end, r.filed, r.val, r.form, r.tag] for r in self.registros],
         }
 
@@ -301,6 +317,7 @@ class Fundamentos:
             extranjera=bool(blob.get("extranjera")),
             ciks=tuple(blob.get("ciks") or ()),
             generado=str(blob.get("generado") or ""),
+            conceptos=tuple(blob.get("conceptos") or ()),
         )
 
 
@@ -322,6 +339,7 @@ def unir(ticker: str, payloads: list[tuple[int, dict]], generado: str = "") -> F
         extranjera=extranjera,
         ciks=tuple(c for c, _ in payloads),
         generado=generado,
+        conceptos=tuple(CONCEPTOS),
     )
 
 

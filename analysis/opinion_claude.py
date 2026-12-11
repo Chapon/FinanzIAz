@@ -92,7 +92,8 @@ DIAS_NOTICIAS = 14
 #  23 — las operaciones de directivos de los últimos 90 días, de Yahoo (506).
 #  24 — las noticias bajadas al pedir que no se pudieron guardar van igual, y la nota dice por qué (498).
 #  25 — el consenso de Yahoo de antes del último balance y el de hoy (504).
-VERSION_DATOS = 25
+#  26 — la compensación en acciones (SBC) y el flujo de caja libre menos ella, por año (505).
+VERSION_DATOS = 26
 RUEDAS_VOLUMEN = 20
 TRIMESTRES_SORPRESA = 4
 ANIOS_FUNDAMENTALES = 4
@@ -171,7 +172,11 @@ patrimonio del último año fiscal; su capitalización es el precio de hoy por l
 (Yahoo, todas las clases), y trae al lado las promedio del 10-K y cuánto difieren; si Yahoo no \
 las dio, es por las promedio de ese año, no por las de hoy, y la nota lo dice. \
 También trae la caja al cierre, el capex (lo pagado por activos fijos), el flujo de caja libre \
-(flujo operativo menos capex) y la ganancia operativa. La app NO tiene las partidas no \
+(flujo operativo menos capex) y la ganancia operativa. Y la SBC (sbc_musd, la compensación en \
+acciones, que el flujo operativo suma de vuelta porque no es caja) con el flujo de caja libre \
+menos ella: una SBC null es que el 10-K no la informó con los conceptos que lee la app; si el último \
+año trae sbc_sin_leer, el almacén de EDGAR es de antes de que la app la leyera y se completa cuando \
+la app lo rehaga. La app NO tiene las partidas no \
 recurrentes (los 10-K no las presentan de forma estándar): no las anotes en datos_faltantes; si \
 te parecen decisivas, decilo en los riesgos.
 - consenso compara el consenso de Yahoo de antes del último balance (la última foto de un día \
@@ -1046,6 +1051,13 @@ def fundamentales_anuales(fund, fecha: str, splits=None, n: int = ANIOS_FUNDAMEN
     caja = dict(fund.serie("caja", fecha))
     capex = dict(fund.serie("capex", fecha))
     operativa = dict(fund.serie("ganancia_operativa", fecha))
+    sbc = dict(fund.serie("sbc", fecha))
+    # Un almacén de antes de la 505 no la leyó: la SBC va null igual, pero no es que no se informe.
+    sin_leer = (
+        None
+        if fund.leyo("sbc")
+        else f"el almacén de EDGAR es del {fund.generado or '¿?'}, de antes de que la app leyera la SBC"
+    )
     fines = sorted(set(ventas) | set(ganancia))[-n:]
 
     def millones(x):
@@ -1085,8 +1097,17 @@ def fundamentales_anuales(fund, fecha: str, splits=None, n: int = ANIOS_FUNDAMEN
                 ),
                 "ganancia_operativa_musd": millones(operativa.get(fin)),
                 "margen_operativo_pct": margen(operativa.get(fin), r),
+                "sbc_musd": millones(sbc.get(fin)),
+                # Sin SBC no se resta nada: con 0 sería el flujo libre entero (505).
+                "flujo_caja_libre_menos_sbc_musd": (
+                    millones(flujo[fin] - capex[fin] - sbc[fin])
+                    if fin in flujo and fin in capex and fin in sbc
+                    else None
+                ),
             }
         )
+    if sin_leer and out:
+        out[-1]["sbc_sin_leer"] = sin_leer
     return out
 
 
