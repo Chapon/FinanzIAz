@@ -20,7 +20,30 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 425 — Tarea 499 (GUARD-408-DECLARA-NO-USA) CERRADA 2026-12-11 — todo `.bat` del repo invoca Python con el `.venv`, línea por línea; y `refrescar_dashboard.bat` ya no cae a `python` sin él** (`tests/test_bat_invocan_el_venv_t499.py`) (origen: `docs/auditoria_tanda_2026-12-10.md` [D-1]). Al abrir, el CI de `848f785` (la 509) VERDE; el de `ef7a660` (su hash) todavía corría.
+  - **Lo que había, además de lo de la tarea.**
+    - El test de `abrir_app.bat` (la 401) buscaba `"\npython main.py"` por substring: con `python.exe main.py` pasaba igual.
+    - `refrescar_dashboard.bat` no tenía test, y sin el `.venv` caía a `python`, el primero del `PATH` (la Anaconda o el stub de WindowsApps).
+  - **El cambio.**
+    - `problemas(texto)` revisa cada línea de todo `.bat` del repo (la raíz y `scripts/`, también los que se agreguen):
+      - un script `.py` se invoca sólo como `"%PY%" script.py`;
+      - un intérprete (`python`, `py`, `…\python.exe`) no aparece como comando;
+      - `PY` se declara sólo con el `.venv`;
+      - las líneas `REM`, `::` y `echo` son texto y no cuentan.
+    - CRLF para todos (regla 4). El detector tiene sus propios casos: nueve formas de saltearse el `.venv` y ocho que tienen que pasar.
+    - `refrescar_dashboard.bat` (en CRLF binario, verificado): sin el `.venv` avisa y sale, como `abrir_app.bat`, con un `exit /b 0` en el camino feliz para no caer en la etiqueta.
+    - Los tests de la 408 y la 401 quedan como estaban.
+  - **Kill-criteria, cumplidos.**
+    - La mutación de la tarea (`"%PY%" scripts\harvest_catalysts.py` → `python …`) da rojo en el test nuevo; el de la 408 sigue pasando con ella, como decía la tarea.
+    - **Seis mutaciones en rojo**, cada una restaurada con verificación byte a byte:
+      - la de la tarea;
+      - `abrir_app.bat` con `python.exe main.py`;
+      - `refrescar_dashboard.bat` que vuelve a caer a `python`;
+      - `PY` apuntando a la Anaconda;
+      - el detector que no saltea los `echo` (el sentido del falso positivo);
+      - el detector que no mira los `.py`.
+  - **Un tropiezo del primer done:** dio rojo el guard de la 300, porque uno de los casos del detector era una ruta de Windows literal (`C:\Users\x\anaconda3\python.exe main.py`), que en Linux no se separa. El caso pasó a `%USERPROFILE%\anaconda3\python.exe main.py`, que el detector sigue viendo por el `\python.exe` del final. El test se había corrido solo en el clon del scratchpad, sin la suite entera.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -796,6 +819,8 @@ Nada en marcha.
 > **Repriorizado 2026-12-11p** al cerrar la **509** (el índice sobre `news_events.url`), sin tareas nuevas. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **509 → 494 → 327 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-11q** con el hash de la **509** (el índice sobre `news_events.url`), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **500**. El orden queda **494 → 327 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-11r** al cerrar la **499** (los `.bat` invocan Python con el `.venv`), sin tareas nuevas. Se adelantó a la **500**, porque quedó lista en un clon mientras corría el done de la 509. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **499 → 494 → 327 → 500 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
