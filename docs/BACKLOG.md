@@ -20,20 +20,7 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-- **WIP 417 — Tarea 496 (PAPER-TIRA-COMISION-LEGACY) CERRADA 2026-12-11 — la tira de Paper dice el plan de comisiones y lo que la cuenta pagó sobre lo operado; el 0,10% del campo, sólo con el plan `legacy`** (`tests/test_tira_comision_paper_t496.py`) (origen: `docs/auditoria_tanda_2026-12-10.md` [A-2]). CI de `a751d75` (la 497) VERDE al abrir; el de su hash, `510fde9`, VERDE.
-  - **El cambio.**
-    - `paper_trading/costs.py`: `rotulo_de_comision` (pura) lee el plan como el motor (`legacy` cobra el campo; `fixed`, IBKR Pro Fixed; todo lo demás, Tiered). Con IBKR dice el plan, y en los dos casos *«pagó X% de lo operado en N fills»*, o *«sin fills todavía»*.
-    - `paper_trading/account.py`: `comisiones_pagadas(cuenta)` da Σ `commission_paid`, Σ `fill_price·fill_shares` y la cantidad, sobre las órdenes `filled` con comisión, precio y cantidad.
-    - `ui/paper_tab.py` (`_refresh_config_strip`): la tira usa las dos en vez de *«Commission: 0.10%»*. El slippage queda: se aplica como dice.
-    - `ui/paper/account_dialog.py`: el campo se rotula *«Comisión (plan legacy)»*, con un tooltip que dice que con IBKR sólo reserva presupuesto y estima lo que deja una venta.
-  - **Kill-criteria, cumplidos.**
-    - Con `tiered`, la tira de la cuenta 2 dice *«Comisión: IBKR Pro Tiered, pagó 0.013% de lo operado en 258 fills»*, sin el 0,10%. Las funciones reales sobre la copia de la DB del 2026-12-11 dan 155,22 / 1.172.172,90 = **0,01324%**, igual al centavo que la suma a mano con `sqlite3`.
-    - Diez tests, con los dos planes (y `fixed`, un plan desconocido y una cuenta sin fills). La suma tiene órdenes que no deben contar —pendiente, cancelada, sin comisión, de otra cuenta—, cada una con un monto que movería el número.
-    - **Siete mutaciones en rojo**, cada una sobre una copia y restaurada con verificación byte a byte: la tira de antes, la suma sin `filled`, con las órdenes sin comisión, de todas las cuentas, el rótulo sin rama `legacy`, `fixed` como Tiered y el diálogo con el rótulo de antes.
-  - **La cuenta 1 (cerrada) dice *«pagó 0.041%»*, y es cierto pero mezcla planes:** 23 de sus 91 fills (2026-04-30 a 2026-05-15) se cobraron al 0,10% legacy. El rótulo dice lo pagado, no lo que cobra el plan; la 2 no tiene ninguno. Sin tarea: no hay número que no cierre.
-  - **Sin hallazgos nuevos.**
-  - **La app abierta desde las 11:36 corre el código de antes** hasta reabrirla con `abrir_app.bat`.
-  - **Los cuatro comandos corrieron después de escribir este registro.**
+Nada en marcha.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -779,6 +766,8 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 > **Repriorizado 2026-12-11** con el hash de la **497** (los retornos de la opinión en las ruedas de la empresa), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36 del 2026-12-11), así que la próxima trabajable es la **496**. El orden queda **494 → 327 → 496 → 498 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-11b** al cerrar la **496** (la tira de Paper con el plan de comisiones y lo pagado), sin tareas nuevas. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **496 → 494 → 327 → 498 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-11c** con el hash de la **496** (la tira de Paper con el plan de comisiones), que se consume, y el análisis de los cuatro faltantes de la opinión de CRM del 2026-12-11 (pedido de Chapa), que deja seis tareas: tres de los cuatro datos ya están en la app o en una fuente que ya usa, y falta cablearlos. Las dos MEDIA van primero entre las trabajables, porque son números o noticias que Claude recibe mal: la **502** (la capitalización con las acciones promedio del 10-K, 20% inflada en CRM) y la **503** (la elección de noticias que dejó afuera el día del balance). Después la **498**, que ya estaba, y las tres BAJA que completan los faltantes: la **504** (el consenso antes y después del balance), la **505** (la SBC) y la **506** (las operaciones de insiders de Yahoo). La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **494 → 327 → 502 → 503 → 498 → 504 → 505 → 506 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2329,6 +2318,63 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 - **Kill-criteria.** El test contra el lock real, en rojo antes del arreglo y en verde después; la paridad de la 461 sin regrabar. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna. Toca el motor vivo: va primera de la cola.
 
+### 507. OPINION-10B5-1-DESDE-EL-FORM-4 — Si la venta de un directivo fue por un plan programado (10b5-1) lo dice sólo su Form 4, y la app no lo baja  ·  origen: los faltantes de la opinión de CRM del 2026-12-11 (pedido de Chapa) · severidad **BAJA** (display-only) · **necesita a Chapa**
+
+- **Qué pasa.** La opinión de CRM del 2026-12-11 anotó como faltante *«si la venta de Parker Harris fue parte de un plan programado (10b5-1) o una decisión puntual»*. Lo dice el Form 4: la casilla `aff10b5One` (desde abril de 2023) y la nota al pie con la fecha de adopción del plan. Yahoo no lo trae (la 506).
+  - Los datasets trimestrales de la SEC que la T12 ya bajó (`data/form345/raw`) tienen la columna `AFF10B5ONE` en `SUBMISSION`: en 2026q1, 4.782 de 69.259 presentaciones la marcan (`1` o `true`).
+  - Pero salen una vez por trimestre: la venta del 2026-12-08 entra en el de 2026q4, en enero. Al día, sólo el Form 4 de EDGAR.
+- **Alcance.** Al pedir la opinión, bajar los Form 4 recientes del emisor (el JSON de `submissions` y el XML de cada uno) con la sesión de la SEC que la app ya usa para las 8-K y los fundamentales, y marcar en el bloque de la 506 cuáles fueron por un plan 10b5-1.
+- **Kill-criteria.** La venta de Harris del 2026-12-08 con su marca, contra el Form 4 leído a mano; un test con un XML grabado de cada caso (con la casilla y sin ella). Los cuatro comandos y el CI en verde.
+- **Dependencias:** la 506, y la **decisión de Chapa** de que la app le pida a la SEC los Form 4 en cada opinión (preguntado el 2026-12-11). Fuera de la cola hasta entonces.
+
+### 506. OPINION-OPERACIONES-DE-INSIDERS — La opinión no trae las operaciones de los directivos, y Yahoo las da: Claude supo de la venta de Parker Harris por una noticia  ·  origen: los faltantes de la opinión de CRM del 2026-12-11 (pedido de Chapa) · severidad **BAJA** (display-only)
+
+- **Qué pasa.** Ningún bloque de la opinión trae operaciones de insiders; la de CRM supo de la venta de Harris por *«Salesforce Co-Founder Parker Harris Just Cashed Out $25 Million of Stock»* (2026-12-10), sin resumen. `yf.Ticker("CRM").insider_transactions` (consultado el 2026-12-11) da el detalle: el 2026-12-08 ejerció 138.725 opciones a 154,14 y vendió 138.725 acciones a 181,33–186,00 (25,4 M), el mismo día. Ejercer y vender junto es típico de un plan, pero Yahoo no lo marca: eso es la 507.
+- **Alcance.** Un bloque `insiders` con los últimos 90 días de Yahoo: quién, cargo, tipo (compra, venta, ejercicio, regalo, otorgamiento), acciones, precio o rango y fecha, sin las líneas vacías que Yahoo repite. La nota dice que la fuente no informa si fue por un plan 10b5-1. El prompt lo explica.
+- **Kill-criteria.** CRM al 2026-12-11 con las dos líneas de Harris del 2026-12-08; un test con un frame de Yahoo grabado, con una línea sin texto que no entra. Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna.
+
+### 505. OPINION-SBC-EN-FUNDAMENTALES — El flujo de caja libre de la opinión no descuenta la compensación en acciones (SBC), y el dato está en el `companyfacts` que la app ya baja  ·  origen: los faltantes de la opinión de CRM del 2026-12-11 (pedido de Chapa) · severidad **BAJA** (display-only)
+
+- **Qué pasa.** `fundamentales_anuales` trae el flujo de caja libre (flujo operativo menos capex, la 441) sin la SBC (*stock-based compensation*, la compensación en acciones). La opinión de CRM la anotó como faltante. CRM, año fiscal a 2026-01-31: flujo de caja libre 14.402 M, igual en EDGAR y en Yahoo; SBC 3.509 M (Yahoo, `cashflow`, *Stock Based Compensation*): sin ella quedan 10.893 M, un 24% menos.
+- **Fuente.** `us-gaap:ShareBasedCompensation`, la línea del estado de flujo de caja que la suma de vuelta, viene en el `companyfacts` que la app ya baja; `CONCEPTOS` (`data/fundamentos_pit.py`) no la lee. Yahoo también la da, anual y trimestral.
+- **Alcance.** Sumar `sbc` a `CONCEPTOS`, de flujo y anual, y a `fundamentales_anuales` el flujo de caja libre menos la SBC; el prompt lo explica. Los almacenes la ganan al rehacerse: la app los rehace al analizar un ticker si tienen más de 30 días (`REFRESCO_FUNDAMENTALS_DIAS`); el de CRM es del 2026-12-11.
+- **Kill-criteria.** Con un payload con el tag, el almacén lo guarda y la opinión da el flujo menos la SBC; con un almacén viejo, sin el concepto, el campo va `null` y no cero. Cuando el almacén de CRM se rehaga, su SBC del año fiscal 2026 igual a la de Yahoo (3.509 M). Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna para el código; verificar el tag contra la fuente espera que la app rehaga un almacén, como la 444 (o el permiso de Chapa para la SEC, como la 447).
+
+### 504. OPINION-CONSENSO-ANTES-Y-DESPUES — La opinión no recibe cómo se movió el consenso alrededor del balance, y la app guarda una foto diaria desde junio  ·  origen: los faltantes de la opinión de CRM del 2026-12-11 (pedido de Chapa) · severidad **BAJA** (display-only)
+
+- **Qué pasa.** `analyst_estimate_snapshots` guarda una foto diaria del consenso de Yahoo: EPS y ventas del trimestre y del año (actual y siguiente), precio objetivo y recomendación media; de CRM hay 110 días desde el 2026-06-06. El bloque `analistas` de la opinión trae sólo las recomendaciones por mes y el precio objetivo de hoy. Para CRM, la foto dice qué decepcionó del balance del 2026-12-02, que Claude anotó como faltante:
+  - El precio objetivo medio pasó de 281,23 (2/12) a 252,34 (9/12), −10,3%.
+  - Las ventas del 4.º trimestre fiscal, de 12,34 a 12,23 mil M (−0,9%), y las del año fiscal 2028, de 50,74 a 50,56 mil M.
+  - El EPS del año fiscal 2027, de 16,76 a 17,28 (+3,1%): bajaron las ventas esperadas y subió la ganancia.
+- **Un número que no cierra, a resolver antes de cablear.** Después del balance, Yahoo rotó el rótulo `0q` en ventas (de 11,46 a 12,25 mil M: pasó a ser el trimestre siguiente) y no en EPS (3,45 antes y después, el estimado del trimestre ya reportado), mientras el `+1q` de EPS pasó de 3,56 a 3,80. La tabla no guarda el cierre del período, así que el rótulo solo no dice de qué trimestre es cada número.
+- **Alcance.** (1) Medir en el universo cómo rueda Yahoo los rótulos alrededor de cada balance: si el EPS va siempre a destiempo, o sólo a veces. (2) Un bloque `consenso` con la última foto anterior al último balance y la de hoy, comparando el mismo período, y el precio objetivo; ajustado por split con `analysis/consenso_pit.py` (la 279). Display-only.
+- **Kill-criteria.** CRM al 2026-12-11 con los números de arriba, calculados a mano de la copia de la DB; un test con el rótulo rotado a destiempo en el que el bloque no compara dos trimestres distintos. Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna.
+
+### 503. OPINION-NOTICIAS-DEL-DIA-DEL-BALANCE — La elección de noticias da un lugar por día y desempata por hora: de las ~20 que explican la caída de CRM tras el balance no llegó ninguna  ·  origen: los faltantes de la opinión de CRM del 2026-12-11 (pedido de Chapa) · severidad **MEDIA** (lo que Claude no ve, en la opinión; display-only)
+
+- **Qué pasa.** `elegir_noticias` (la 452) reparte las 15 por rondas, una por día, y entre las de igual relevancia gana la más nueva. CRM al 2026-12-11: 340 noticias en la ventana, 165 entre el 2/12 a las 18:00 y el 5/12.
+  - Unas 20 explican la caída: la guía de ventas del 4.º trimestre ~1% abajo del consenso, el cRPO guiado a ~9-10% contra ~11% esperado, las dudas sobre el crecimiento orgánico entre adquisiciones; y doce recortes de precio objetivo. Casi todas con `event_type` `guidance_cut` o `earnings_results` y relevancia 1,0.
+  - Del 2/12 fue *«What Salesforce (CRM) Said on Its Q3 Earnings Call»* (20:12 ET, la más nueva de las de 1,0); del 3/12, *«Salesforce Just Dropped 11% After Earnings. Is It Time to Sell, or Load Up?»*.
+  - Claude anotó como faltante *«qué decepcionó concretamente del balance … (las noticias no lo dicen)»*. El día del balance pesa lo mismo que un domingo.
+- **Alcance.** (1) Decidir el criterio antes de codear, con CRM 2026-12-11 y NVDA 2026-11-23 (el caso de la 452) a la vista: más lugares para el día del balance (`balance.sorpresas_eps`) o para los días con más noticias, o un desempate por tipo (`guidance_cut`, `earnings_results`, `analyst_rating` antes que `stock_movement` y `other`) en vez de por hora. (2) Sin perder lo que arregló la 452: la renuncia del CEO de NVDA y las investigaciones de los días anteriores. (3) `cobertura_noticias` dice cómo se eligió.
+- **Kill-criteria.** Con las noticias de la copia de la DB, CRM al 2026-12-11 manda al menos una noticia del 2 o el 3/12 que nombre la guía; NVDA al 2026-11-23 sigue mandando la renuncia y las investigaciones (los tests de la 452 sin regrabar). Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna.
+
+### 502. OPINION-CAPITALIZACION-CON-ACCIONES-DE-HOY — La capitalización de la opinión usa las acciones promedio del último 10-K: la de CRM sale 20% inflada por una recompra de USD 27.200 M  ·  origen: los faltantes de la opinión de CRM del 2026-12-11 (pedido de Chapa) · severidad **MEDIA** (un número que no cierra, en lo que lee Claude; display-only)
+
+- **Qué pasa.** `bloque_multiplos` (`analysis/opinion_claude.py`) multiplica el precio por `acciones_diluidas_m` del último 10-K, el promedio del año fiscal. CRM: 956 M (año fiscal a 2026-01-31) contra **796 M** hoy (`sharesOutstanding` de Yahoo, 2026-12-11): recompró 27.248 M en el trimestre a 2026-04-30 (Yahoo, `quarterly_cashflow`).
+  - La opinión del 2026-12-11 recibió 159.800 M de capitalización y precio/ventas 3,85. Con 796 M son ~133.000 M y ~3,20: un 20% menos.
+  - La nota del bloque lo advierte, pero Claude no tiene con qué corregirlo: lo anotó como faltante, y supuso emisiones por adquisiciones, que es el sentido contrario.
+- **Fuentes, las dos ya a mano.**
+  - (a) `sharesOutstanding` del `info` de Yahoo, que `get_company_info` ya baja (`data/yahoo_finance.py`) y descarta; la opinión ya lo re-consulta fresco para la cotización (la 453, `CAMPOS_DE_COTIZACION`).
+  - (b) `dei:EntityCommonStockSharesOutstanding`, de la tapa de cada 10-Q y 10-K, en el `companyfacts` que la app ya baja; `parse_registros` lee sólo `us-gaap` e `ifrs-full`, y sólo lo anual.
+- **Alcance.** (1) Medir sobre la cartera real y el universo cuántos difieren más de 5% entre el promedio del 10-K y las de hoy. (2) Elegir la fuente antes de codear: Yahoo está al día; la tapa de EDGAR es la presentada, con su fecha. (3) La capitalización y el precio/ventas con las acciones de hoy, diciendo de dónde y de qué día; las del 10-K quedan como dato del año.
+- **Kill-criteria.** CRM al 2026-12-11 con 796 M (o las de la tapa del último 10-Q), y su capitalización y precio/ventas recalculados a mano; un test con una recompra en el que la versión de hoy da el número del promedio. Sin acciones de hoy, el bloque usa el promedio y lo dice, como ahora. Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna.
+
 ### 501. TANDA-491-TEXTOS-METODO-Y-DIFERIDO — Dos textos que se quedaron cortos, la deuda de método de la tanda y lo que no alcanzó a mirar  ·  origen: `docs/auditoria_tanda_2026-12-10.md` [A-1], [A-3], §6 y §7 · severidad **BAJA** (textos, método y alcance)
 
 - **[A-1]** `config/settings_manager.py:293-300` (el comentario de `paper_regime_scale_factor`) cita la 465 —*«en 2021-08 → 2026-07 el escalado pierde contra la caja … y en 2017 → 2021 gana»*— sin la salvedad de la 473. Con el orden del vivo da al revés. Tampoco tiene la de la caja cobrando (487, 488). `docs/SETTINGS_REFERENCE.md:48` y la acción manual del factor sí las tienen.
@@ -2381,7 +2427,7 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 - **Kill-criteria.** Un test con una serie de siete días por semana contra una de cinco: los dos «20d» arrancan el mismo día. La opinión de MARA reconstruida sobre la copia de la DB con la referencia alineada. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna. Va antes de la próxima opinión de MARA.
 
-### 496. PAPER-TIRA-COMISION-LEGACY — La tira de configuración de Paper dice «Commission: 0.10%», que es el campo legacy, y con el plan `tiered` la cuenta 2 paga 0,013%  ·  origen: `docs/auditoria_tanda_2026-12-10.md` [A-2] · severidad **MEDIA** (pantalla: el número que la 468 encontró inflando los costos del harness)
+### 496. ~~PAPER-TIRA-COMISION-LEGACY — La tira de configuración de Paper dice «Commission: 0.10%», que es el campo legacy, y con el plan `tiered` la cuenta 2 paga 0,013%~~ · **CERRADA 2026-12-11 — la tira de Paper dice el plan de comisiones y lo que la cuenta pagó sobre lo operado; el 0,10% del campo, sólo con el plan `legacy`** (`tests/test_tira_comision_paper_t496.py`) (`8658f56`) · **movida a *Hecho reciente* con el detalle**  ·  origen: `docs/auditoria_tanda_2026-12-10.md` [A-2] · severidad **MEDIA** (pantalla: el número que la 468 encontró inflando los costos del harness)
 
 - **Qué pasa.**
   - `ui/paper_tab.py:862-863` (`_refresh_config_strip`) muestra `acct.commission` y `acct.slippage` (0,10% y 0,05%). Con `ibkr_commission_plan = "tiered"`, el motor cobra IBKR Pro Tiered (`engine.py:2315-2325`): la cuenta 2 pagó 154,32 sobre 1.166.577,55 operados, **0,0132%** (0,0147% en los 41 fills desde el 2026-11-11).
@@ -5695,6 +5741,20 @@ Todo lo de arriba se construye sobre datos gratuitos con límites conocidos; ten
 
 Lo cerrado, del más nuevo al más viejo. **Hasta la tarea 338 (2026-10-09)** los cierres se apilaban en *En curso* como «WIP NNN … CERRADA» —eran 288 entradas: 228 «WIP», del 0 al 278, y 60 de contexto y de decisiones—; se movieron acá **enteras y en su orden**. Debajo de ellos siguen los `[x]` de julio, que es donde la sección se había dejado de usar.
 
+- **WIP 417 — Tarea 496 (PAPER-TIRA-COMISION-LEGACY) CERRADA 2026-12-11 — la tira de Paper dice el plan de comisiones y lo que la cuenta pagó sobre lo operado; el 0,10% del campo, sólo con el plan `legacy`** (`tests/test_tira_comision_paper_t496.py`) (`8658f56`) (origen: `docs/auditoria_tanda_2026-12-10.md` [A-2]). CI de `a751d75` (la 497) VERDE al abrir; el de su hash, `510fde9`, VERDE. El de `8658f56`, **VERDE**.
+  - **El cambio.**
+    - `paper_trading/costs.py`: `rotulo_de_comision` (pura) lee el plan como el motor (`legacy` cobra el campo; `fixed`, IBKR Pro Fixed; todo lo demás, Tiered). Con IBKR dice el plan, y en los dos casos *«pagó X% de lo operado en N fills»*, o *«sin fills todavía»*.
+    - `paper_trading/account.py`: `comisiones_pagadas(cuenta)` da Σ `commission_paid`, Σ `fill_price·fill_shares` y la cantidad, sobre las órdenes `filled` con comisión, precio y cantidad.
+    - `ui/paper_tab.py` (`_refresh_config_strip`): la tira usa las dos en vez de *«Commission: 0.10%»*. El slippage queda: se aplica como dice.
+    - `ui/paper/account_dialog.py`: el campo se rotula *«Comisión (plan legacy)»*, con un tooltip que dice que con IBKR sólo reserva presupuesto y estima lo que deja una venta.
+  - **Kill-criteria, cumplidos.**
+    - Con `tiered`, la tira de la cuenta 2 dice *«Comisión: IBKR Pro Tiered, pagó 0.013% de lo operado en 258 fills»*, sin el 0,10%. Las funciones reales sobre la copia de la DB del 2026-12-11 dan 155,22 / 1.172.172,90 = **0,01324%**, igual al centavo que la suma a mano con `sqlite3`.
+    - Diez tests, con los dos planes (y `fixed`, un plan desconocido y una cuenta sin fills). La suma tiene órdenes que no deben contar —pendiente, cancelada, sin comisión, de otra cuenta—, cada una con un monto que movería el número.
+    - **Siete mutaciones en rojo**, cada una sobre una copia y restaurada con verificación byte a byte: la tira de antes, la suma sin `filled`, con las órdenes sin comisión, de todas las cuentas, el rótulo sin rama `legacy`, `fixed` como Tiered y el diálogo con el rótulo de antes.
+  - **La cuenta 1 (cerrada) dice *«pagó 0.041%»*, y es cierto pero mezcla planes:** 23 de sus 91 fills (2026-04-30 a 2026-05-15) se cobraron al 0,10% legacy. El rótulo dice lo pagado, no lo que cobra el plan; la 2 no tiene ninguno. Sin tarea: no hay número que no cierre.
+  - **Sin hallazgos nuevos.**
+  - **La app abierta desde las 11:36 corre el código de antes** hasta reabrirla con `abrir_app.bat`.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 - **WIP 416 — Tarea 497 (OPINION-REFERENCIA-SIETE-DIAS) CERRADA 2026-12-10 — los retornos de los pares, el ETF, los índices y la referencia de la opinión se cuentan en las ruedas de la empresa, y cada uno dice desde qué día** (`tests/test_opinion_referencia_siete_dias_t497.py`) (`a751d75`) (origen: `docs/auditoria_tanda_2026-12-10.md` [B-1]). CI de `ffd490e` (el hash de la 491) VERDE al abrir. El de `a751d75`, **VERDE**.
   - **El cambio.** `analysis/opinion_claude.py`:
     - `_retornos` recibe `fechas`, las ruedas del ticker de la opinión. Con ellas, el «5d» y el «20d» de cada serie van del cierre en o antes de la rueda que está 5 o 20 antes de la última de la empresa, al cierre en o antes de esa última. `desde` dice el día de cada arranque.
