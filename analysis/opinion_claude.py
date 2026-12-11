@@ -90,7 +90,8 @@ DIAS_NOTICIAS = 14
 #  21 — la capitalización con las acciones de hoy de Yahoo, y al lado las del 10-K (502).
 #  22 — las noticias: de temas distintos dentro del día, y hasta tres de un día cargado (503).
 #  23 — las operaciones de directivos de los últimos 90 días, de Yahoo (506).
-VERSION_DATOS = 23
+#  24 — las noticias bajadas al pedir que no se pudieron guardar van igual, y la nota dice por qué (498).
+VERSION_DATOS = 24
 RUEDAS_VOLUMEN = 20
 TRIMESTRES_SORPRESA = 4
 ANIOS_FUNDAMENTALES = 4
@@ -1039,11 +1040,16 @@ def noticias_y_cobertura(
     desde = ahora - timedelta(days=dias)
     filas = fetch_news_window(desde, tickers=[ticker.upper()])
     intento = bajar is not None and hay_que_bajar(filas, ahora)
-    bajadas = None
+    bajada = None
+    sin_guardar: list = []
     if intento:
-        bajadas = bajar(ticker)
-        if bajadas:
+        bajada = _como_bajada(bajar(ticker))
+        if bajada.nuevas:
             filas = fetch_news_window(desde, tickers=[ticker.upper()])
+        elif bajada.traidas:
+            # Tarea 498: se bajaron y no se pudieron guardar (el harvest tenía la base): van igual.
+            sin_guardar = filas_sin_guardar(bajada.traidas, filas, desde, ahora)
+            filas = filas + sin_guardar
     zona = _zona_et()
     noticias, descartadas = _noticias_para_claude(filas, clasificar, zona)
     cobertura = bloque_cobertura(
@@ -1052,7 +1058,9 @@ def noticias_y_cobertura(
         ahora,
         dias=dias,
         intento_bajar=intento,
-        bajadas=bajadas,
+        bajadas=bajada.nuevas if bajada else None,
+        causa_bajar=bajada.causa if bajada else None,
+        sin_guardar=len(sin_guardar),
         harvest_en_curso=harvest_en_curso(),
         zona=zona,
         se_mandan=len(noticias),
@@ -1236,19 +1244,45 @@ TOPE_BAJAR_NOTICIAS_S = 20.0
 FRESCURA_NOTICIAS_H = 24
 
 
-def bajar_noticias(ticker: str, *, collector=None, tope_s: float = TOPE_BAJAR_NOTICIAS_S) -> int | None:
+@dataclass(frozen=True)
+class Bajada:
+    """Lo que dejó ``bajar_noticias`` (tarea 498).
+
+    ``nuevas`` son las que guardó (``None``: no se guardó nada). ``traidas``, lo que trajeron las
+    fuentes, guardado o no. ``causa`` dice por qué no se guardó, o ``None`` si se guardó:
+    ``sin_respuesta`` (sin red, pasado el tope o una fuente que falló), ``base_ocupada`` (el lock de
+    SQLite: el harvest escribiendo) o ``error_al_guardar``.
+    """
+
+    nuevas: int | None
+    traidas: tuple = ()
+    causa: str | None = None
+
+
+def _como_bajada(x) -> Bajada:
+    """Lo que devuelve ``bajar`` como ``Bajada``; un ``bajar`` falso puede dar el entero de antes."""
+    if isinstance(x, Bajada):
+        return x
+    return Bajada(None, causa="sin_respuesta") if x is None else Bajada(int(x))
+
+
+def bajar_noticias(ticker: str, *, collector=None, tope_s: float = TOPE_BAJAR_NOTICIAS_S) -> Bajada:
     """Baja las noticias de ``ticker`` con las fuentes del harvest y las guarda en ``news_events``.
 
     Con el mismo dedup del harvest (``insert_news_if_new``, como la importación de la nube), así
-    las ve la pestaña Noticias y las clasifica qwen. Devuelve cuántas guardó, o ``None`` si no se
-    pudo (sin red, pasado el tope). Nunca levanta. **Red: sí**; corre en el worker de la opinión.
+    las ve la pestaña Noticias y las clasifica qwen. Nunca levanta. **Red: sí**; corre en el worker de
+    la opinión.
+
+    Si guardar choca con otro escritor (el harvest diario, tarea 498), devuelve lo traído igual, con la
+    causa: la opinión las usa sin guardar, y la próxima vez que se pida se vuelven a bajar.
     """
     from config.logging_config import get_logger
 
+    log = get_logger(__name__)
     try:
         from data.guardar_recolectado import insert_news_if_new
         from data.news_sources import collect_all
-        from data.yahoo_finance import _run_with_timeout
+        from data.yahoo_finance import _is_sqlite_locked, _run_with_timeout
         from database.models import session_scope
 
         res = _run_with_timeout(
@@ -1260,18 +1294,73 @@ def bajar_noticias(ticker: str, *, collector=None, tope_s: float = TOPE_BAJAR_NO
             retries=0,
         )
         if res is None:
-            return None
-        nuevas = 0
-        vistos: set[str] = set()
-        urls: set[str] = set()
-        with session_scope() as s:
-            for item in res.news:
-                nuevas += bool(insert_news_if_new(s, item, vistos, urls))
-        get_logger(__name__).info("Noticias de %s a demanda: %d nuevas", ticker.upper(), nuevas)
-        return nuevas
+            return Bajada(None, causa="sin_respuesta")
+        traidas = tuple(res.news)
+        try:
+            nuevas = 0
+            vistos: set[str] = set()
+            urls: set[str] = set()
+            with session_scope() as s:
+                for item in traidas:
+                    nuevas += bool(insert_news_if_new(s, item, vistos, urls))
+        except Exception as e:
+            if _is_sqlite_locked(e):
+                log.warning(
+                    "Noticias de %s a demanda: %d bajadas, sin guardar: la base estaba ocupada (%s)",
+                    ticker.upper(),
+                    len(traidas),
+                    e.__class__.__name__,
+                )
+                return Bajada(None, traidas, "base_ocupada")
+            log.exception("Noticias de %s a demanda: %d bajadas, sin guardar", ticker.upper(), len(traidas))
+            return Bajada(None, traidas, "error_al_guardar")
+        log.info("Noticias de %s a demanda: %d nuevas", ticker.upper(), nuevas)
+        return Bajada(nuevas, traidas)
     except Exception:
-        get_logger(__name__).exception("Noticias de %s a demanda: falló", ticker)
-        return None
+        log.exception("Noticias de %s a demanda: falló", ticker)
+        return Bajada(None, causa="sin_respuesta")
+
+
+def filas_sin_guardar(items, filas: list, desde: datetime, ahora: datetime) -> list:
+    """Lo bajado que no se pudo guardar, como filas de la ventana (tarea 498). **Puro**.
+
+    Van sin ``id`` (no están en la base) y vistas ``ahora``. Quedan afuera las que ya están en
+    ``filas`` (misma URL o mismo título) y las fechadas fuera de la ventana, como en
+    ``fetch_news_window``.
+    """
+    from analysis.news_digest import _Row
+
+    urls = {f.url for f in filas if f.url}
+    titulos = {(f.title or "").strip().lower() for f in filas}
+    out: list = []
+    for it in items:
+        titulo = (it.title or "").strip().lower()
+        if (it.url and it.url in urls) or titulo in titulos:
+            continue
+        cuando = it.published_at
+        if cuando is not None and cuando.tzinfo is not None:
+            cuando = cuando.astimezone(timezone.utc).replace(tzinfo=None)
+        if cuando is not None and not (desde <= cuando <= ahora):
+            continue
+        titulos.add(titulo)
+        if it.url:
+            urls.add(it.url)
+        out.append(
+            _Row(
+                id=None,
+                ticker=it.ticker.upper(),
+                title=it.title,
+                source=it.source,
+                url=it.url,
+                published_at=cuando,
+                event_type=None,
+                sentiment=None,
+                classifier_confidence=None,
+                content=it.content,
+                fetched_at=ahora,
+            )
+        )
+    return out
 
 
 def _momentos(filas) -> list[datetime]:
@@ -1284,6 +1373,14 @@ def hay_que_bajar(filas, ahora: datetime, frescura_h: float = FRESCURA_NOTICIAS_
     return not momentos or ahora - momentos[-1] > timedelta(hours=frescura_h)
 
 
+# Tarea 498: por qué no se guardó lo bajado, dicho como lo lee Claude. Antes la nota decía «sin red»
+# también cuando era el lock (AV, el 2026-12-09).
+_POR_QUE_NO_SE_GUARDARON = {
+    "base_ocupada": "la base estaba ocupada: el harvest de noticias del día estaba escribiendo",
+    "error_al_guardar": "error de la base al guardar",
+}
+
+
 def bloque_cobertura(
     filas,
     desde: datetime,
@@ -1292,6 +1389,8 @@ def bloque_cobertura(
     dias: int,
     intento_bajar: bool = False,
     bajadas: int | None = None,
+    causa_bajar: str | None = None,
+    sin_guardar: int = 0,
     harvest_en_curso: bool = False,
     zona=None,
     se_mandan: int | None = None,
@@ -1302,6 +1401,8 @@ def bloque_cobertura(
     ``dias_sin_noticias`` son los días de la ventana sin ninguna en la app: con un ticker muy cubierto,
     el tope de ítems por pedido de las fuentes no llega a los más viejos (MSFT, del 12 al 17/11).
     ``bajadas`` es lo que se bajó al pedir (``None``: no se pudo); sólo va si se intentó.
+    ``causa_bajar`` es la ``Bajada.causa``, y ``sin_guardar`` cuántas de ``filas`` se bajaron y no se
+    pudieron guardar (tarea 498): la nota dice la causa real, no «sin red» para todo.
     ``se_mandan`` y ``descartadas`` salen de ``elegir_noticias`` (la 452); sin ``se_mandan``, el tope.
     """
     momentos = _momentos(filas)
@@ -1326,7 +1427,7 @@ def bloque_cobertura(
             "noticias que el resto; sin las de otras empresas; un día sin noticias en la app no es un "
             "día sin noticias"
         )
-    elif intento_bajar and bajadas is None:
+    elif intento_bajar and bajadas is None and causa_bajar in (None, "sin_respuesta"):
         nota = (
             f"la app no tiene noticias de este ticker de los últimos {dias} días, y al pedir la "
             "opinión no se pudieron bajar (sin red o sin respuesta de las fuentes)"
@@ -1337,6 +1438,13 @@ def bloque_cobertura(
         nota = f"la app no tiene noticias de este ticker de los últimos {dias} días"
     if intento_bajar:
         out["bajadas_al_pedir"] = bajadas
+    if sin_guardar:
+        out["bajadas_sin_guardar"] = sin_guardar
+        nota += (
+            f"; {sin_guardar} se bajaron al pedir la opinión y la app no las pudo guardar "
+            f"({_POR_QUE_NO_SE_GUARDARON.get(causa_bajar, 'error al guardar')}): van igual, clasificadas "
+            "por la heurística"
+        )
     if harvest_en_curso:
         out["harvest_en_curso"] = True
         nota += "; el harvest de noticias del día estaba corriendo: las de hoy pueden no estar todavía"
@@ -1420,7 +1528,8 @@ def clasificar_a_demanda(
             out.append(f)
             continue
         try:
-            guardar(f.id, c)
+            if f.id is not None:  # tarea 498: una bajada sin guardar no está en la base
+                guardar(f.id, c)
         except Exception:
             from config.logging_config import get_logger
 

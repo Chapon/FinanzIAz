@@ -72,10 +72,10 @@ def test_bajar_guarda_con_el_dedup_del_harvest_y_sin_pedirle_a_la_SEC(test_db):
 
     pedidos = []
     items = [_item(1, _AHORA - timedelta(hours=3)), _item(2, _AHORA - timedelta(hours=5))]
-    assert oc.bajar_noticias("ttwo", collector=_collector(items, pedidos)) == 2
+    assert oc.bajar_noticias("ttwo", collector=_collector(items, pedidos)).nuevas == 2
     assert pedidos == [("TTWO", frozenset({"yfinance_news", "finnhub"}))]
     # La segunda vez son las mismas: el dedup del harvest no las vuelve a meter.
-    assert oc.bajar_noticias("TTWO", collector=_collector(items)) == 0
+    assert oc.bajar_noticias("TTWO", collector=_collector(items)).nuevas == 0
     with session_scope() as s:
         assert s.query(NewsEvent).filter(NewsEvent.ticker == "TTWO").count() == 2
 
@@ -84,7 +84,8 @@ def test_bajar_sin_red_devuelve_None_y_no_levanta(test_db):
     def explota(ticker, sources):
         raise ConnectionError("sin red")
 
-    assert oc.bajar_noticias("TTWO", collector=explota) is None
+    # Desde la 498 devuelve una ``Bajada``, con la causa.
+    assert oc.bajar_noticias("TTWO", collector=explota) == oc.Bajada(None, causa="sin_respuesta")
 
 
 def test_bajar_corta_en_el_tope(test_db):
@@ -93,7 +94,7 @@ def test_bajar_corta_en_el_tope(test_db):
         return _CollectResult(news=[_item(1, _AHORA)])
 
     t0 = time.monotonic()
-    assert oc.bajar_noticias("TTWO", collector=lento, tope_s=0.1) is None
+    assert oc.bajar_noticias("TTWO", collector=lento, tope_s=0.1).nuevas is None
     assert time.monotonic() - t0 < 0.9
 
 

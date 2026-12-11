@@ -20,7 +20,34 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 421 — Tarea 498 (NOTICIAS-A-DEMANDA-CONTRA-EL-HARVEST) CERRADA 2026-12-11 — una opinión pedida durante el harvest usa las noticias que bajó aunque no las pueda guardar, y la nota dice la causa real** (`tests/test_opinion_noticias_contra_el_harvest_t498.py`) (origen: `docs/auditoria_tanda_2026-12-10.md` [J-1]). Al abrir, el CI de `53c3436` (la 506) VERDE; el de `5f495cc` (su hash) todavía corría.
+  - **Reproducido antes de codear** (alcance 3). Con `tests/lock_real.py`, un escritor toma la base (`BEGIN IMMEDIATE`) mientras la opinión baja y guarda. Dio rojo, como AV el 2026-12-09: `database is locked`, ninguna noticia y la nota de «sin red». La opinión de AV guardó `harvest_en_curso: true`: el harvest era el de la app.
+  - **El cambio** (`analysis/opinion_claude.py`).
+    - `bajar_noticias` devuelve una `Bajada`: las guardadas, lo traído y, si no se guardó, la causa (`sin_respuesta`, `base_ocupada` o `error_al_guardar`). El lock va al log en una sola línea, como WARNING y sin traceback.
+    - `noticias_y_cobertura`: si no se pudo guardar, lo traído entra igual a la ventana, clasificado por la heurística. Lo arma `filas_sin_guardar` (pura): sin `id`, sin las que ya están (por URL o por título) y sin las fechadas fuera de la ventana.
+    - Después no se guarda: la próxima opinión las vuelve a bajar (alcance 2).
+    - `bloque_cobertura` trae `bajadas_sin_guardar`, y la nota dice la causa (alcance 1). «Sin red» queda sólo para cuando las fuentes no contestaron.
+    - `clasificar_a_demanda` no guarda la clasificación de una fila sin `id`.
+    - `VERSION_DATOS` pasa de 23 a 24. Un `bajar` que devuelva el entero de antes sigue andando (`_como_bajada`).
+  - **Kill-criteria, cumplidos.**
+    - El test contra el lock real dio rojo antes y da verde después: las dos noticias llegan a la opinión, y la nota dice la causa.
+    - Hay ocho tests. Tres de la 442 pasan a la `Bajada`.
+    - **Diez mutaciones en rojo**, cada una restaurada con verificación byte a byte:
+      - no suma las sin guardar;
+      - el lock pierde lo traído;
+      - la nota no lo dice;
+      - «sin red» para cualquier causa;
+      - sin el dedup contra lo que ya está;
+      - sin la ventana;
+      - sin pasar la zona horaria a UTC;
+      - guarda la clasificación sin `id`;
+      - el lock con traceback;
+      - un `bajar` falso que devuelve `None` contado como cero.
+  - **Lo que no resuelve → 509.**
+    - Guardar todavía espera el `busy_timeout` de 30 s antes de rendirse. La opinión de AV habría tardado lo mismo, pero ahora con noticias.
+    - Cada clasificación de qwen que se guarda durante el harvest puede esperar lo mismo, con un tope de 45 s para todas. No aparece en el log (ninguna opinión con noticias por clasificar se pidió durante un harvest), pero el mecanismo es el de AV.
+  - **La app abierta desde las 11:36 corre el código de antes** hasta reabrirla con `abrir_app.bat`.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -780,6 +807,8 @@ Nada en marcha.
 > **Repriorizado 2026-12-11h** al cerrar la **506** (las operaciones de directivos en la opinión), sin tareas nuevas. Lo que el alcance llamaba «líneas vacías» resultaron operaciones sin rótulo, y se resolvió dentro de la tarea. La **507** ya tiene su dependencia de código, pero sigue esperando la decisión de Chapa sobre la SEC. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **506 → 494 → 327 → 498 → 504 → 505 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-11i** con el hash de la **506** (las operaciones de directivos en la opinión), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **498**. El orden queda **494 → 327 → 498 → 504 → 505 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-11j** al cerrar la **498** (las noticias bajadas durante el harvest), que deja la **509**: durante el harvest de la app, cada escritura de la opinión (guardar lo bajado, y cada clasificación de qwen) espera hasta 30 s por el lock. Es BAJA y no está observada: se deduce del caso de AV. Va después de la 505, con las de la opinión. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **498 → 494 → 327 → 504 → 505 → 509 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2330,6 +2359,18 @@ Nada en marcha.
 - **Kill-criteria.** El test contra el lock real, en rojo antes del arreglo y en verde después; la paridad de la 461 sin regrabar. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna. Toca el motor vivo: va primera de la cola.
 
+### 509. OPINION-ESCRIBE-DURANTE-EL-HARVEST — Durante el harvest de la app, cada escritura de la opinión espera hasta 30 s por el lock: guardar lo bajado y cada clasificación de qwen  ·  origen: la 498 (2026-12-11) · severidad **BAJA** (cuánto tarda la opinión; display-only)
+
+- **Qué pasa.** La sesión de la app espera el lock hasta 30 s (`busy_timeout`).
+  - Con el harvest de la app escribiendo, la opinión de AV del 2026-12-09 esperó 33 s para guardar las noticias bajadas, y no pudo. Desde la 498 las usa igual, pero después de esperar.
+  - `clasificar_a_demanda` guarda cada clasificación de qwen con `_guardar_clasificacion`, por la misma sesión. Durante el harvest, cada una puede esperar 30 s, y el tope para todas es de 45 s (`TOPE_CLASIFICAR_S`): una sola espera se come dos tercios.
+  - No está observado: en el log no hay una opinión con noticias por clasificar pedida durante un harvest. Se deduce del caso de AV.
+- **Alcance.**
+  - (1) Medirlo con `tests/lock_real.py`: un escritor en ráfaga (commits seguidos, como la fase 2 del harvest) mientras la clasificación a demanda guarda.
+  - (2) Si se confirma, hay dos salidas. Una: con `harvest_en_curso()`, que la opinión no escriba (usa lo bajado y la clasificación en memoria, y los guarda el classify diario). La otra: un `busy_timeout` corto para estas escrituras.
+- **Kill-criteria.** El test en ráfaga, con la espera medida antes y después. Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna.
+
 ### 508. ACCIONES-DE-HOY-QUE-NO-CIERRAN — En HON, SPG y CHTR, las acciones de hoy de Yahoo y las del 10-K difieren sin recompra ni emisión que lo explique: HON 317 M contra 613 M  ·  origen: la medición de la 502 (2026-12-11) · severidad **BAJA** (display-only: la opinión muestra las dos cifras desde la 502)
 
 - **Qué pasa.** La 502 midió 141 tickers con `impliedSharesOutstanding` de Yahoo y las acciones diluidas promedio del último 10-K del almacén. De los 31 que difieren más de 5%, tres no tienen una explicación a la vista:
@@ -2371,6 +2412,9 @@ Nada en marcha.
   - Las ventas del 4.º trimestre fiscal, de 12,34 a 12,23 mil M (−0,9%), y las del año fiscal 2028, de 50,74 a 50,56 mil M.
   - El EPS del año fiscal 2027, de 16,76 a 17,28 (+3,1%): bajaron las ventas esperadas y subió la ganancia.
 - **Un número que no cierra, a resolver antes de cablear.** Después del balance, Yahoo rotó el rótulo `0q` en ventas (de 11,46 a 12,25 mil M: pasó a ser el trimestre siguiente) y no en EPS (3,45 antes y después, el estimado del trimestre ya reportado), mientras el `+1q` de EPS pasó de 3,56 a 3,80. La tabla no guarda el cierre del período, así que el rótulo solo no dice de qué trimestre es cada número.
+  - **Medido en el universo (2026-12-11, mientras se cerraba la 498; el script no quedó en el repo, el método es éste).** Los balances salen de las 8-K del ítem 2.02 en `news_events`, desde el 2026-06-10: 279, de los que 178 tienen fotos alrededor. Con la heurística «el `0q` rotó si se acerca al `+1q` de antes y se aleja de su valor», en 123 el EPS y las ventas rotan juntos y en 55 no. CRM del 2/12 sale como se esperaba: el EPS no rota en 9 días y las ventas sí.
+  - **Pero el instrumento falla, verificado a mano con ORCL del 2026-06-10.** Las ventas rotaron el 11/6 (el `0q` pasó de 19,094 a 19,014, que era el `+1q`), pero los dos trimestres valían casi lo mismo y la heurística dio «no rotó». El EPS rota el 11/6, **vuelve atrás el 14/6** y pasa a 1,739 el 6/7: Yahoo va y viene con el rótulo.
+  - Así que ni el rótulo ni los valores alcanzan para saber el trimestre cuando dos seguidos se estiman parecido. El bloque necesita otro ancla (el cierre del período, que la tabla no guarda), o comparar sólo lo que no depende del rótulo: el precio objetivo, y el año fiscal (`0y`/`+1y`) con su cambio de año.
 - **Alcance.** (1) Medir en el universo cómo rueda Yahoo los rótulos alrededor de cada balance: si el EPS va siempre a destiempo, o sólo a veces. (2) Un bloque `consenso` con la última foto anterior al último balance y la de hoy, comparando el mismo período, y el precio objetivo; ajustado por split con `analysis/consenso_pit.py` (la 279). Display-only.
 - **Kill-criteria.** CRM al 2026-12-11 con los números de arriba, calculados a mano de la copia de la DB; un test con el rótulo rotado a destiempo en el que el bloque no compara dos trimestres distintos. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna.
