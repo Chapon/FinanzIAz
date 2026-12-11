@@ -20,7 +20,28 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 420 — Tarea 506 (OPINION-OPERACIONES-DE-INSIDERS) CERRADA 2026-12-11 — la opinión trae las operaciones de los directivos de los últimos 90 días, de Yahoo, y dice si Yahoo no contestó** (`tests/test_opinion_insiders_t506.py`) (origen: los faltantes de la opinión de CRM del 2026-12-11, pedido de Chapa). Al abrir, el CI de `6f4b097` (la 503) VERDE; el de `c4b81f5` (su hash) todavía corría.
+  - **La medición, antes de codear.** El `insider_transactions` de Yahoo en 16 tickers el 2026-12-11: CRM, NVDA, los de la cartera real y otros.
+    - `Transaction` viene vacía en todas las filas. El tipo y el precio están en `Text` (*«Sale at price 181.33 - 186.00 per share.»*).
+    - Hay filas sin `Text`, sin `Value` y sin `URL`. En 90 días: 15 de 18 en CRM, 13 de 35 en META, 13 de 17 en ORCL y 12 de 24 en AMZN.
+    - Por las fechas parecen entregas periódicas de acciones ya otorgadas (Tim Cook, 374.541 el 1/10), pero Yahoo no lo dice. **El alcance decía sacarlas como «líneas vacías», y no lo son: son operaciones sin rótulo.** Van contadas aparte.
+    - Para EMBJ, Yahoo no trae ninguna.
+  - **El cambio.**
+    - `data/yahoo_finance.py`: `get_insider_transactions`, con el tope de tiempo de siempre y sin cache. Devuelve `None` si Yahoo no contestó, y un frame vacío si no hay operaciones.
+    - `analysis/opinion_claude.py`: `bloque_insiders` (pura), con los últimos 90 días.
+      - Cada operación trae quién, cargo, tipo en castellano, acciones, precio o rango, valor y si la propiedad es directa o indirecta. Van de la más nueva a la más vieja, con tope de 15.
+      - Un resumen de ventas y compras cuenta todas, también las que el tope deja afuera.
+      - `sin_tipo` cuenta las que vinieron sin rótulo.
+      - La nota dice que Yahoo no informa el plan 10b5-1 (eso es la 507). Si Yahoo no contestó, dice que no se sabe si hubo operaciones.
+      - `insiders_de` nunca levanta.
+    - `ui/analysis_tab.py` lo pide al armar la opinión. El prompt lo explica. `VERSION_DATOS` pasa de 22 a 23.
+  - **Kill-criteria, cumplidos.**
+    - CRM al 2026-12-11, con el frame real: las dos líneas de Harris del 8/12, el ejercicio de 138.725 opciones a 154,14 y la venta de 138.725 acciones a 181,33–186,00 (USD 25,4 M). Además, la compra de Kirk del 18/9, y 15 sin tipo.
+    - NVDA: 4 ventas por USD 311,5 M. META y AAPL tocan el tope: 22 y 18 ventas.
+    - Doce tests, con un frame que imita el de Yahoo; sus dos filas sin texto no entran en la lista. El test de la 453, que reemplaza por falsos los lectores de la pestaña, suma `insiders_de`.
+    - **Diez mutaciones en rojo**, cada una restaurada con verificación byte a byte: sin la ventana de 90 días; las filas sin texto como operaciones; sin el rango de precio; el resumen sólo de las del tope; las más viejas primero; *sin respuesta* igual a *sin operaciones*; `armar_datos` que no lo manda; la pestaña que no lo pide; el lector que devuelve `None` sin operaciones; e `insiders_de` que levanta.
+  - **La app abierta desde las 11:36 corre el código de antes** hasta reabrirla con `abrir_app.bat`.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -776,6 +797,8 @@ Nada en marcha.
 > **Repriorizado 2026-12-11f** al cerrar la **503** (las noticias del día del balance), sin tareas nuevas. La 503 deja afuera de las 15 noticias de CRM la venta de Parker Harris, que la opinión veía sólo como titular: la **506** (las operaciones de insiders de Yahoo, en un bloque) pasa adelante de la 498, para que la vuelva a ver, ahora como dato. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **503 → 494 → 327 → 506 → 498 → 504 → 505 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-11g** con el hash de la **503** (las noticias del día del balance), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **506**. El orden queda **494 → 327 → 506 → 498 → 504 → 505 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-11h** al cerrar la **506** (las operaciones de directivos en la opinión), sin tareas nuevas. Lo que el alcance llamaba «líneas vacías» resultaron operaciones sin rótulo, y se resolvió dentro de la tarea. La **507** ya tiene su dependencia de código, pero sigue esperando la decisión de Chapa sobre la SEC. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **506 → 494 → 327 → 498 → 504 → 505 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 

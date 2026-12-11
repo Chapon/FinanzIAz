@@ -3359,3 +3359,22 @@ def get_analyst_data(ticker: str) -> dict:
     # y no querés re-fetcharlos en cada apertura. La negativa también es info.
     _analyst_cache_write_db(ticker_upper, result)
     return result
+
+
+def get_insider_transactions(ticker: str) -> pd.DataFrame | None:
+    """Las operaciones de directivos y grandes accionistas según Yahoo (tarea 506). Sin cache.
+
+    ``None`` si Yahoo no contestó (error, timeout o breaker abierto): no se sabe si hubo
+    operaciones. Un frame vacío si contestó sin ninguna (EMBJ, el 2026-12-11).
+
+    Las columnas, medidas en 15 tickers el 2026-12-11: ``Transaction`` viene vacía en todas las
+    filas y el tipo y el precio están en ``Text`` (*«Sale at price 181.33 - 186.00 per share.»*).
+    Hay filas sin ``Text``, sin ``Value`` y sin ``URL`` (13 de 35 de META en 90 días): Yahoo no dice
+    qué son.
+    """
+
+    def _do_fetch() -> pd.DataFrame:
+        df = _ticker(ticker.upper()).insider_transactions
+        return df if df is not None else pd.DataFrame()
+
+    return _run_with_timeout(_do_fetch, timeout=HARD_TIMEOUT_SECONDS, default=None)

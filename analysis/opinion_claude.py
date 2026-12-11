@@ -46,6 +46,7 @@ import bisect
 import json
 import math
 import os
+import re
 import shutil
 import statistics
 import subprocess
@@ -88,7 +89,8 @@ DIAS_NOTICIAS = 14
 #       empresa y con su día de arranque (497).
 #  21 — la capitalización con las acciones de hoy de Yahoo, y al lado las del 10-K (502).
 #  22 — las noticias: de temas distintos dentro del día, y hasta tres de un día cargado (503).
-VERSION_DATOS = 22
+#  23 — las operaciones de directivos de los últimos 90 días, de Yahoo (506).
+VERSION_DATOS = 23
 RUEDAS_VOLUMEN = 20
 TRIMESTRES_SORPRESA = 4
 ANIOS_FUNDAMENTALES = 4
@@ -115,8 +117,8 @@ ESQUEMA: dict = {
 SYSTEM_PROMPT = """Sos un analista de inversiones que le da su opinión a una persona sobre UNA acción \
 de EE.UU. Recibís un JSON con lo que calculó su app (FinanzIAs): precio y retornos, una señal \
 técnica agregada con sus indicadores, el régimen de mercado, soporte y resistencia, el consenso \
-de analistas, noticias recientes con un tono clasificado por un modelo local y, cuando hay, la \
-valuación y los fundamentales anuales de la empresa.
+de analistas, noticias recientes con un tono clasificado por un modelo local, las operaciones de \
+sus directivos y, cuando hay, la valuación y los fundamentales anuales de la empresa.
 
 Reglas:
 - Usá SOLO esos datos. No inventes cifras, noticias, resultados ni eventos que no estén. Si falta \
@@ -170,6 +172,12 @@ También trae la caja al cierre, el capex (lo pagado por activos fijos), el fluj
 (flujo operativo menos capex) y la ganancia operativa. La app NO tiene las partidas no \
 recurrentes (los 10-K no las presentan de forma estándar): no las anotes en datos_faltantes; si \
 te parecen decisivas, decilo en los riesgos.
+- insiders trae las operaciones de directivos, directores y grandes accionistas de los últimos \
+90 días, de Yahoo: quién, cargo, tipo, acciones, precio, valor y fecha, de la más nueva a la más \
+vieja, y un resumen de ventas y compras de todas. Yahoo NO dice si una venta fue por un plan \
+programado (10b5-1): no lo supongas. sin_tipo cuenta las que Yahoo da sin tipo, sin precio y sin \
+valor: no se sabe si son compras, ventas u otorgamientos, no las leas como ventas. Si la nota \
+dice que Yahoo no contestó, no se sabe si hubo operaciones.
 - posicion_usuario es la posición real de la persona en esta acción, de la cartera que cargó en \
 la app. Si tiene es true, trae la cantidad, el precio de entrada de las compras que siguen \
 abiertas, la ganancia o pérdida al precio de hoy, el peso sobre el valor de sus acciones (la app \
@@ -270,6 +278,7 @@ def armar_datos(
     pares: dict | None = None,
     cobertura_noticias: dict | None = None,
     cartera: dict | None = None,
+    insiders: dict | None = None,
 ) -> dict:
     """El resumen que se manda a Claude. **Puro**: todo llega por parámetro.
 
@@ -345,6 +354,9 @@ def armar_datos(
         datos["multiplos"] = m
     if balance:
         datos["balance"] = balance
+    if insiders:
+        # Tarea 506: va también sin operaciones; la nota dice si no hubo o si Yahoo no contestó.
+        datos["insiders"] = insiders
     yf_ = {
         "pe_trailing": _num((company or {}).get("pe_ratio")),
         "eps_trailing": _num((company or {}).get("eps")),
@@ -526,6 +538,135 @@ def balance_de(ticker: str, hoy: date | None = None) -> dict | None:
         from config.logging_config import get_logger
 
         get_logger(__name__).exception("Balance de %s para la opinión: falló", ticker)
+        return None
+
+
+# Tarea 506: las operaciones de directivos, de Yahoo al pedir la opinión. 90 días alcanzan para una
+# venta reciente; el tope deja afuera las más viejas (META: 22 ventas en 90 días, el 2026-12-11).
+DIAS_INSIDERS = 90
+MAX_INSIDERS = 15
+# El tipo que Yahoo pone en ``Text``, en castellano; uno que no está va tal cual.
+TIPOS_INSIDER = {
+    "Sale": "venta",
+    "Purchase": "compra",
+    "Conversion of Exercise of derivative security": "ejercicio de opciones u otro derivado",
+    "Stock Gift": "regalo de acciones",
+    "Stock Award(Grant)": "otorgamiento",
+}
+# ``Ownership``: si las tiene a su nombre o a través de otro (un fideicomiso, una sociedad).
+PROPIEDAD_INSIDER = {"D": "directa", "I": "indirecta", "D/I": "directa e indirecta"}
+_TEXTO_INSIDER = re.compile(
+    r"^(?P<tipo>.*?) at price (?P<desde>[\d.,]+)(?:\s*-\s*(?P<hasta>[\d.,]+))? per share\.?$"
+)
+
+
+def bloque_insiders(frame, hoy: date, dias: int = DIAS_INSIDERS, maximo: int = MAX_INSIDERS) -> dict:
+    """Las operaciones de directivos de los últimos ``dias``, del frame de Yahoo (tarea 506). **Pura**.
+
+    ``frame`` es ``get_insider_transactions``: ``None`` es que Yahoo no contestó, y el bloque lo dice
+    (no es que no haya habido). Las filas sin ``Text`` no traen tipo, precio ni valor: van contadas
+    en ``sin_tipo`` y no en la lista. El resumen cuenta todas las de la ventana, también las que el
+    tope deja afuera.
+    """
+    if frame is None:
+        return {"operaciones": [], "nota": "Yahoo no contestó: no se sabe si hubo operaciones de directivos."}
+    desde = hoy - timedelta(days=dias)
+    operaciones: list[dict] = []
+    sin_tipo = acciones_sin_tipo = 0
+    resumen = {"ventas": 0, "ventas_usd": 0.0, "compras": 0, "compras_usd": 0.0}
+    for fila in frame.to_dict("records") if len(frame) else []:
+        cuando = _fecha(fila.get("Start Date"))
+        if cuando is None or not (desde <= cuando <= hoy):
+            continue
+        acciones = _entero(fila.get("Shares"))
+        texto = fila.get("Text")
+        texto = texto.strip() if isinstance(texto, str) else ""
+        if not texto:
+            sin_tipo += 1
+            acciones_sin_tipo += acciones or 0
+            continue
+        m = _TEXTO_INSIDER.match(texto)
+        tipo = TIPOS_INSIDER.get(m["tipo"], m["tipo"]) if m else texto
+        op: dict = {
+            "fecha": str(cuando),
+            "quien": fila.get("Insider"),
+            "cargo": fila.get("Position"),
+            "tipo": tipo,
+            "acciones": acciones,
+        }
+        if m and m["hasta"]:
+            op["precio_rango"] = [_num(_float(m["desde"])), _num(_float(m["hasta"]))]
+        elif m:
+            op["precio"] = _num(_float(m["desde"]))
+        valor = _float(fila.get("Value"))
+        if valor is not None:
+            op["valor_usd"] = round(valor)
+        op["propiedad"] = PROPIEDAD_INSIDER.get(fila.get("Ownership"), fila.get("Ownership"))
+        operaciones.append(op)
+        if tipo in ("venta", "compra"):
+            clave = "ventas" if tipo == "venta" else "compras"
+            resumen[clave] += 1
+            resumen[clave + "_usd"] += valor or 0.0
+    operaciones.sort(key=lambda o: o["fecha"], reverse=True)
+    resumen = {k: (round(v) if k.endswith("_usd") else v) for k, v in resumen.items()}
+    nota = (
+        f"Operaciones de directivos, directores y grandes accionistas de los últimos {dias} días, de "
+        "Yahoo (resume los Form 4). Yahoo no dice si una venta fue por un plan programado (10b5-1)."
+    )
+    bloque: dict = {"dias": dias, "operaciones": operaciones[:maximo], "resumen": resumen}
+    if not operaciones and not sin_tipo:
+        nota += " Yahoo no informa ninguna en esos días."
+    if sin_tipo:
+        bloque["sin_tipo"] = {"operaciones": sin_tipo, "acciones": acciones_sin_tipo}
+        nota += (
+            f" {sin_tipo} vinieron sin tipo, sin precio y sin valor: van contadas en sin_tipo, sin "
+            "saber si son compras, ventas u otorgamientos."
+        )
+    if len(operaciones) > maximo:
+        bloque["fuera_por_tope"] = len(operaciones) - maximo
+        nota += f" Van las {maximo} más nuevas; el resumen cuenta todas."
+    bloque["nota"] = nota
+    return bloque
+
+
+def _fecha(x) -> date | None:
+    """Una fecha de Yahoo (``Timestamp``, ``datetime``, ``date`` o texto ISO) como ``date``, o ``None``."""
+    if x is None or x != x:  # NaT y NaN no son iguales a sí mismos
+        return None
+    if isinstance(x, datetime):
+        return x.date()
+    if isinstance(x, date):
+        return x
+    try:
+        return date.fromisoformat(str(x)[:10])
+    except ValueError:
+        return None
+
+
+def _float(x) -> float | None:
+    """``x`` como número finito, o ``None`` (NaN, vacío, texto que no es un número)."""
+    try:
+        v = float(str(x).replace(",", "")) if isinstance(x, str) else float(x)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
+def _entero(x) -> int | None:
+    v = _float(x)
+    return int(v) if v is not None else None
+
+
+def insiders_de(ticker: str, hoy: date | None = None) -> dict | None:
+    """``bloque_insiders`` con lo que da Yahoo al pedir la opinión; nunca levanta."""
+    try:
+        from data.yahoo_finance import get_insider_transactions
+
+        return bloque_insiders(get_insider_transactions(ticker), hoy or date.today())
+    except Exception:
+        from config.logging_config import get_logger
+
+        get_logger(__name__).exception("Operaciones de directivos de %s para la opinión: falló", ticker)
         return None
 
 

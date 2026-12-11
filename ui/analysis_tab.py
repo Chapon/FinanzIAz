@@ -717,6 +717,7 @@ class AnalysisTab(QWidget):
                 cartera_de,
                 clasificador_a_demanda,
                 completar_cotizacion,
+                insiders_de,
                 noticias_y_cobertura,
                 pares_de,
             )
@@ -745,6 +746,8 @@ class AnalysisTab(QWidget):
                 cobertura_noticias=cobertura,
                 # Tarea 421: la posición real, de «Mis Acciones», leída al pedir la opinión.
                 cartera=cartera_de(),
+                # Tarea 506: las operaciones de directivos, de Yahoo al pedir la opinión.
+                insiders=insiders_de(t),
             )
 
         self.opinion_card.set_contexto(ticker, _datos_para_claude)
