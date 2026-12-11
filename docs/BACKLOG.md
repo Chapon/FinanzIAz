@@ -20,7 +20,23 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 416 — Tarea 497 (OPINION-REFERENCIA-SIETE-DIAS) CERRADA 2026-12-10 — los retornos de los pares, el ETF, los índices y la referencia de la opinión se cuentan en las ruedas de la empresa, y cada uno dice desde qué día** (`tests/test_opinion_referencia_siete_dias_t497.py`) (origen: `docs/auditoria_tanda_2026-12-10.md` [B-1]). CI de `ffd490e` (el hash de la 491) VERDE al abrir.
+  - **El cambio.** `analysis/opinion_claude.py`:
+    - `_retornos` recibe `fechas`, las ruedas del ticker de la opinión. Con ellas, el «5d» y el «20d» de cada serie van del cierre en o antes de la rueda que está 5 o 20 antes de la última de la empresa, al cierre en o antes de esa última. `desde` dice el día de cada arranque.
+    - Un cierre a más de `MAX_DESFASE_DIAS` de la rueda que busca no se toma, porque sería otra ventana. Sin `fechas` cuenta en filas, como antes.
+    - `bloque_pares` pasa `fechas` a las tres llamadas, y `pares_de` las arma del frame del ticker (`_ruedas`).
+    - La nota del bloque y el prompt dicen que los retornos van en las ruedas de la empresa, desde y hasta qué día. `VERSION_DATOS` pasa de 19 a 20.
+  - **Lo que arregla, además de la referencia.** Corta una serie que sigue después del último día de la empresa: un viernes de MARA ya no se mide contra el domingo del bitcoin. Y un día sin cierre en el medio de la serie de un par ya no corre el arranque una rueda atrás.
+  - **Kill-criteria, cumplidos.**
+    - Con una serie de siete días contra una de cinco, los dos «20d» arrancan el mismo día, y el número es el calculado a mano. El test elige datos donde la versión en filas da otro número.
+    - Nueve tests, en rojo antes del cambio. Los de la 420 y la 446 siguen en verde: sin `fechas`, la conducta es la de antes.
+    - **Cuatro mutaciones en rojo**, cada una sobre una copia y restaurada con `cmp`: `pares_de` sin `fechas`, `_retornos` que las ignora, sin el tope de desfase y sin cortar en el último día.
+  - **MARA reconstruida sobre la copia de la DB, sin red, al 2026-11-20** (el día de su única opinión). La referencia BTC-USD daba −11,1 % a 5 ruedas y −25,0 % a 20, con el «20d» desde el 2026-10-31. Ahora da **−14,9 % y −28,4 %**, desde el 2026-11-13 y el 2026-10-23, los mismos días que MARA y que sus cuatro pares.
+    - Al 2026-12-09 no hay referencia en la copia, porque el BTC-USD del cache termina el 20/11. La app lo baja al pedir la opinión (`de_referencia`).
+    - El +29,5 % de RIOT a 20 ruedas, contra −23 % a −36 % de las otras tres mineras, se miró cierre por cierre: es un rally sin saltos de un día, no un dato roto.
+  - **Sin hallazgos nuevos.** La pantalla no lee estas claves: sólo van a Claude.
+  - **La app abierta desde las 09:48 corre el código de antes** hasta reabrirla con `abrir_app.bat`. La próxima opinión de MARA tiene que salir después de reabrirla.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -760,6 +776,8 @@ Nada en marcha.
 > **Repriorizado 2026-12-10f** al cerrar la **491** (la tanda de las 12 áreas, `docs/auditoria_tanda_2026-12-10.md`), que deja seis tareas: las dos MEDIA van primero entre las trabajables —la **497** (la referencia BTC de la opinión de MARA, una tenencia real: va antes de su próxima opinión) y la **496** (la tira de Paper con la comisión legacy)—, y después las cuatro BAJA: la **498** (las noticias a demanda contra el lock del harvest), la **500** (filelock y `dateutil`), la **499** (el guard de la 408) y la **501** (los textos, la deuda de método y lo diferido). La **494** y la **327** siguen esperando la app cerrada (abierta desde las 09:48). El orden queda **491 → 494 → 327 → 497 → 496 → 498 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-10g** con el hash de la **491** (la tanda de las 12 áreas), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 09:48), así que la próxima trabajable es la **497**. El orden queda **494 → 327 → 497 → 496 → 498 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-10h** al cerrar la **497** (los retornos de la opinión en las ruedas de la empresa), sin tareas nuevas. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 09:48). El orden queda **497 → 494 → 327 → 496 → 498 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 

@@ -42,6 +42,7 @@ puede leer, no va, y el prompt dice qué hacer sin ella.
 
 from __future__ import annotations
 
+import bisect
 import json
 import math
 import os
@@ -82,7 +83,9 @@ DIAS_NOTICIAS = 14
 #  17 — el cierre anterior con su fecha: un lunes, «ayer» no es el cierre del viernes (454).
 #  18 — la posición real de la persona, de «Mis Acciones», con su peso en la cartera (421).
 #  19 — con un split que la cartera no registra, la posición va sin sus números y lo dice (492).
-VERSION_DATOS = 19
+#  20 — los retornos de los pares, el ETF, los índices y la referencia, en las ruedas de la
+#       empresa y con su día de arranque (497).
+VERSION_DATOS = 20
 RUEDAS_VOLUMEN = 20
 TRIMESTRES_SORPRESA = 4
 ANIOS_FUNDAMENTALES = 4
@@ -138,7 +141,9 @@ repartidas entre los días, de la más nueva a la más vieja; las de otras empre
 menos) no van, y cobertura_noticias dice cuántas quedaron afuera por eso.
 - pares trae los retornos de tickers de la misma industria que la app tiene guardados (no la \
 industria entera), del ETF del sector y de los índices (SPY, QQQ), para separar lo que le pasa a \
-la empresa de lo que le pasa al sector y al mercado; cada uno dice a qué día llega. Si trae \
+la empresa de lo que le pasa al sector y al mercado; cada uno dice desde qué día y a qué día \
+llega, contados en las ruedas de la empresa (también la referencia que cotiza los fines de \
+semana). Si trae \
 pares_a_mano, la industria de Yahoo no servía y los pares los eligió la app (dice por qué); \
 referencia es una serie que mueve al negocio (por ejemplo, el bitcoin para una minera). La app NO \
 tiene precios de commodities ni de insumos \
@@ -1261,14 +1266,56 @@ REFERENCIA_A_MANO: dict[str, tuple[str, str]] = {
 }
 
 
-def _retornos(serie) -> dict | None:
-    """Retorno a 5 y 20 ruedas de una serie ``[(día, cierre)]``, contra cierres; ``None`` si es corta."""
-    if not serie or len(serie) < 6:
+def _retornos(serie, fechas=None) -> dict | None:
+    """Retorno a 5 y 20 ruedas de una serie ``[(día, cierre)]``, contra cierres; ``None`` si es corta.
+
+    Con ``fechas`` —las ruedas del ticker de la opinión, ascendentes— las ruedas son **las del
+    ticker** (tarea 497): cada retorno va del cierre en o antes de la rueda que está 5 o 20 antes de
+    la última, al cierre en o antes de esa última, y ``desde`` dice de qué día es el de arranque.
+    Contadas en filas de la propia serie, la referencia de MARA (BTC-USD, que cotiza los siete días)
+    cubría 20 días corridos donde MARA cubría 29, bajo el mismo «20d»; y un día sin cierre en el
+    medio corría el arranque. Un cierre a más de ``MAX_DESFASE_DIAS`` de la rueda que busca no se
+    toma: sería otra ventana. Sin ``fechas``, en filas de la propia serie.
+    """
+    if not serie:
         return None
-    ultimo = serie[-1][1]
-    out = {"al": serie[-1][0], "5d": _pct(ultimo / serie[-6][1] - 1)}
-    out["20d"] = _pct(ultimo / serie[-21][1] - 1) if len(serie) >= 21 else None
+    if not fechas:
+        if len(serie) < 6:
+            return None
+        ultimo = serie[-1][1]
+        out = {"al": serie[-1][0], "5d": _pct(ultimo / serie[-6][1] - 1)}
+        out["20d"] = _pct(ultimo / serie[-21][1] - 1) if len(serie) >= 21 else None
+        return out
+    dias = [str(d)[:10] for d, _ in serie]
+    ruedas = [str(f)[:10] for f in fechas]
+
+    def cierre_en_o_antes(dia: str) -> int | None:
+        i = bisect.bisect_right(dias, dia) - 1
+        if i < 0 or (date.fromisoformat(dia) - date.fromisoformat(dias[i])).days > MAX_DESFASE_DIAS:
+            return None
+        return i
+
+    fin = cierre_en_o_antes(ruedas[-1])
+    if fin is None:
+        return None
+    out = {"al": serie[fin][0]}
+    desde = {}
+    for clave, n in (("5d", 5), ("20d", 20)):
+        i = cierre_en_o_antes(ruedas[-1 - n]) if len(ruedas) > n else None
+        out[clave] = None if i is None else _pct(serie[fin][1] / serie[i][1] - 1)
+        desde[clave] = None if i is None else serie[i][0]
+    if out["5d"] is None:
+        return None
+    out["desde"] = desde
     return out
+
+
+def _ruedas(df) -> list[str] | None:
+    """Los días del frame del ticker (``YYYY-MM-DD``); ``None`` sin frame."""
+    try:
+        return [str(i.date()) if hasattr(i, "date") else str(i)[:10] for i in df.index]
+    except (AttributeError, TypeError):
+        return None
 
 
 def _desfase(serie, al: str | None) -> int | None:
@@ -1296,6 +1343,7 @@ def bloque_pares(
     *,
     referencia=None,
     al: str | None = None,
+    fechas=None,
 ) -> dict | None:
     """Los retornos de hasta ``maximo`` pares de la **misma industria**, del ETF del sector y de los
     índices. **Puro**.
@@ -1303,7 +1351,8 @@ def bloque_pares(
     ``universo`` es ``{ticker: (sector, industria)}``; ``series(t)`` devuelve los cierres guardados de
     un par (``[(día, cierre)]`` o ``None``) y ``referencia(t)`` los del ETF y los índices (por defecto,
     ``series``; en la app los baja si faltan). ``al`` es el día de la última barra del ticker: lo que
-    termine más de ``MAX_DESFASE_DIAS`` antes no entra. Por industria y no por sector: en *Technology*
+    termine más de ``MAX_DESFASE_DIAS`` antes no entra. ``fechas`` son las ruedas del ticker: con
+    ellas, las 5 y 20 ruedas de cada retorno son las suyas (tarea 497; ver ``_retornos``). Por industria y no por sector: en *Technology*
     entran el software y los semiconductores juntos, y a MU no le dice nada cómo se mueve Microsoft.
     ``None`` si no hay nada.
     """
@@ -1315,14 +1364,14 @@ def bloque_pares(
     # Los pares a mano no están en el universo guardado: se piden como el ETF (y se bajan si faltan).
     for t in a_mano[0][:maximo] if a_mano else ():
         serie = referencia(t)
-        r = _retornos(serie) if _al_dia(serie, al) else None
+        r = _retornos(serie, fechas) if _al_dia(serie, al) else None
         if r is not None:
             pares.append({"ticker": t, **r})
     for t in sorted(universo) if industria and not a_mano else ():
         if t == propio or universo[t][1] != industria:
             continue
         serie = series(t)
-        r = _retornos(serie) if _al_dia(serie, al) else None
+        r = _retornos(serie, fechas) if _al_dia(serie, al) else None
         if r is not None:
             pares.append({"ticker": t, **r})
         if len(pares) >= maximo:
@@ -1332,7 +1381,7 @@ def bloque_pares(
         if t == propio:
             return None
         serie = referencia(t)
-        r = _retornos(serie) if _al_dia(serie, al) else None
+        r = _retornos(serie, fechas) if _al_dia(serie, al) else None
         return None if r is None else {"ticker": t, **r}
 
     etf_t = ETF_POR_INDUSTRIA.get(industria or "") or ETF_POR_SECTOR.get(sector or "")
@@ -1349,7 +1398,8 @@ def bloque_pares(
     out = {
         "industria": industria,
         "nota": (
-            "retornos contra cierres. pares: los tickers de la misma industria que la app tiene "
+            "retornos contra cierres, en las ruedas de la empresa: desde dice el día de arranque de "
+            "cada uno y al el de llegada. pares: los tickers de la misma industria que la app tiene "
             "guardados, no la industria entera; etf_del_sector e indices: para separar lo de la "
             "empresa de lo del sector y del mercado"
         ),
@@ -1427,7 +1477,9 @@ def pares_de(ticker: str, company: dict | None, df=None, bajar=_bajar_al_cache) 
                 return serie
             return guardada(t)
 
-        return bloque_pares(ticker, industria, sector, universo, guardada, referencia=de_referencia, al=al)
+        return bloque_pares(
+            ticker, industria, sector, universo, guardada, referencia=de_referencia, al=al, fechas=_ruedas(df)
+        )
     except Exception:
         get_logger(__name__).exception("Pares de %s para la opinión: falló", ticker)
         return None
