@@ -20,37 +20,7 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-- **WIP 423 — Tarea 505 (OPINION-SBC-EN-FUNDAMENTALES) CERRADA 2026-12-11 — la opinión recibe la compensación en acciones (SBC) y el flujo de caja libre menos ella, por año; la verificación contra la fuente pasa a la 444** (`tests/test_opinion_sbc_t505.py`) (origen: los faltantes de la opinión de CRM del 2026-12-11, pedido de Chapa). Al abrir, el CI de `a1a97b9` (la 504) VERDE; el de `05307ba` (su hash) todavía corría.
-  - **El cambio.**
-    - `data/fundamentos_pit.py`: el concepto `sbc` en `CONCEPTOS`, de flujo y anual.
-      - Manda `ShareBasedCompensation`, la línea del estado de flujo de caja que la suma de vuelta.
-      - Si no está, `AllocatedShareBasedCompensationExpense`, el gasto que informa la nota.
-    - El almacén guarda además los conceptos que leía la app al armarse (`conceptos`, en el mismo esquema 1: uno sin el campo se lee igual). `Fundamentos.leyo(concepto)` dice si lo leyó; con un registro del concepto, sí aunque el almacén no lo diga.
-    - `analysis/opinion_claude.py`: cada año de `fundamentales_anuales` trae `sbc_musd` y `flujo_caja_libre_menos_sbc_musd`.
-      - Sin SBC o sin capex, el segundo va `null`: con 0 sería el flujo libre entero.
-      - Si el almacén es de antes de la 505, el último año trae `sbc_sin_leer` con la fecha del almacén. Así Claude no lo confunde con una empresa que no la informa.
-    - El prompt lo explica. `VERSION_DATOS` pasa de 25 a 26.
-  - **Kill-criteria.**
-    - **Cumplido con un payload que tiene el tag.** El almacén lo guarda, y la opinión da CRM del año fiscal 2026 con un flujo libre de 14.402 M, SBC de 3.509 M y 10.893 M sin ella. Va por el parser real (`parse_registros`).
-    - **Cumplido con un almacén viejo, sin el concepto.** El campo va `null` y no cero, y el último año lo dice.
-    - Nueve tests.
-    - **Diez mutaciones en rojo**, cada una restaurada con verificación byte a byte:
-      - sin el tag del flujo de caja;
-      - el gasto de la nota antes que la línea del flujo;
-      - la SBC tomada como saldo;
-      - sin SBC se resta cero;
-      - la marca en el primer año;
-      - `leyo` sólo por la lista o sólo por los registros (dos mutaciones);
-      - `unir` no guarda los conceptos;
-      - `de_json` no los lee;
-      - `a_json` no los escribe.
-    - **Pendiente: la SBC de CRM contra la fuente** (3.509 M en Yahoo).
-      - Espera que la app rehaga el almacén de CRM. El de hoy es de las 12:38 y no la leía, así que se rehace a partir del 2027-01-10, a los 30 días.
-      - Rehacerlo a mano es pedirle a la SEC, y el 2026-12-04 Chapa no dio el permiso.
-      - Pasa a la **444**, que espera lo mismo para la caja, el capex y la ganancia operativa de la 441.
-  - **Lo que no hace, a propósito:** rehacer los almacenes que no leyeron un concepto nuevo. Sería sumar pedidos a la SEC, y eso espera la decisión de Chapa. Hasta que cada uno se rehaga, la opinión dice `sbc_sin_leer`.
-  - **La app abierta desde las 11:36 corre el código de antes** hasta reabrirla con `abrir_app.bat`.
-  - **Los cuatro comandos corrieron después de escribir este registro.**
+Nada en marcha.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -820,6 +790,8 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 > **Repriorizado 2026-12-11m** con el hash de la **504** (el consenso antes y después del balance), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **505**. El orden queda **494 → 327 → 505 → 509 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-11n** al cerrar la **505** (la SBC en los fundamentales de la opinión), sin tareas nuevas: la **509** suma su medición (el dedup por URL recorre la tabla entera; el arreglo pasa a ser un índice) y sigue en su lugar. La verificación de la 505 contra la fuente pasa a la **444**, que espera lo mismo. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **505 → 494 → 327 → 509 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-11o** con el hash de la **505** (la SBC en los fundamentales de la opinión), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **509**. El orden queda **494 → 327 → 509 → 500 → 499 → 501 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2413,7 +2385,7 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 - **Kill-criteria.** CRM al 2026-12-11 con las dos líneas de Harris del 2026-12-08; un test con un frame de Yahoo grabado, con una línea sin texto que no entra. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna.
 
-### 505. OPINION-SBC-EN-FUNDAMENTALES — El flujo de caja libre de la opinión no descuenta la compensación en acciones (SBC), y el dato está en el `companyfacts` que la app ya baja  ·  origen: los faltantes de la opinión de CRM del 2026-12-11 (pedido de Chapa) · severidad **BAJA** (display-only)
+### 505. ~~OPINION-SBC-EN-FUNDAMENTALES — El flujo de caja libre de la opinión no descuenta la compensación en acciones (SBC), y el dato está en el `companyfacts` que la app ya baja~~ · **CERRADA 2026-12-11 — la SBC y el flujo de caja libre menos ella, por año; la verificación contra la fuente pasa a la 444** (`tests/test_opinion_sbc_t505.py`) (`cc8ebeb`) · **movida a *Hecho reciente* con el detalle**  ·  origen: los faltantes de la opinión de CRM del 2026-12-11 (pedido de Chapa) · severidad **BAJA** (display-only)
 
 - **Qué pasa.** `fundamentales_anuales` trae el flujo de caja libre (flujo operativo menos capex, la 441) sin la SBC (*stock-based compensation*, la compensación en acciones). La opinión de CRM la anotó como faltante. CRM, año fiscal a 2026-01-31: flujo de caja libre 14.402 M, igual en EDGAR y en Yahoo; SBC 3.509 M (Yahoo, `cashflow`, *Stock Based Compensation*): sin ella quedan 10.893 M, un 24% menos.
 - **Fuente.** `us-gaap:ShareBasedCompensation`, la línea del estado de flujo de caja que la suma de vuelta, viene en el `companyfacts` que la app ya baja; `CONCEPTOS` (`data/fundamentos_pit.py`) no la lee. Yahoo también la da, anual y trimestral.
@@ -5831,6 +5803,37 @@ Todo lo de arriba se construye sobre datos gratuitos con límites conocidos; ten
 
 Lo cerrado, del más nuevo al más viejo. **Hasta la tarea 338 (2026-10-09)** los cierres se apilaban en *En curso* como «WIP NNN … CERRADA» —eran 288 entradas: 228 «WIP», del 0 al 278, y 60 de contexto y de decisiones—; se movieron acá **enteras y en su orden**. Debajo de ellos siguen los `[x]` de julio, que es donde la sección se había dejado de usar.
 
+- **WIP 423 — Tarea 505 (OPINION-SBC-EN-FUNDAMENTALES) CERRADA 2026-12-11 — la opinión recibe la compensación en acciones (SBC) y el flujo de caja libre menos ella, por año; la verificación contra la fuente pasa a la 444** (`tests/test_opinion_sbc_t505.py`) (`cc8ebeb`) (origen: los faltantes de la opinión de CRM del 2026-12-11, pedido de Chapa). Al abrir, el CI de `a1a97b9` (la 504) VERDE; el de `05307ba` (su hash) todavía corría, y terminó VERDE. El de `cc8ebeb`, **VERDE**.
+  - **El cambio.**
+    - `data/fundamentos_pit.py`: el concepto `sbc` en `CONCEPTOS`, de flujo y anual.
+      - Manda `ShareBasedCompensation`, la línea del estado de flujo de caja que la suma de vuelta.
+      - Si no está, `AllocatedShareBasedCompensationExpense`, el gasto que informa la nota.
+    - El almacén guarda además los conceptos que leía la app al armarse (`conceptos`, en el mismo esquema 1: uno sin el campo se lee igual). `Fundamentos.leyo(concepto)` dice si lo leyó; con un registro del concepto, sí aunque el almacén no lo diga.
+    - `analysis/opinion_claude.py`: cada año de `fundamentales_anuales` trae `sbc_musd` y `flujo_caja_libre_menos_sbc_musd`.
+      - Sin SBC o sin capex, el segundo va `null`: con 0 sería el flujo libre entero.
+      - Si el almacén es de antes de la 505, el último año trae `sbc_sin_leer` con la fecha del almacén. Así Claude no lo confunde con una empresa que no la informa.
+    - El prompt lo explica. `VERSION_DATOS` pasa de 25 a 26.
+  - **Kill-criteria.**
+    - **Cumplido con un payload que tiene el tag.** El almacén lo guarda, y la opinión da CRM del año fiscal 2026 con un flujo libre de 14.402 M, SBC de 3.509 M y 10.893 M sin ella. Va por el parser real (`parse_registros`).
+    - **Cumplido con un almacén viejo, sin el concepto.** El campo va `null` y no cero, y el último año lo dice.
+    - Nueve tests.
+    - **Diez mutaciones en rojo**, cada una restaurada con verificación byte a byte:
+      - sin el tag del flujo de caja;
+      - el gasto de la nota antes que la línea del flujo;
+      - la SBC tomada como saldo;
+      - sin SBC se resta cero;
+      - la marca en el primer año;
+      - `leyo` sólo por la lista o sólo por los registros (dos mutaciones);
+      - `unir` no guarda los conceptos;
+      - `de_json` no los lee;
+      - `a_json` no los escribe.
+    - **Pendiente: la SBC de CRM contra la fuente** (3.509 M en Yahoo).
+      - Espera que la app rehaga el almacén de CRM. El de hoy es de las 12:38 y no la leía, así que se rehace a partir del 2027-01-10, a los 30 días.
+      - Rehacerlo a mano es pedirle a la SEC, y el 2026-12-04 Chapa no dio el permiso.
+      - Pasa a la **444**, que espera lo mismo para la caja, el capex y la ganancia operativa de la 441.
+  - **Lo que no hace, a propósito:** rehacer los almacenes que no leyeron un concepto nuevo. Sería sumar pedidos a la SEC, y eso espera la decisión de Chapa. Hasta que cada uno se rehaga, la opinión dice `sbc_sin_leer`.
+  - **La app abierta desde las 11:36 corre el código de antes** hasta reabrirla con `abrir_app.bat`.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 - **WIP 422 — Tarea 504 (OPINION-CONSENSO-ANTES-Y-DESPUES) CERRADA 2026-12-11 — la opinión recibe el consenso de Yahoo de antes del último balance y el de hoy, y compara un período sólo si está claro de cuál se trata** (`tests/test_opinion_consenso_t504.py`) (`a1a97b9`) (origen: los faltantes de la opinión de CRM del 2026-12-11, pedido de Chapa). Al abrir, el CI de `00460e5` (la 498) VERDE; el de `e58c073` (su hash) todavía corría, y terminó VERDE. El de `a1a97b9`, **VERDE**.
   - **La medición** (alcance 1) quedó en la tarea mientras se cerraba la 498. En 55 de 178 balances, el EPS y las ventas cambian de trimestre en días distintos. ORCL fue y volvió en junio. El `endDate` de Yahoo tampoco ancla: en CRM, el `0q` y el `+1q` tienen el mismo cierre. **Se descartó guardar el `endDate`**: también es de Yahoo y también falla, y la regla de abajo no lo necesita.
   - **El criterio, sin cambiar el esquema.** Después del balance, el trimestre en curso ya no es el reportado.
