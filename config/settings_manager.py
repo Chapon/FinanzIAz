@@ -298,6 +298,14 @@ SCHEMA: dict[str, SettingSpec] = {
     # ventana de arriba es de la T121, otro marco:** con la config del vivo el escalado da
     # −4,02 pp en `2018Q4`, +4,28 pp en `covid_2020` y −1,38 pp en `bear_2022` contra la
     # estrategia sin escalar. Ver `docs/regimen_caja_t465_2026-11-25.md`.
+    #
+    # **Y eso es con el orden alfabético de los candidatos (tarea 473):** con el del vivo,
+    # la 465 sigue en *depende del tramo*, pero al revés —el escalado gana en 2021-08 →
+    # 2026-07 y pierde en 2017 → 2021—. **Y con la caja cobrando** la tasa de las letras
+    # (`^IRX`) en los dos lados, la cota de arriba de una cuenta real: en el orden
+    # alfabético, la ventaja de Sharpe de la caja en 2021-08 → 2026-07 sale del ruido (tarea
+    # 487); con el orden del vivo, ninguno de los dos tramos sale (tarea 488). El texto
+    # completo, en `docs/SETTINGS_REFERENCE.md` (tarea 501).
     # VOLPEN (tarea 42) — la penalidad de volatilidad que entra en la SELECCIÓN.
     #
     # `calculate_buy_probability` le resta al score `risk_score × coef`. El argumento

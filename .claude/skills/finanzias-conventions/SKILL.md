@@ -88,6 +88,6 @@ Esquema único vía **alembic** (no `_migrate()` manual). `init_db` corre `_alem
 
 ## Backlog y roadmap
 
-**Tareas operativas (qué sigue):** `docs/BACKLOG.md` — leerlo al empezar; mover lo cerrado a *Hecho reciente* con el hash del commit (el registro se escribe antes del done; el hash, con el CI en verde, en un commit aparte — ver *Regla de oro*; con el CI en *no se sabe*, igual, rotulado *«CI sin verificar»*, tarea 431); *En curso* máximo 1.
+**Tareas operativas (qué sigue):** `docs/BACKLOG.md` — leerlo al empezar, y correr `python scripts/check_ci.py --ultimo`: si el último run de `main` está rojo, eso va primero (regla 7 de `CLAUDE.md`; el paso faltaba acá, tarea 501); mover lo cerrado a *Hecho reciente* con el hash del commit (el registro se escribe antes del done; el hash, con el CI en verde, en un commit aparte — ver *Regla de oro*; con el CI en *no se sabe*, igual, rotulado *«CI sin verificar»*, tarea 431); *En curso* máximo 1.
 
 **Estratégico (el por qué):** `docs/roadmap_v3_2026-06-09.md`. Auditorías: `docs/ops_logic_audit_2026-06-17.md`, `docs/trade_decision_audit_2026-06-09.md`.

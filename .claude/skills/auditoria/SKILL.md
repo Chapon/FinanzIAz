@@ -145,6 +145,14 @@ cierre de una tarea, el done, el arranque de una sesión, el refresh del cohorte
 paso se compara **lugar contra lugar**. Lo encontró la tarea que fue a editar los dos, no la
 auditoría: (c-metodo).
 
+**Y la lista de lugares sale de un `grep` del disparador, no de memoria (tanda 2026-12-10, [A-3]).**
+La tanda del 16/11 declaró que comparaba el arranque de sesión lugar contra lugar, y la skill
+`finanzias-conventions`, que lo describía sin `check_ci.py --ultimo`, quedó afuera: se compararon
+los lugares que uno recuerda. Antes de comparar un proceso, se buscan sus disparadores (*«al
+empezar»*, *«al cerrar»*, *«reabr»*) en `CLAUDE.md`, `.claude/` y el header del backlog, y la
+lista sale de ahí. La tarea que lo arregló (la 501) lo usó y encontró otro lugar con el mismo
+hueco: el contrato del header del backlog.
+
 **Y los contratos de proceso se contrastan contra la práctica MEDIDA (tanda 2026-10-07, [A-1]).**
 El backlog, `CLAUDE.md` y `/ship` decían *«En curso máx 1; al cerrar, a Hecho reciente»*, y *En
 curso* tenía 213 ítems. Ninguna corrida lo vio porque `claims` contrasta afirmaciones contra el
@@ -425,6 +433,13 @@ con un cierre de US$ 63,81), y los dividendos cobrados se contaban desde ahí. U
 transacción fuera del rango del día de su fecha delata que la fecha no es la de la operación. Lo
 encontró la tanda del 2026-10-05; las cuatro corridas anteriores de `cuentas` habían cuadrado esas
 mismas filas.
+
+**Y una cifra por día se recalcula con el día de la rueda; una serie de referencia, con su empalme
+(tanda 2026-12-10, §6).** Las cifras diarias de la app usan el día de **Nueva York**:
+`equity_diaria_marcada`, el interés de la caja, las bandas de la 475. Recalcularlas con el día local
+o con el UTC inventa diferencias, como cruzar la hora local del log con la UTC de la DB, pero un
+nivel más abajo. Y una serie de referencia se lee con `load_benchmark_series`, que la empalma, no
+del frame suelto, que puede terminar meses antes a propósito.
 
 **Queda afuera:** si las decisiones fueron **buenas**. Eso es trading y va por backtest con
 kill-criteria (regla 2), no por auditoría.

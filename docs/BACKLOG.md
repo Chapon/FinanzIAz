@@ -2,7 +2,7 @@
 
 Lista **operativa** de tareas (el qué sigue). El por qué estratégico vive en `docs/roadmap_v3_2026-06-09.md`; la causa raíz de cada hallazgo está trazada a `archivo:función` en `docs/ops_logic_deep_audit_2026-06-17.md` (auditoría profunda) y `docs/ops_logic_audit_2026-06-17.md` (data-driven). El análisis de la efectividad del modelo 2026-06-30 (origen de las historias **E1–E5** y la actualización de las tareas 2 y 3) está en `docs/effectiveness_deep_analysis_2026-06-30.md`. Las historias **V1–V2 y R1–R2** salen del análisis profundo de faltantes 2026-07-06 (`docs/deep_gap_analysis_2026-07-06.md`, hallazgos A1–A7 — citados acá como **«gap A_n»** para no chocar con los refs A1–A5 del análisis de efectividad) + el benchmark de plataformas (`docs/benchmark_plataformas_2026-07-06.md`, gaps G1–G13). Las técnicas de predicción (CPCV/DSR en E4, meta-labeling en la tarea 9, PEAD en la tarea 11) salen de la investigación `docs/research_prediccion_2026-07-06.md`. El detector de anomalía precio/volumen y el harvest intradía salen del caso TSLA 2026-07-06 (noticia 9.5h tarde al pipeline; el precio se movió a la apertura). Las tareas **OPS1, ARQ1, ARQ3, FORM4 y ENT1** + las ampliaciones de scale-out (chandelier) y del rediseño predictivo (serving/conformal) salen del research #2 (`docs/research_mejoras_2026-07-07.md`) y de la revisión de arquitectura (`docs/architecture_review_2026-07-07.md`), ambos 2026-07-07. Las tareas **26-31** y la actualización de la **21** salen del análisis profundo del estado 2026-08-12 (`docs/deep_analysis_2026-08-12.md`): medición del criterio de selección vivo sobre el universo real de la cuenta 2 (141.794 eventos PIT), auditoría de las salidas reales de la cuenta 2 y de los mismatches de config entre los harness y la cuenta viva. Reglas de trabajo: ver `CLAUDE.md` y la skill `finanzias-conventions`.
 
-**Contrato para Claude Code:** al empezar una sesión, leé este archivo. Al poner una tarea en marcha, su registro va a *En curso* (máx 1 — lo verifica el guard de la 66 desde la tarea 338). Al cerrarla, el cierre se escribe en ese registro **antes** de los cuatro comandos (tarea 339); con commit + push + CI del commit en verde, el commit aparte del hash lo mueve a *Hecho reciente* (tarea 338: hasta el 2026-10-09 los cierres se apilaban en *En curso*). Y si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse. Toda tarea que toque decisiones de trading se valida por harness con **kill-criteria pre-registrado** (skill `backtest-replay-harness` / agente `backtest-runner`); si no supera el umbral, se documenta y NO se shipea.
+**Contrato para Claude Code:** al empezar una sesión, leé este archivo y corré `python scripts/check_ci.py --ultimo`: si el último run de `main` está rojo, eso va primero (regla 7 de `CLAUDE.md`; faltaba acá, tarea 501). Al poner una tarea en marcha, su registro va a *En curso* (máx 1 — lo verifica el guard de la 66 desde la tarea 338). Al cerrarla, el cierre se escribe en ese registro **antes** de los cuatro comandos (tarea 339); con commit + push + CI del commit en verde, el commit aparte del hash lo mueve a *Hecho reciente* (tarea 338: hasta el 2026-10-09 los cierres se apilaban en *En curso*). Y si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse. Toda tarea que toque decisiones de trading se valida por harness con **kill-criteria pre-registrado** (skill `backtest-replay-harness` / agente `backtest-runner`); si no supera el umbral, se documenta y NO se shipea.
 
 **Secciones obligatorias de este archivo (tarea 66):** `En curso` · `Acciones manuales pendientes` · `Próximo` · `Bugs / robustez de datos` · `Track paralelo` · `Calidad de datos` · `Bloqueado` · `Backlog / ideas` · `Acciones manuales resueltas` · `Hecho reciente`.
 
@@ -20,7 +20,39 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 427 — Tarea 501 (TANDA-491-TEXTOS-METODO-Y-DIFERIDO) CERRADA 2026-12-17 — los dos textos corregidos, la deuda de método en la skill de auditoría, y lo diferido mirado: cinco guards ciegos y la muestra de tres tickers de la cartera real; deja la 510 a la 513** (origen: `docs/auditoria_tanda_2026-12-10.md` [A-1], [A-3], §6 y §7). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-17. Al bajarla, el CI de `9386ad4` (la 500) VERDE; el de `19f227d` (su hash) todavía corría.
+  - **[A-1]** El comentario de `paper_regime_scale_factor` (`config/settings_manager.py`) suma las dos salvedades que tenía `docs/SETTINGS_REFERENCE.md:48`: con el orden del vivo la 465 da al revés (473), y con la caja cobrando ninguno de los dos tramos sale del ruido en ese orden (487, 488).
+  - **[A-3]** `.claude/skills/finanzias-conventions/SKILL.md` pide `python scripts/check_ci.py --ultimo` al empezar.
+    - **Y el grep de (a) encontró un tercer lugar con el mismo hueco:** el *Contrato para Claude Code* del header de este archivo decía *«al empezar una sesión, leé este archivo»*, sin el `--ultimo`. Se corrigió en este mismo commit.
+    - El grep fue de *«al empezar»*, *«al abrir»* y *«sesión»* en `CLAUDE.md`, `.claude/` y el header. Fuera de esos dos, describe el arranque la sección *Backlog* de `CLAUDE.md`, que ya lo pedía; la skill `hallazgo-a-backlog` sólo remite a `CLAUDE.md`, y `/backlog` muestra el archivo sin describir el arranque.
+  - **§6 (a) a (c)** en `.claude/skills/auditoria/SKILL.md`: la lista de lugares sale de un `grep` del disparador (categoría A); una cifra por día se recalcula con el día de Nueva York, y una serie de referencia con `load_benchmark_series` (categoría G). Pasan `test_skills_sin_conteos_t135` y el de la 437.
+  - **§7 (2), los guards de la 431, 432, 433, 435 y 490, mutados en el sentido del falso positivo: los cinco dan VERDE.** Es decir, ninguno ve el defecto en la forma probada. El código de hoy está bien; los guards no lo sostendrían. ⇒ **tarea 510**.
+    - **431:** `CLAUDE.md` con *«esto ya NO rige:»* delante de la frase entera pasa, porque el test busca la frase con `in`.
+    - **432:** `# _relanzar_con_el_venv()` comentado pasa: el test compara posiciones en el texto.
+    - **433:** lo mismo con `# loguear_arranque(log, al_arrancar())`.
+    - **435/399:** un `--ignore-vuln CVE-…` sin aceptación escrita, en la línea de continuación del `pip-audit`, no se ve: `ignorados_en` lee sólo las líneas que dicen `pip-audit`.
+    - **490:** `termina_a_mitad_de_linea` cambiado para tratar un `\r` final como fin de línea pasa: al test le falta el caso `b"a\r"`.
+    - Cada mutación sobre el archivo, con assert de que el patrón aparece una sola vez, y restaurada con verificación byte a byte.
+  - **§7 (1), la muestra de tres tickers de la cartera real: MSFT, MARA y EMBJ.** Son los de «Mis Acciones» con opinión guardada, sin NVDA, que ya miró la tanda.
+    - **Cómo.** Los datos de la opinión se armaron como en la pestaña (`ui/analysis_tab._datos_para_claude`), con el código del árbol, contra una copia de la base y sin llamar a Claude. No se le pidió nada a la SEC: `fundamentos_pit.construir` quedó anulado. Cada bloque se comparó con Yahoo, leído aparte y sin el cache de la app, el 2026-12-11 a las ~15:54 ET, con el mercado abierto.
+    - **Volumen: bien en los tres.**
+      - La barra del día coincide. Es intradiaria, y el bloque lo dice.
+      - El promedio de 20 ruedas coincide con el de Yahoo, la misma cifra, en MSFT y en MARA.
+      - En EMBJ la app da 4,47 M y Yahoo crudo 3,66 M. Yahoo sirve sin ajustar las barras de antes del split 4:1 (la 493), y el 16/11 con el cierre en NaN y volumen 0. La app multiplica por 4 las barras de antes del split y descarta la vacía, así que su cifra es la correcta.
+    - **Deuda, activos, patrimonio y flujo operativo: iguales al millón** contra el balance anual de Yahoo, en los dos últimos años de MSFT y de MARA (16 valores). Las acciones de hoy de los múltiplos son las `impliedSharesOutstanding` de Yahoo, y coinciden.
+    - **Caja, capex y SBC llegan en null en MSFT y en MARA**, porque sus almacenes (del 2026-10-21 y del 2026-11-20) son anteriores a la 441 y a la 505. De la SBC la opinión dice por qué (`sbc_sin_leer`); de la caja y el capex, no.
+      - En la app, el almacén de MSFT se rehace al analizar el ticker, porque tiene más de 30 días. El de MARA, recién desde el 2026-12-20. ⇒ **tarea 512**.
+    - **EMBJ es una emisora extranjera (presenta 20-F).** La opinión va sin fundamentales, sin valuación y sin múltiplos, y no dice por qué.
+      - Además, el bloque de insiders dice que Yahoo no informa operaciones, cuando una emisora extranjera no presenta el Form 4. ⇒ **tarea 512**.
+    - **Noticias: 37.** En las 37, el título, el resumen y la hora salen de lo guardado. Tres se contrastaron contra su página y dan la misma fecha; en la de Strategy, la única que muestra la hora, también coincide: 13:03 ET. Pero:
+      - **Los 8-K llegan con el día anterior.** Su `published_at` es la `filingDate`, una fecha sin hora, a las 00:00 UTC (los 3.140 de la base), y en ET eso es las 19:00 del día anterior.
+        - El de MARA del lunes 30/11 dice *«2026-11-29 19:00 ET»*.
+        - La pestaña Noticias lo muestra a las 21:00 del día anterior. ⇒ **tarea 511**.
+      - **La clasificación de qwen no se sostiene con el texto.**
+        - Cuatro de las 15 de MARA son de Strategy (MSTR), con relevancia de 0,8 a 1,0.
+        - Al menos 10 de los 37 tipos contradicen la taxonomía. Por ejemplo, *«Is MARA Holdings Losing Its Appeal?»* va como `legal_regulatory`. ⇒ **tarea 513**.
+      - **Yahoo no contestó su lista de noticias en las dos corridas** (`YFDataException`, *«Yahoo! Finance is currently down»*). Por eso la comparación se hizo contra lo guardado y contra tres páginas.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -804,6 +836,8 @@ Nada en marcha.
 > **Repriorizado 2026-12-11t** al cerrar la **500** (filelock, el audit con las de desarrollo y el guard de los imports declarados), con una tarea nueva: la **519** (ocho scripts no atienden `--help` y hacen su trabajo igual), de severidad media pero sin daño hasta hoy, antes de la 355. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36). El orden queda **500 → 494 → 327 → 501 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-11u** con el hash de la **500** (filelock, el audit y los imports declarados), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **501**. El orden queda **494 → 327 → 501 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-17** al cerrar la **501** (los textos, el método y lo diferido de la tanda), que deja cuatro tareas: la **510** (cinco guards que no ven el defecto que existen para ver), la **511** (los 8-K fechados el día anterior), la **512** (datos en null sin su motivo) y la **513** (la clasificación de qwen). La **511** y la **512** van primero: le dicen a Claude algo falso o incompleto, y son baratas. Después la **510**: es arreglar tests, y el código de hoy está bien. La **513** va última de las cuatro, porque pide rotular 100 noticias a mano antes de tocar nada. La **494** y la **327** siguen esperando la app cerrada (se reabrió el 2026-12-17 a las 17:20). El orden queda **501 → 494 → 327 → 511 → 512 → 510 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2370,6 +2404,74 @@ Nada en marcha.
   2. Un guard que lo exija por el AST para los que se agreguen.
   3. Los que son de una sola vez y ya corrieron (`apply_*` con fecha) pueden ir a un archivo de históricos en vez de arreglarse.
 - **Kill-criteria.** Correr cada uno con `--help`, desde fuera del repo y con `HOME` apuntando a un directorio vacío, sale con 0 y sin escribir ningún archivo; el guard da rojo con un script nuevo sin `--help`. Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna.
+
+### 513. OPINION-TIPO-Y-RELEVANCIA-DE-QWEN — En la muestra de la 501, qwen da relevancia alta a noticias de otra empresa (4 de 15 en MARA son de Strategy) y al menos 10 de 37 tipos contradicen la taxonomía; el prompt no dice que el tipo sale del mismo modelo  ·  origen: la 501, §7 (1) (2026-12-11) · severidad **BAJA** (qué noticias llegan a la opinión y cómo se leen; display-only)
+
+- **Qué pasa.** Se revisaron las 37 noticias de MSFT, MARA y EMBJ del 2026-12-11 contra su título, y tres contra su página.
+  - **Relevancia alta para otra empresa.** Cuatro de las 15 de MARA son de Strategy (MSTR) y tienen relevancia de 0,8 a 1,0.
+    - Una es un precio objetivo de 24/7 Wall St para MSTR, donde MARA aparece sólo como comparación. Llega a la opinión de MARA como `analyst_rating`, con tono +2.
+  - **Relevancia baja para la propia empresa.** MSFT tenía 230 de 392 noticias descartadas por relevancia ≤ 0,2, y 28 de ellas nombran a Microsoft o a MSFT en el título. La mayoría son de otras empresas (Snowflake, IREN, Oracle), pero alguna es de Microsoft: *«Microsoft vs. Oracle: Which Technology Stock Is a Better Buy for 2027?»* tiene 0,1.
+  - **Tipos que contradicen la definición de `data/catalyst_taxonomy.py`: al menos 10 de 37.** Las notas de «valor justo», que son dudosas, no se contaron.
+    - Dos están verificadas contra la página, y las dos van como `legal_regulatory`: *«Is MARA Holdings Losing Its Appeal?»*, que es una baja de la acción (leyó *appeal* como apelación), y *«Microsoft faces a critical December 9 deadline»*, que es el plazo del retiro voluntario.
+    - La venta de Bill Ackman va como `insider_activity`, y Ackman no es directivo.
+    - Varias columnas de opinión van como `analyst_rating`.
+    - Un corte de Outlook va como `legal_regulatory`.
+  - **El prompt cubre sólo una parte.** Dice que el tono y la relevancia vienen del modelo local; del `tipo` no dice nada. Y `elegir_noticias` usa la relevancia para descartar y elegir, y el tipo para variar los temas de cada día (la 503).
+- **Alcance.**
+  - (1) Que el prompt diga que el tipo sale del mismo clasificador.
+  - (2) Medir la tasa de tipo errado y de relevancia errada, en las dos direcciones, con una muestra rotulada a mano de al menos 100 noticias de opiniones (estas 37 incluidas).
+  - (3) Con eso, decidir entre ajustar el prompt de qwen, midiendo antes y después sobre la misma muestra, o dejarlo como está y decirlo.
+  - El `event_type` alimenta también las tablas de reacción a catalizadores: un cambio del clasificador va con la regla 2.
+- **Kill-criteria.** (1) con su test. (2) Las tasas con su intervalo de confianza, en un doc. (3) Un cambio del clasificador, sólo con una mejora medida sobre la muestra rotulada. Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna. La 416 compara un modelo más chico con el actual y mide cuánto coinciden, no cuánto aciertan; la muestra rotulada le sirve también a ella.
+
+### 512. OPINION-FALTANTES-SIN-MOTIVO — La opinión manda en null o vacío datos cuyo motivo la app conoce: la caja y el capex de un almacén anterior a la 441 (MARA), los bloques de EDGAR de una emisora extranjera (EMBJ), y los insiders de una emisora que no presenta Form 4  ·  origen: la 501, §7 (1) (2026-12-11) · severidad **BAJA** (Claude anota como faltante, o lee como un hecho, algo que no lo es; display-only)
+
+- **Qué pasa.**
+  - **(a) Caja, capex y ganancia operativa en null, sin decir por qué.** El almacén de MARA es del 2026-11-20, anterior a la 441: no tiene esos tres conceptos, y en la opinión van en null, igual que el flujo libre.
+    - Claude los anota como faltantes; la 444 lo vio con TTWO.
+    - La 505 lo resolvió sólo para la SBC (`sbc_sin_leer`).
+    - La app rehace un almacén al analizar el ticker cuando tiene más de 30 días: el de MARA, desde el 2026-12-20. Hasta entonces falta, y lo mismo va a pasar con cada concepto que se sume.
+  - **(b) Una emisora extranjera va sin nada de EDGAR.** EMBJ presenta 20-F, y su almacén dice `extranjera: true`, con 203 registros. `fundamentales_anuales` devuelve `[]`, y la opinión va sin fundamentales, sin valuación y sin múltiplos, sin decir por qué.
+  - **(c) Los insiders de una emisora extranjera.** El bloque de EMBJ dice *«Yahoo no informa ninguna en esos días»*. Pero una emisora privada extranjera no presenta el Form 4 (la sección 16 no se le aplica), así que no hay nada que informar por construcción. Claude puede leerlo como que los directivos no vendieron.
+- **Alcance.**
+  - (1) Llevar `sbc_sin_leer` a todo concepto que el almacén no leyó (`Fundamentos.leyo`). Hay que distinguir un almacén que no leyó el concepto de uno que lo leyó y no encontró nada. Un almacén anterior a la 505 no tiene `conceptos`; en ése, se compara su `generado` con la fecha en que entró el concepto.
+  - (2) Con `extranjera`, una nota en lugar de los bloques de EDGAR.
+  - (3) Con `extranjera`, que la nota de insiders diga que la emisora no presenta Form 4.
+- **Kill-criteria.** Un test por caso, en rojo antes del arreglo. Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna. No le pide nada a la SEC.
+
+### 511. OPINION-8K-FECHA-SIN-HORA — Los 8-K se guardan con la fecha de presentación sin hora (00:00 UTC), y la opinión los fecha el día anterior a las 19:00 ET; la pestaña Noticias, a las 21:00  ·  origen: la 501, §7 (1) (2026-12-11) · severidad **BAJA** (display-only; Claude puede ordenar mal un 8-K contra el movimiento del día)
+
+- **Qué pasa.**
+  - `_sec_8k` (`data/news_sources.py:840-868`) guarda como `published_at` la `filingDate`, que es una fecha sin hora: queda a las 00:00 UTC. Los 3.140 8-K de la base (copia del 2026-12-11) están a las 00:00:00.
+  - `hora_et` (la 417) los convierte, y las 00:00 UTC son las 19:00 ET del día anterior (las 20:00 con el horario de verano).
+  - **El ejemplo de MARA.** Su 8-K de la compra de Long Ridge se presentó el lunes 2026-11-30 (accession 0000950142-26-003169). A Claude le llega como *«2026-11-29 19:00 ET»*, un domingo, y `elegir_noticias` lo pone en ese día.
+  - **El riesgo.** Con un 8-K de un día hábil, Claude lo lee como presentado después del cierre del día anterior: el orden contra la suba o la baja del día queda al revés.
+  - **La pestaña Noticias** (`ui/news_tab.py:383`, `fmt_local`) lo muestra a las 21:00 del día anterior.
+  - `catalyst_reaction.forward_return` usa la fecha, no la hora: no lo afecta.
+- **Alcance.**
+  - (1) Que una fila con fecha y sin hora (la de los 8-K) vaya con su fecha y sin hora inventada, en la opinión y en la pestaña, y que `elegir_noticias` la ponga en su día.
+  - (2) Ver si `acceptanceDateTime` da la hora: viene en el mismo JSON de EDGAR que `filingDate`, así que no suma pedidos. Compararla con la SEC espera el permiso de Chapa (la 447), así que se prueba con un payload.
+  - (3) Revisar los demás lectores de `published_at` (`news_digest`, los scripts de medición) por si alguno usa la hora.
+- **Kill-criteria.** Un test con un 8-K del lunes D: antes del arreglo da D−1 a las 19:00 ET (en rojo); después, D sin hora, en la opinión y en la pestaña, y `elegir_noticias` lo pone en D. Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna.
+
+### 510. GUARDS-CIEGOS-T501 — Cinco guards dejan pasar el defecto que existen para ver: la frase negada (431), la llamada comentada (432 y 433), el `--ignore-vuln` en otra línea (399/435) y el `\r` final (490)  ·  origen: la 501, §7 (2) (2026-12-11) · severidad **BAJA** (el código de hoy está bien; los guards no lo sostendrían)
+
+- **Qué pasa.** Mutados en el sentido del falso positivo, sobre los archivos y restaurados byte a byte, los cinco dan verde:
+  - **431.** `tests/test_cierre_sin_verificar_t431.py:49` busca la frase con `in`. Un `CLAUDE.md` que dice *«esto ya NO rige:»* y sigue con la frase entera pasa. Es la forma de la memoria del cross-check por substring.
+  - **432.** `tests/test_relanzar_venv_t432.py:93-94` compara posiciones en el texto. Con `# _relanzar_con_el_venv()` comentado, `main` no se relanza con el `.venv` y el test pasa.
+  - **433.** `tests/test_codigo_wip_t433.py:121-123`, lo mismo con `# loguear_arranque(log, al_arrancar())`: la app dejaría de loguear el commit y el WIP con que arranca.
+  - **399/435.** `ignorados_en` (`tests/test_audit_ignora_solo_lo_aceptado_t399.py:32-34`) lee sólo las líneas que dicen `pip-audit`. Un `--ignore-vuln CVE-…` sin aceptación escrita, en una línea de continuación (`\`), no se ve.
+  - **490.** El caso `b"a\r"` no está en `tests/test_vigia_volcado_en_linea_t490.py:116`. Un `termina_a_mitad_de_linea` que trate un `\r` final como fin de línea pasa, y un archivo cortado entre el `\r` y el `\n` dejaría el encabezado del volcado pegado.
+- **Alcance.**
+  - (432, 433) Buscar la llamada con el AST: una sentencia de `main`, no un comentario ni un string, en el orden que pide cada uno.
+  - (399/435) Unir las líneas de continuación antes de buscar los `--ignore-vuln`.
+  - (490) Sumar `(b"a\r", True)` a los casos.
+  - (431) Que una negación delante de la frase no pase. Un texto siempre se puede negar de otra forma; alcanza con que la forma de arriba quede en rojo y el test diga en su docstring lo que no ve.
+- **Kill-criteria.** Las cinco mutaciones de la 501 (están en su registro) en rojo; sin ellas, los tests en verde. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna.
 
 ### 509. ~~OPINION-ESCRIBE-DURANTE-EL-HARVEST — Durante el harvest de la app, cada escritura de la opinión espera hasta 30 s por el lock: guardar lo bajado y cada clasificación de qwen~~ · **CERRADA 2026-12-11 — un índice sobre `news_events.url`: la fase 2 del harvest pasa de 338 s a 5 s, y la opinión escribe en el medio** (`tests/test_dedup_url_indice_t509.py`) (`848f785`) · **movida a *Hecho reciente* con el detalle**  ·  origen: la 498 (2026-12-11) · severidad **BAJA** (cuánto tarda la opinión; display-only)
