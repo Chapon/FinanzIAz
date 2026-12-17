@@ -20,7 +20,25 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 428 — Tarea 511 (OPINION-8K-FECHA-SIN-HORA) CERRADA 2026-12-17 — un 8-K va con su fecha y «sin hora», en la opinión y en la pestaña Noticias; deja la 514 y la 515** (`tests/test_opinion_8k_sin_hora_t511.py`) (origen: la 501, §7 (1)). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-17. Al bajarla, el CI de `7f575fe` (la 501) VERDE; el de `a5056bc` (su hash) todavía corría.
+  - **(1) `fecha_sin_hora`** (`analysis/news_digest.py`): la fecha de una fila de `sec_8k` que está a las 00:00:00 en punto. Sólo esa fuente: de las demás, una noticia a las 00:00 UTC puede ser una hora real (hay 80 en la base).
+    - **En la opinión:**
+      - `publicada` dice *«2026-11-30, sin hora»*.
+      - `elegir_noticias` la pone en su día y la ordena al comienzo de ese día en ET.
+      - La cobertura la cuenta en su día.
+      - El prompt lo explica, con la regla de las 17:30: un 8-K presentado después de esa hora lleva la fecha del día hábil siguiente (Regulation S-T, regla 13(a)(4)).
+      - `VERSION_DATOS` 27.
+    - **En la pestaña Noticias:** *«11-30 sin hora»*.
+  - **(2) `acceptanceDateTime` no se usa.** Viene en el mismo JSON de EDGAR que `filingDate`, pero la SEC la rotula con `Z` y su zona hay que verificarla contra la fuente antes de usarla. Eso espera el permiso de Chapa. ⇒ **tarea 515**, fuera de la cola.
+  - **(3) Los demás lectores de `published_at`.**
+    - `catalyst_reaction.forward_return` usa la fecha, no la hora.
+    - `rank_news` usa la hora sólo para desempatar después del tono.
+    - **Hallazgo:** el briefing de la pestaña fecha cada titular con la fecha UTC. Para un 8-K da bien, pero una noticia de las 21 h ET sale con el día siguiente. Y `scripts/news_feed.py` imprime la hora en UTC sin decirlo. ⇒ **tarea 514**.
+  - **Kill-criteria, cumplidos.** El test usa el 8-K del lunes 30/11.
+    - Antes del arreglo daba *«2026-11-29 19:00 ET»*, lo contaba en el domingo al elegir y en la cobertura, y la pestaña mostraba *«11-29 21:00»*. Ahora va el 30, sin hora.
+    - **Nueve mutaciones en rojo**, una por punto: la publicada, el día y el orden al elegir, los días y los extremos de la cobertura, la fuente y los microsegundos de `fecha_sin_hora`, la pestaña y la regla de las 17:30. Cada una se restauró con verificación byte a byte.
+  - **La app, abierta desde las 17:20 del 2026-12-17, tiene cargado lo de antes.**
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -808,6 +826,8 @@ Nada en marcha.
 > **Repriorizado 2026-12-17** al cerrar la **501** (los textos, el método y lo diferido de la tanda), que deja cuatro tareas: la **510** (cinco guards que no ven el defecto que existen para ver), la **511** (los 8-K fechados el día anterior), la **512** (datos en null sin su motivo) y la **513** (la clasificación de qwen). La **511** y la **512** van primero: le dicen a Claude algo falso o incompleto, y son baratas. Después la **510**: es arreglar tests, y el código de hoy está bien. La **513** va última de las cuatro, porque pide rotular 100 noticias a mano antes de tocar nada. La **494** y la **327** siguen esperando la app cerrada (se reabrió el 2026-12-17 a las 17:20). El orden queda **501 → 494 → 327 → 511 → 512 → 510 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-17b** con el hash de la **501** (los textos, el método y lo diferido de la tanda), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (se reabrió el 2026-12-17 a las 17:20), así que la próxima trabajable es la **511**. El orden queda **494 → 327 → 511 → 512 → 510 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-17c** al cerrar la **511** (los 8-K con su fecha y sin hora), con dos tareas nuevas: la **514** (las fechas en UTC del briefing y de `news_feed`), que va detrás de la 510 porque es del mismo tipo que la 511 y barata, y la **515** (la hora de aceptación de los 8-K), fuera de la cola. La **494** y la **327** siguen esperando la app cerrada (se reabrió el 2026-12-17 a las 17:20). El orden queda **511 → 494 → 327 → 512 → 510 → 514 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio; la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2375,6 +2395,28 @@ Nada en marcha.
   3. Los que son de una sola vez y ya corrieron (`apply_*` con fecha) pueden ir a un archivo de históricos en vez de arreglarse.
 - **Kill-criteria.** Correr cada uno con `--help`, desde fuera del repo y con `HOME` apuntando a un directorio vacío, sale con 0 y sin escribir ningún archivo; el guard da rojo con un script nuevo sin `--help`. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna.
+
+### 515. 8K-HORA-DE-ACEPTACION — Los 8-K van sin hora porque se guarda la `filingDate`; la `acceptanceDateTime` del mismo JSON de EDGAR la daría, pero su zona no está verificada  ·  origen: la 511 (2026-12-11) · severidad **BAJA** (display-only)
+
+- **Qué pasa.** Desde la 511, un 8-K llega a la opinión y a la pestaña con su fecha y *«sin hora»*. `acceptanceDateTime`, que viene en el mismo JSON de EDGAR que `filingDate` (`data/news_sources.py`, `_sec_8k`), daría la hora sin sumar pedidos.
+  - La SEC la rotula con `Z`. Hay que verificar su zona contra la fuente antes de usarla.
+  - Con la hora, Claude sabría si un 8-K se conoció antes o después de la rueda. Hoy el prompt le dice que no lo suponga.
+- **Alcance.**
+  - (1) Comparar la `acceptanceDateTime` de uno o dos 8-K con la hora de aceptación que muestra la página del filing en la SEC.
+  - (2) Si cierra, guardarla en `published_at` para los 8-K nuevos. Los viejos siguen sin hora (`fecha_sin_hora` sigue valiendo para ellos).
+- **Kill-criteria.** (1) con su resultado escrito. (2) con un test sobre un payload. Los cuatro comandos y el CI en verde.
+- **Dependencias:** el permiso de Chapa para pedirle a la SEC con su `User-Agent` (el 2026-12-04 no lo dio, *«No, que espere»*).
+
+### 514. FECHAS-EN-UTC-EN-EL-BRIEFING-Y-EN-NEWS-FEED — El briefing de la pestaña Noticias fecha cada titular con la fecha UTC (una noticia de las 21 h ET va con el día siguiente), y `scripts/news_feed.py` imprime la hora UTC sin decirlo  ·  origen: la 511 (2026-12-11) · severidad **BAJA** (display-only)
+
+- **Qué pasa.**
+  - `briefing_prompt` (`analysis/news_digest.py`) pone `published_at.strftime("%Y-%m-%d")`, la fecha UTC. Es el defecto que la 417 arregló en la opinión. El resumen del día que escribe qwen puede tomar como de hoy una noticia de anoche, o al revés.
+  - `scripts/news_feed.py` (`_fmt_row`) imprime `%Y-%m-%d %H:%M` de `published_at`, en UTC y sin decirlo. Un 8-K sale a las «00:00».
+- **Alcance.**
+  - (1) El briefing, con la fecha en ET o en la hora local, como la pestaña. El 8-K, con su fecha (`fecha_sin_hora`, la 511).
+  - (2) `news_feed`: que diga la zona, o pasar a ET.
+- **Kill-criteria.** Un test con una noticia de las 21 h ET: antes del arreglo, el día siguiente; después, su día. Los cuatro comandos y el CI en verde.
+- **Dependencias:** la 511.
 
 ### 513. OPINION-TIPO-Y-RELEVANCIA-DE-QWEN — En la muestra de la 501, qwen da relevancia alta a noticias de otra empresa (4 de 15 en MARA son de Strategy) y al menos 10 de 37 tipos contradicen la taxonomía; el prompt no dice que el tipo sale del mismo modelo  ·  origen: la 501, §7 (1) (2026-12-11) · severidad **BAJA** (qué noticias llegan a la opinión y cómo se leen; display-only)
 

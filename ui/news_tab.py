@@ -50,6 +50,7 @@ from analysis.news_digest import (
     classify_missing,
     default_window,
     fallback_briefing,
+    fecha_sin_hora,
     fetch_news_window,
     make_ollama_briefer,
     rank_news,
@@ -379,8 +380,10 @@ class NewsTab(QWidget):
         self.table.setRowCount(len(items))
 
         for r_idx, it in enumerate(items):
-            # published_at es UTC naive, como todo lo que persiste la app (tarea 257)
-            when = fmt_local(it.published_at, "%m-%d %H:%M")
+            # published_at es UTC naive, como todo lo que persiste la app (tarea 257). Un 8-K trae sólo
+            # la fecha: sus 00:00 UTC eran las 21:00 del día anterior en Buenos Aires (tarea 511).
+            sin_hora = fecha_sin_hora(it)
+            when = f"{sin_hora:%m-%d} sin hora" if sin_hora else fmt_local(it.published_at, "%m-%d %H:%M")
             conf = f"{it.classifier_confidence:.2f}" if it.classifier_confidence is not None else "—"
             cells = [
                 (when, None),

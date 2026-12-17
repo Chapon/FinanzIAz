@@ -30,7 +30,7 @@ import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from config.logging_config import get_logger
 
@@ -115,6 +115,26 @@ class DigestItem:
     @property
     def sentiment_label(self) -> str:
         return SENTIMENT_LABELS_ES.get(self.sentiment or "neutral", "Neutral")
+
+
+# Tarea 511: los 8-K se guardan con su fecha de presentación (``filingDate``), que no trae hora: quedan a
+# las 00:00 UTC, que en el Este son las 19:00 (o las 20:00) del día ANTERIOR. El de MARA del lunes
+# 2026-11-30 le llegaba a Claude como «2026-11-29 19:00 ET», un domingo.
+FUENTES_SIN_HORA = frozenset({"sec_8k"})
+
+
+def fecha_sin_hora(fila) -> date | None:
+    """La fecha de una fila que no trae hora (un 8-K: su ``filingDate``), o ``None`` si la trae. **Pura**.
+
+    Sólo las de ``FUENTES_SIN_HORA`` y a las 00:00:00 en punto: de otras fuentes, una noticia a las
+    00:00 UTC puede ser una hora real (las 19:00 ET), y hay unas 80 en la base.
+    """
+    m = getattr(fila, "published_at", None)
+    if m is None or (getattr(fila, "source", None) or "") not in FUENTES_SIN_HORA:
+        return None
+    if (m.hour, m.minute, m.second, m.microsecond) != (0, 0, 0, 0):
+        return None
+    return m.date()
 
 
 # ── 1) Window query (read-only) ───────────────────────────────────────────────

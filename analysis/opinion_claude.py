@@ -93,7 +93,8 @@ DIAS_NOTICIAS = 14
 #  24 — las noticias bajadas al pedir que no se pudieron guardar van igual, y la nota dice por qué (498).
 #  25 — el consenso de Yahoo de antes del último balance y el de hoy (504).
 #  26 — la compensación en acciones (SBC) y el flujo de caja libre menos ella, por año (505).
-VERSION_DATOS = 26
+#  27 — los 8-K van con su fecha y «sin hora»: antes, las 19:00 ET del día anterior (511).
+VERSION_DATOS = 27
 RUEDAS_VOLUMEN = 20
 TRIMESTRES_SORPRESA = 4
 ANIOS_FUNDAMENTALES = 4
@@ -134,7 +135,9 @@ están validados. Pesalos con ese escepticismo.
 dice que el mercado estaba abierto, el precio es intradiario (a la hora que indica) y el día \
 todavía no cerró: el cierre y el volumen del día todavía no existen, no los anotes en \
 datos_faltantes (el volumen de esa barra es parcial y así lo dice el bloque volumen). Las horas \
-de las noticias están en hora del Este de EE.UU. (ET).
+de las noticias están en hora del Este de EE.UU. (ET). Los 8-K (fuente sec_8k) traen sólo su \
+fecha de presentación ante la SEC, sin hora («AAAA-MM-DD, sin hora»), y uno presentado después de \
+las 17:30 ET lleva la del día hábil siguiente: no supongas si se conoció antes o después de la rueda.
 - Cada noticia trae relevancia_0_a_1, del mismo clasificador que el tono: con 0,2 o menos, la \
 noticia trata de otra empresa o de otra cosa, aunque aparezca bajo este ticker; no la tomes como \
 un hecho de la empresa ni uses su tono. Si la clasificó la heurística (provisional, heuristic o \
@@ -1188,6 +1191,43 @@ def hora_et(cuando: datetime | None, zona=None) -> str | None:
     return cuando.astimezone(zona).strftime("%Y-%m-%d %H:%M ET")
 
 
+def cuando_et(f, zona=None) -> str | None:
+    """Cuándo es la noticia ``f``, como lo lee Claude: ``hora_et``. **Pura**.
+
+    La de una fecha sin hora (un 8-K, tarea 511) va con su fecha y ``sin hora``: con ``hora_et``, las
+    00:00 UTC de su ``filingDate`` eran las 19:00 ET del día anterior.
+    """
+    from analysis.news_digest import fecha_sin_hora
+
+    d = fecha_sin_hora(f)
+    if d is not None:
+        return f"{d.isoformat()}, sin hora"
+    return hora_et(f.published_at or f.fetched_at, zona)
+
+
+def dia_et(f, zona=None) -> str:
+    """El día (ET) de la noticia ``f``, ``AAAA-MM-DD``; el de una fecha sin hora, esa fecha (511)."""
+    c = cuando_et(f, zona)
+    return c[:10] if c else ""
+
+
+def momento_para_ordenar(f, zona=None) -> datetime:
+    """Para ordenar noticias: ``published_at`` o ``fetched_at``. **Pura**.
+
+    Una fecha sin hora (511) va al comienzo de ese día en ET: con sus 00:00 UTC quedaba entre las del
+    día anterior, después de una de las 21 h ET y antes de una de las 18 h.
+    """
+    from analysis.news_digest import fecha_sin_hora
+
+    m = f.published_at or f.fetched_at
+    d = fecha_sin_hora(f)
+    zona = zona if zona is not None else _zona_et()
+    if d is None or zona is None:
+        return m or datetime.min
+    inicio = datetime.combine(d, datetime.min.time(), tzinfo=zona).astimezone(timezone.utc)
+    return inicio if m.tzinfo is not None else inicio.replace(tzinfo=None)
+
+
 def estado_precio(fecha_ultima: date, obtenido: datetime, zona=None) -> dict:
     """Si el último precio es un cierre o es intradiario, y a qué hora (tarea 417).
 
@@ -1282,10 +1322,9 @@ def _noticias_para_claude(filas: list, clasificar, zona) -> tuple[list[dict], in
     filas, descartadas = elegir_noticias(filas, zona)
     out = []
     for f in filas:
-        cuando = f.published_at or f.fetched_at
         out.append(
             {
-                "publicada": hora_et(cuando, zona),
+                "publicada": cuando_et(f, zona),
                 "titulo": f.title,
                 "resumen": resumen(f.content),
                 "tipo": f.event_type,
@@ -1363,7 +1402,7 @@ def elegir_noticias(filas: list, zona=None, maximo: int = MAX_NOTICIAS) -> tuple
     """
 
     def momento(f):
-        return f.published_at or f.fetched_at or datetime.min
+        return momento_para_ordenar(f, zona)
 
     def relevancia(f) -> float:
         r = relevancia_medida(f)
@@ -1376,8 +1415,8 @@ def elegir_noticias(filas: list, zona=None, maximo: int = MAX_NOTICIAS) -> tuple
         if r is not None and r <= RELEVANCIA_DE_OTRA:
             descartadas += 1
             continue
-        m = f.published_at or f.fetched_at
-        por_dia.setdefault(hora_et(m, zona)[:10] if m else "", []).append(f)
+        # Tarea 511: un 8-K, en el día de su fecha, no en el anterior.
+        por_dia.setdefault(dia_et(f, zona), []).append(f)
     for d, lista in por_dia.items():
         por_dia[d] = _ordenar_el_dia(lista, relevancia, momento)
     mediana = statistics.median(len(v) for v in por_dia.values()) if por_dia else 0
@@ -1614,12 +1653,17 @@ def bloque_cobertura(
     if descartadas:
         out["descartadas_de_otras_empresas"] = descartadas
     if momentos:
-        con = {hora_et(m, zona)[:10] for m in momentos}
+        # Tarea 511: un 8-K cuenta en el día de su fecha, y la más vieja o la más nueva lo dicen sin hora.
+        fechadas = sorted(
+            (f for f in filas if (f.published_at or f.fetched_at) is not None),
+            key=lambda f: momento_para_ordenar(f, zona),
+        )
+        con = {dia_et(f, zona) for f in fechadas}
         d0 = date.fromisoformat(hora_et(desde, zona)[:10])
         d1 = date.fromisoformat(hora_et(ahora, zona)[:10])
         rango = [(d0 + timedelta(days=i)).isoformat() for i in range((d1 - d0).days + 1)]
-        out["mas_vieja"] = hora_et(momentos[0], zona)
-        out["mas_nueva"] = hora_et(momentos[-1], zona)
+        out["mas_vieja"] = cuando_et(fechadas[0], zona)
+        out["mas_nueva"] = cuando_et(fechadas[-1], zona)
         out["dias_sin_noticias"] = [d for d in rango if d not in con]
         nota = (
             "se mandan las más relevantes de cada día, repartidas entre los días de la ventana (no las "
