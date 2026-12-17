@@ -20,39 +20,7 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-- **WIP 427 — Tarea 501 (TANDA-491-TEXTOS-METODO-Y-DIFERIDO) CERRADA 2026-12-17 — los dos textos corregidos, la deuda de método en la skill de auditoría, y lo diferido mirado: cinco guards ciegos y la muestra de tres tickers de la cartera real; deja la 510 a la 513** (origen: `docs/auditoria_tanda_2026-12-10.md` [A-1], [A-3], §6 y §7). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-17. Al bajarla, el CI de `9386ad4` (la 500) VERDE; el de `19f227d` (su hash) todavía corría.
-  - **[A-1]** El comentario de `paper_regime_scale_factor` (`config/settings_manager.py`) suma las dos salvedades que tenía `docs/SETTINGS_REFERENCE.md:48`: con el orden del vivo la 465 da al revés (473), y con la caja cobrando ninguno de los dos tramos sale del ruido en ese orden (487, 488).
-  - **[A-3]** `.claude/skills/finanzias-conventions/SKILL.md` pide `python scripts/check_ci.py --ultimo` al empezar.
-    - **Y el grep de (a) encontró un tercer lugar con el mismo hueco:** el *Contrato para Claude Code* del header de este archivo decía *«al empezar una sesión, leé este archivo»*, sin el `--ultimo`. Se corrigió en este mismo commit.
-    - El grep fue de *«al empezar»*, *«al abrir»* y *«sesión»* en `CLAUDE.md`, `.claude/` y el header. Fuera de esos dos, describe el arranque la sección *Backlog* de `CLAUDE.md`, que ya lo pedía; la skill `hallazgo-a-backlog` sólo remite a `CLAUDE.md`, y `/backlog` muestra el archivo sin describir el arranque.
-  - **§6 (a) a (c)** en `.claude/skills/auditoria/SKILL.md`: la lista de lugares sale de un `grep` del disparador (categoría A); una cifra por día se recalcula con el día de Nueva York, y una serie de referencia con `load_benchmark_series` (categoría G). Pasan `test_skills_sin_conteos_t135` y el de la 437.
-  - **§7 (2), los guards de la 431, 432, 433, 435 y 490, mutados en el sentido del falso positivo: los cinco dan VERDE.** Es decir, ninguno ve el defecto en la forma probada. El código de hoy está bien; los guards no lo sostendrían. ⇒ **tarea 510**.
-    - **431:** `CLAUDE.md` con *«esto ya NO rige:»* delante de la frase entera pasa, porque el test busca la frase con `in`.
-    - **432:** `# _relanzar_con_el_venv()` comentado pasa: el test compara posiciones en el texto.
-    - **433:** lo mismo con `# loguear_arranque(log, al_arrancar())`.
-    - **435/399:** un `--ignore-vuln CVE-…` sin aceptación escrita, en la línea de continuación del `pip-audit`, no se ve: `ignorados_en` lee sólo las líneas que dicen `pip-audit`.
-    - **490:** `termina_a_mitad_de_linea` cambiado para tratar un `\r` final como fin de línea pasa: al test le falta el caso `b"a\r"`.
-    - Cada mutación sobre el archivo, con assert de que el patrón aparece una sola vez, y restaurada con verificación byte a byte.
-  - **§7 (1), la muestra de tres tickers de la cartera real: MSFT, MARA y EMBJ.** Son los de «Mis Acciones» con opinión guardada, sin NVDA, que ya miró la tanda.
-    - **Cómo.** Los datos de la opinión se armaron como en la pestaña (`ui/analysis_tab._datos_para_claude`), con el código del árbol, contra una copia de la base y sin llamar a Claude. No se le pidió nada a la SEC: `fundamentos_pit.construir` quedó anulado. Cada bloque se comparó con Yahoo, leído aparte y sin el cache de la app, el 2026-12-11 a las ~15:54 ET, con el mercado abierto.
-    - **Volumen: bien en los tres.**
-      - La barra del día coincide. Es intradiaria, y el bloque lo dice.
-      - El promedio de 20 ruedas coincide con el de Yahoo, la misma cifra, en MSFT y en MARA.
-      - En EMBJ la app da 4,47 M y Yahoo crudo 3,66 M. Yahoo sirve sin ajustar las barras de antes del split 4:1 (la 493), y el 16/11 con el cierre en NaN y volumen 0. La app multiplica por 4 las barras de antes del split y descarta la vacía, así que su cifra es la correcta.
-    - **Deuda, activos, patrimonio y flujo operativo: iguales al millón** contra el balance anual de Yahoo, en los dos últimos años de MSFT y de MARA (16 valores). Las acciones de hoy de los múltiplos son las `impliedSharesOutstanding` de Yahoo, y coinciden.
-    - **Caja, capex y SBC llegan en null en MSFT y en MARA**, porque sus almacenes (del 2026-10-21 y del 2026-11-20) son anteriores a la 441 y a la 505. De la SBC la opinión dice por qué (`sbc_sin_leer`); de la caja y el capex, no.
-      - En la app, el almacén de MSFT se rehace al analizar el ticker, porque tiene más de 30 días. El de MARA, recién desde el 2026-12-20. ⇒ **tarea 512**.
-    - **EMBJ es una emisora extranjera (presenta 20-F).** La opinión va sin fundamentales, sin valuación y sin múltiplos, y no dice por qué.
-      - Además, el bloque de insiders dice que Yahoo no informa operaciones, cuando una emisora extranjera no presenta el Form 4. ⇒ **tarea 512**.
-    - **Noticias: 37.** En las 37, el título, el resumen y la hora salen de lo guardado. Tres se contrastaron contra su página y dan la misma fecha; en la de Strategy, la única que muestra la hora, también coincide: 13:03 ET. Pero:
-      - **Los 8-K llegan con el día anterior.** Su `published_at` es la `filingDate`, una fecha sin hora, a las 00:00 UTC (los 3.140 de la base), y en ET eso es las 19:00 del día anterior.
-        - El de MARA del lunes 30/11 dice *«2026-11-29 19:00 ET»*.
-        - La pestaña Noticias lo muestra a las 21:00 del día anterior. ⇒ **tarea 511**.
-      - **La clasificación de qwen no se sostiene con el texto.**
-        - Cuatro de las 15 de MARA son de Strategy (MSTR), con relevancia de 0,8 a 1,0.
-        - Al menos 10 de los 37 tipos contradicen la taxonomía. Por ejemplo, *«Is MARA Holdings Losing Its Appeal?»* va como `legal_regulatory`. ⇒ **tarea 513**.
-      - **Yahoo no contestó su lista de noticias en las dos corridas** (`YFDataException`, *«Yahoo! Finance is currently down»*). Por eso la comparación se hizo contra lo guardado y contra tres páginas.
-  - **Los cuatro comandos corrieron después de escribir este registro.**
+Nada en marcha.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -838,6 +806,8 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 > **Repriorizado 2026-12-11u** con el hash de la **500** (filelock, el audit y los imports declarados), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (abierta desde las 11:36), así que la próxima trabajable es la **501**. El orden queda **494 → 327 → 501 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-17** al cerrar la **501** (los textos, el método y lo diferido de la tanda), que deja cuatro tareas: la **510** (cinco guards que no ven el defecto que existen para ver), la **511** (los 8-K fechados el día anterior), la **512** (datos en null sin su motivo) y la **513** (la clasificación de qwen). La **511** y la **512** van primero: le dicen a Claude algo falso o incompleto, y son baratas. Después la **510**: es arreglar tests, y el código de hoy está bien. La **513** va última de las cuatro, porque pide rotular 100 noticias a mano antes de tocar nada. La **494** y la **327** siguen esperando la app cerrada (se reabrió el 2026-12-17 a las 17:20). El orden queda **501 → 494 → 327 → 511 → 512 → 510 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-17b** con el hash de la **501** (los textos, el método y lo diferido de la tanda), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (se reabrió el 2026-12-17 a las 17:20), así que la próxima trabajable es la **511**. El orden queda **494 → 327 → 511 → 512 → 510 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2565,7 +2535,7 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 - **Kill-criteria.** CRM al 2026-12-11 con 796 M (o las de la tapa del último 10-Q), y su capitalización y precio/ventas recalculados a mano; un test con una recompra en el que la versión de hoy da el número del promedio. Sin acciones de hoy, el bloque usa el promedio y lo dice, como ahora. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna.
 
-### 501. TANDA-491-TEXTOS-METODO-Y-DIFERIDO — Dos textos que se quedaron cortos, la deuda de método de la tanda y lo que no alcanzó a mirar  ·  origen: `docs/auditoria_tanda_2026-12-10.md` [A-1], [A-3], §6 y §7 · severidad **BAJA** (textos, método y alcance)
+### 501. ~~TANDA-491-TEXTOS-METODO-Y-DIFERIDO — Dos textos que se quedaron cortos, la deuda de método de la tanda y lo que no alcanzó a mirar~~ · **CERRADA 2026-12-17 — los textos y el método corregidos; lo diferido deja la 510 a la 513** (`7f575fe`) · **movida a *Hecho reciente* con el detalle**  ·  origen: `docs/auditoria_tanda_2026-12-10.md` [A-1], [A-3], §6 y §7 · severidad **BAJA** (textos, método y alcance)
 
 - **[A-1]** `config/settings_manager.py:293-300` (el comentario de `paper_regime_scale_factor`) cita la 465 —*«en 2021-08 → 2026-07 el escalado pierde contra la caja … y en 2017 → 2021 gana»*— sin la salvedad de la 473. Con el orden del vivo da al revés. Tampoco tiene la de la caja cobrando (487, 488). `docs/SETTINGS_REFERENCE.md:48` y la acción manual del factor sí las tienen.
 - **[A-3]** `.claude/skills/finanzias-conventions/SKILL.md:91` describe el arranque como *«leerlo al empezar»* y no pide `python scripts/check_ci.py --ultimo`. Lo piden la regla 7 y la sección *Backlog* de `CLAUDE.md`.
@@ -5935,6 +5905,39 @@ Todo lo de arriba se construye sobre datos gratuitos con límites conocidos; ten
 
 Lo cerrado, del más nuevo al más viejo. **Hasta la tarea 338 (2026-10-09)** los cierres se apilaban en *En curso* como «WIP NNN … CERRADA» —eran 288 entradas: 228 «WIP», del 0 al 278, y 60 de contexto y de decisiones—; se movieron acá **enteras y en su orden**. Debajo de ellos siguen los `[x]` de julio, que es donde la sección se había dejado de usar.
 
+- **WIP 427 — Tarea 501 (TANDA-491-TEXTOS-METODO-Y-DIFERIDO) CERRADA 2026-12-17 — los dos textos corregidos, la deuda de método en la skill de auditoría, y lo diferido mirado: cinco guards ciegos y la muestra de tres tickers de la cartera real; deja la 510 a la 513** (`7f575fe`) (origen: `docs/auditoria_tanda_2026-12-10.md` [A-1], [A-3], §6 y §7). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-17. Al bajarla, el CI de `9386ad4` (la 500) VERDE; el de `19f227d` (su hash) todavía corría, y terminó VERDE. El de `7f575fe`, **VERDE**.
+  - **[A-1]** El comentario de `paper_regime_scale_factor` (`config/settings_manager.py`) suma las dos salvedades que tenía `docs/SETTINGS_REFERENCE.md:48`: con el orden del vivo la 465 da al revés (473), y con la caja cobrando ninguno de los dos tramos sale del ruido en ese orden (487, 488).
+  - **[A-3]** `.claude/skills/finanzias-conventions/SKILL.md` pide `python scripts/check_ci.py --ultimo` al empezar.
+    - **Y el grep de (a) encontró un tercer lugar con el mismo hueco:** el *Contrato para Claude Code* del header de este archivo decía *«al empezar una sesión, leé este archivo»*, sin el `--ultimo`. Se corrigió en este mismo commit.
+    - El grep fue de *«al empezar»*, *«al abrir»* y *«sesión»* en `CLAUDE.md`, `.claude/` y el header. Fuera de esos dos, describe el arranque la sección *Backlog* de `CLAUDE.md`, que ya lo pedía; la skill `hallazgo-a-backlog` sólo remite a `CLAUDE.md`, y `/backlog` muestra el archivo sin describir el arranque.
+  - **§6 (a) a (c)** en `.claude/skills/auditoria/SKILL.md`: la lista de lugares sale de un `grep` del disparador (categoría A); una cifra por día se recalcula con el día de Nueva York, y una serie de referencia con `load_benchmark_series` (categoría G). Pasan `test_skills_sin_conteos_t135` y el de la 437.
+  - **§7 (2), los guards de la 431, 432, 433, 435 y 490, mutados en el sentido del falso positivo: los cinco dan VERDE.** Es decir, ninguno ve el defecto en la forma probada. El código de hoy está bien; los guards no lo sostendrían. ⇒ **tarea 510**.
+    - **431:** `CLAUDE.md` con *«esto ya NO rige:»* delante de la frase entera pasa, porque el test busca la frase con `in`.
+    - **432:** `# _relanzar_con_el_venv()` comentado pasa: el test compara posiciones en el texto.
+    - **433:** lo mismo con `# loguear_arranque(log, al_arrancar())`.
+    - **435/399:** un `--ignore-vuln CVE-…` sin aceptación escrita, en la línea de continuación del `pip-audit`, no se ve: `ignorados_en` lee sólo las líneas que dicen `pip-audit`.
+    - **490:** `termina_a_mitad_de_linea` cambiado para tratar un `\r` final como fin de línea pasa: al test le falta el caso `b"a\r"`.
+    - Cada mutación sobre el archivo, con assert de que el patrón aparece una sola vez, y restaurada con verificación byte a byte.
+  - **§7 (1), la muestra de tres tickers de la cartera real: MSFT, MARA y EMBJ.** Son los de «Mis Acciones» con opinión guardada, sin NVDA, que ya miró la tanda.
+    - **Cómo.** Los datos de la opinión se armaron como en la pestaña (`ui/analysis_tab._datos_para_claude`), con el código del árbol, contra una copia de la base y sin llamar a Claude. No se le pidió nada a la SEC: `fundamentos_pit.construir` quedó anulado. Cada bloque se comparó con Yahoo, leído aparte y sin el cache de la app, el 2026-12-11 a las ~15:54 ET, con el mercado abierto.
+    - **Volumen: bien en los tres.**
+      - La barra del día coincide. Es intradiaria, y el bloque lo dice.
+      - El promedio de 20 ruedas coincide con el de Yahoo, la misma cifra, en MSFT y en MARA.
+      - En EMBJ la app da 4,47 M y Yahoo crudo 3,66 M. Yahoo sirve sin ajustar las barras de antes del split 4:1 (la 493), y el 16/11 con el cierre en NaN y volumen 0. La app multiplica por 4 las barras de antes del split y descarta la vacía, así que su cifra es la correcta.
+    - **Deuda, activos, patrimonio y flujo operativo: iguales al millón** contra el balance anual de Yahoo, en los dos últimos años de MSFT y de MARA (16 valores). Las acciones de hoy de los múltiplos son las `impliedSharesOutstanding` de Yahoo, y coinciden.
+    - **Caja, capex y SBC llegan en null en MSFT y en MARA**, porque sus almacenes (del 2026-10-21 y del 2026-11-20) son anteriores a la 441 y a la 505. De la SBC la opinión dice por qué (`sbc_sin_leer`); de la caja y el capex, no.
+      - En la app, el almacén de MSFT se rehace al analizar el ticker, porque tiene más de 30 días. El de MARA, recién desde el 2026-12-20. ⇒ **tarea 512**.
+    - **EMBJ es una emisora extranjera (presenta 20-F).** La opinión va sin fundamentales, sin valuación y sin múltiplos, y no dice por qué.
+      - Además, el bloque de insiders dice que Yahoo no informa operaciones, cuando una emisora extranjera no presenta el Form 4. ⇒ **tarea 512**.
+    - **Noticias: 37.** En las 37, el título, el resumen y la hora salen de lo guardado. Tres se contrastaron contra su página y dan la misma fecha; en la de Strategy, la única que muestra la hora, también coincide: 13:03 ET. Pero:
+      - **Los 8-K llegan con el día anterior.** Su `published_at` es la `filingDate`, una fecha sin hora, a las 00:00 UTC (los 3.140 de la base), y en ET eso es las 19:00 del día anterior.
+        - El de MARA del lunes 30/11 dice *«2026-11-29 19:00 ET»*.
+        - La pestaña Noticias lo muestra a las 21:00 del día anterior. ⇒ **tarea 511**.
+      - **La clasificación de qwen no se sostiene con el texto.**
+        - Cuatro de las 15 de MARA son de Strategy (MSTR), con relevancia de 0,8 a 1,0.
+        - Al menos 10 de los 37 tipos contradicen la taxonomía. Por ejemplo, *«Is MARA Holdings Losing Its Appeal?»* va como `legal_regulatory`. ⇒ **tarea 513**.
+      - **Yahoo no contestó su lista de noticias en las dos corridas** (`YFDataException`, *«Yahoo! Finance is currently down»*). Por eso la comparación se hizo contra lo guardado y contra tres páginas.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 - **WIP 426 — Tarea 500 (DEPS-FILELOCK-Y-DATEUTIL) CERRADA 2026-12-11 — filelock 4.5.1 en el lock, el audit del CI mira también las de desarrollo, y un guard que exige declarar lo que importa la app (con él sale `mplfinance`, que nadie importaba)** (`tests/test_imports_declarados_t500.py`) (`9386ad4`) (origen: `docs/auditoria_tanda_2026-12-10.md` [K-2] y [K-1]). Al abrir, el CI de `920cf4b` (la 499) VERDE; el de `6c6a310` (su hash) todavía corría, y terminó VERDE. El de `9386ad4`, **VERDE**.
   - **(1) filelock.** `pip-audit -r requirements.lock --no-deps --disable-pip` (sin instalar nada) daba las CVE de filelock 4.2.9; casi todas se arreglan recién en la 4.3.0, no en la 4.2.12. virtualenv la acepta hasta `<5`.
     - Se instaló la 4.5.1 en el `.venv` y se regeneró el lock con `scripts/lock_requirements.py`.
