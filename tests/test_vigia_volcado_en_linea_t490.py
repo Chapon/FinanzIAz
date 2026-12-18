@@ -113,7 +113,17 @@ def test_sin_corte_no_agrega_un_salto(tmp_path, app, previo):
 
 @pytest.mark.parametrize(
     ("contenido", "esperado"),
-    [(None, False), (b"", False), (b"a\n", False), (b"a", True), (b"a\r\n", False), (b"  File ", True)],
+    # `a\r`: cortado entre el \r y el \n, a mitad de línea; sin el caso, tratarlo como fin de línea daba
+    # verde (tarea 510).
+    [
+        (None, False),
+        (b"", False),
+        (b"a\n", False),
+        (b"a", True),
+        (b"a\r\n", False),
+        (b"a\r", True),
+        (b"  File ", True),
+    ],
 )
 def test_termina_a_mitad_de_linea(tmp_path, contenido, esperado):
     archivo = tmp_path / "c.log"

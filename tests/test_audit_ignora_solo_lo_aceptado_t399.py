@@ -30,6 +30,9 @@ _MARCA = re.compile(
 
 
 def ignorados_en(ci: str) -> set[str]:
+    # Tarea 510: las líneas de continuación (`\` al final) se unen antes; si no, un `--ignore-vuln` en
+    # la segunda línea del comando no se veía.
+    ci = re.sub(r"\\\n\s*", " ", ci)
     lineas = [ln for ln in ci.splitlines() if "pip-audit" in ln and not ln.strip().startswith("#")]
     return {m for ln in lineas for m in re.findall(rf"--ignore-vuln[ =]({_ID})", ln)}
 
@@ -60,6 +63,15 @@ def test_cada_ignore_del_ci_tiene_su_aceptacion_escrita_y_viceversa():
         f"ignorados sin aceptación escrita: {sorted(ignorados - aceptados)}; "
         f"aceptados sin ignore en el CI: {sorted(aceptados - ignorados)}"
     )
+
+
+def test_un_ignore_en_la_linea_de_continuacion_tambien_cuenta():
+    """Tarea 510: con el comando partido en dos líneas, el segundo `--ignore-vuln` no se veía."""
+    ci = (
+        "          pip-audit --strict --ignore-vuln PYSEC-2024-110 \\\n"
+        "            --ignore-vuln CVE-2026-999999 2>&1 | tee audit-output.txt\n"
+    )
+    assert ignorados_en(ci) == {"PYSEC-2024-110", "CVE-2026-999999"}
 
 
 def test_la_aceptacion_de_scikit_learn_sigue_siendo_la_de_la_284():

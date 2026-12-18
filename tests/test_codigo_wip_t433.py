@@ -10,6 +10,7 @@ está sucio o limpio según el momento, y el test no puede depender de eso.
 
 from __future__ import annotations
 
+import ast
 import shutil
 import subprocess
 
@@ -117,10 +118,16 @@ def test_main_loguea_el_codigo_al_arrancar():
     """Si `main` deja de llamarlo, el log vuelve a no decir con qué código corrió la app."""
     from pathlib import Path
 
-    texto = (Path(__file__).resolve().parent.parent / "main.py").read_text(encoding="utf-8")
-    cuerpo = texto[texto.index("def main():") :]
-    assert "loguear_arranque(log, al_arrancar())" in cuerpo
-    assert cuerpo.index("setup_logging()") < cuerpo.index("loguear_arranque(")
+    from tests.llamadas_de_funcion import llamadas
+
+    # Con el AST (tarea 510): buscando el texto, la llamada comentada daba verde.
+    hechas = llamadas(Path(__file__).resolve().parent.parent / "main.py", "main")
+    orden = [n for n, _ in hechas]
+    assert "loguear_arranque" in orden and "setup_logging" in orden
+    assert orden.index("setup_logging") < orden.index("loguear_arranque")
+    (llamada,) = [c for n, c in hechas if n == "loguear_arranque"]
+    (_, estado) = llamada.args
+    assert isinstance(estado, ast.Call) and getattr(estado.func, "id", None) == "al_arrancar"
 
 
 def _opinion():

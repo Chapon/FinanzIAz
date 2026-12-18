@@ -89,6 +89,9 @@ def test_si_el_venv_no_arranca_sigue_con_este_interprete():
 def test_main_relanza_antes_de_abrir_el_log_o_la_DB():
     """El orden importa: dos procesos con el mismo log rotativo se pisan la rotación en Windows,
     y el padre no tiene que migrar nada."""
-    texto = (Path(__file__).resolve().parent.parent / "main.py").read_text(encoding="utf-8")
-    cuerpo = texto[texto.index("def main():") :]
-    assert cuerpo.index("_relanzar_con_el_venv()") < cuerpo.index("setup_logging()")
+    from tests.llamadas_de_funcion import nombres
+
+    # Con el AST (tarea 510): buscando el texto, `# _relanzar_con_el_venv()` comentado daba verde.
+    orden = nombres(Path(__file__).resolve().parent.parent / "main.py", "main")
+    assert "_relanzar_con_el_venv" in orden and "setup_logging" in orden
+    assert orden.index("_relanzar_con_el_venv") < orden.index("setup_logging")

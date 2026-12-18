@@ -44,9 +44,35 @@ def _cuerpo(rel: str) -> str:
     return _plano(re.sub(r"\A---\n.*?\n---\n", "", texto, count=1, flags=re.S))
 
 
+# Tarea 510: la frase entera, precedida en su oración por «esto ya NO rige:», daba verde. Se mira lo que
+# va antes de la frase en la misma oración. **Lo que no ve:** una negación con otras palabras, o una
+# que venga después («…; eso quedó sin efecto»).
+_NEGACION = re.compile(r"\b(?:ya no|no rige|no vale|dej[óo] de|derogad|obsolet|en desuso|sin efecto)", re.I)
+
+
+def negados(texto: str, frase: str) -> int:
+    """Cuántas veces aparece ``frase`` en ``texto`` con una negación delante, en la misma oración."""
+    n, i = 0, texto.find(frase)
+    while i != -1:
+        inicio = texto.rfind(". ", 0, i)
+        if _NEGACION.search(texto[inicio + 1 if inicio != -1 else 0 : i]):
+            n += 1
+        i = texto.find(frase, i + 1)
+    return n
+
+
 @pytest.mark.parametrize("rel", _DECLARAN_EL_CIERRE)
 def test_cada_lugar_que_declara_el_cierre_trae_el_camino_del_no_se_sabe(rel):
-    assert CAMINO in _cuerpo(rel), f"{rel} no dice qué pasa con el registro si el CI no contesta"
+    cuerpo = _cuerpo(rel)
+    assert CAMINO in cuerpo, f"{rel} no dice qué pasa con el registro si el CI no contesta"
+    assert negados(cuerpo, CAMINO) == 0, f"{rel} trae el camino negado"
+
+
+def test_CONTROL_la_frase_negada_no_cuenta():
+    negada = f"**No se sabe** (esto ya NO rige: {CAMINO}; sin red)."
+    assert negados(negada, CAMINO) == 1
+    # Un «no» que no la niega (el de CLAUDE.md: «El registro no se queda esperando») no cuenta.
+    assert negados(f"**El registro no se queda esperando** (tarea 431): {CAMINO}.", CAMINO) == 0
 
 
 def test_el_backlog_lo_dice_en_el_contrato_y_en_la_nota_de_En_curso():
