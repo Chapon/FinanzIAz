@@ -30,7 +30,7 @@ import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from config.logging_config import get_logger
 
@@ -135,6 +135,29 @@ def fecha_sin_hora(fila) -> date | None:
     if (m.hour, m.minute, m.second, m.microsecond) != (0, 0, 0, 0):
         return None
     return m.date()
+
+
+def fecha_et(fila, zona=None) -> str:
+    """El día de la noticia en hora del Este, ``AAAA-MM-DD``; un 8-K, su fecha (la 511).
+
+    Tarea 514: el briefing ponía la fecha UTC, y una noticia de las 21 h ET salía con el día siguiente
+    (lo que la 417 arregló en la opinión). Sin zona resoluble, la fecha UTC y lo dice; sin fecha, «s/f».
+    """
+    d = fecha_sin_hora(fila)
+    if d is not None:
+        return d.isoformat()
+    m = getattr(fila, "published_at", None)
+    if m is None:
+        return "s/f"
+    if zona is None:
+        from data.yahoo_finance import market_timezone
+
+        zona = market_timezone()
+    if m.tzinfo is None:
+        m = m.replace(tzinfo=timezone.utc)
+    if zona is None:
+        return m.astimezone(timezone.utc).strftime("%Y-%m-%d UTC")
+    return m.astimezone(zona).strftime("%Y-%m-%d")
 
 
 # ── 1) Window query (read-only) ───────────────────────────────────────────────
@@ -359,15 +382,25 @@ _BRIEFING_SYSTEM = (
 )
 
 
-def briefing_prompt(items: Sequence[DigestItem], max_items: int = BRIEFING_HEADLINES) -> str:
-    """User-prompt with the top headlines, one per line. Pure / testable."""
+def briefing_prompt(items: Sequence[DigestItem], max_items: int = BRIEFING_HEADLINES, zona=None) -> str:
+    """User-prompt with the top headlines, one per line. Pure / testable (con ``zona``).
+
+    La fecha de cada titular es la del Este (``fecha_et``, tarea 514), no la UTC.
+    """
+    if zona is None:
+        from data.yahoo_finance import market_timezone
+
+        zona = market_timezone()
     lines = []
     for it in items[:max_items]:
-        when = it.published_at.strftime("%Y-%m-%d") if it.published_at else "s/f"
+        when = fecha_et(it, zona)
         lines.append(
             f"[{it.tone:+d}] {it.ticker} · {it.event_label} · {it.sentiment_label} · {when} · {it.title}"
         )
-    return "Titulares del día (tono de -3 a +3 entre corchetes):\n" + "\n".join(lines)
+    return (
+        "Titulares del día (tono de -3 a +3 entre corchetes; la fecha es la del Este de EE.UU.):\n"
+        + "\n".join(lines)
+    )
 
 
 # Briefer signature: (items) -> str | None  (None = unavailable, UI falls back)

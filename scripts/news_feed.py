@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from analysis.news_digest import fecha_sin_hora
 from database.models import NewsEvent, session_scope
 
 DEFAULT_ACCOUNT_ID = None  # T70: se resuelve contra `is_active`, no un literal
@@ -74,7 +75,14 @@ def _watchlist_universe(account_id: int | None = None) -> list[str]:
 
 
 def _fmt_row(r: FeedRow) -> str:
-    when = r.published_at.strftime("%Y-%m-%d %H:%M") if r.published_at else "----------  ---- "
+    # Tarea 514: la hora es la UTC con que se guarda, y lo dice; un 8-K trae sólo la fecha (la 511).
+    sin_hora = fecha_sin_hora(r)
+    if sin_hora is not None:
+        when = f"{sin_hora.isoformat()} sin hora "
+    elif r.published_at is not None:
+        when = r.published_at.strftime("%Y-%m-%d %H:%M UTC")
+    else:
+        when = "---------- --:--    "
     tag = f"[{r.source}]"
     evt = f" ({r.event_type})" if r.event_type else ""
     return f"{when}  {r.ticker:<6} {tag:<16}{evt} {r.title}"
