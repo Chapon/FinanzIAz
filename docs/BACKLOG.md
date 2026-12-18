@@ -20,25 +20,7 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-- **WIP 428 — Tarea 511 (OPINION-8K-FECHA-SIN-HORA) CERRADA 2026-12-17 — un 8-K va con su fecha y «sin hora», en la opinión y en la pestaña Noticias; deja la 514 y la 515** (`tests/test_opinion_8k_sin_hora_t511.py`) (origen: la 501, §7 (1)). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-17. Al bajarla, el CI de `7f575fe` (la 501) VERDE; el de `a5056bc` (su hash) todavía corría.
-  - **(1) `fecha_sin_hora`** (`analysis/news_digest.py`): la fecha de una fila de `sec_8k` que está a las 00:00:00 en punto. Sólo esa fuente: de las demás, una noticia a las 00:00 UTC puede ser una hora real (hay 80 en la base).
-    - **En la opinión:**
-      - `publicada` dice *«2026-11-30, sin hora»*.
-      - `elegir_noticias` la pone en su día y la ordena al comienzo de ese día en ET.
-      - La cobertura la cuenta en su día.
-      - El prompt lo explica, con la regla de las 17:30: un 8-K presentado después de esa hora lleva la fecha del día hábil siguiente (Regulation S-T, regla 13(a)(4)).
-      - `VERSION_DATOS` 27.
-    - **En la pestaña Noticias:** *«11-30 sin hora»*.
-  - **(2) `acceptanceDateTime` no se usa.** Viene en el mismo JSON de EDGAR que `filingDate`, pero la SEC la rotula con `Z` y su zona hay que verificarla contra la fuente antes de usarla. Eso espera el permiso de Chapa. ⇒ **tarea 515**, fuera de la cola.
-  - **(3) Los demás lectores de `published_at`.**
-    - `catalyst_reaction.forward_return` usa la fecha, no la hora.
-    - `rank_news` usa la hora sólo para desempatar después del tono.
-    - **Hallazgo:** el briefing de la pestaña fecha cada titular con la fecha UTC. Para un 8-K da bien, pero una noticia de las 21 h ET sale con el día siguiente. Y `scripts/news_feed.py` imprime la hora en UTC sin decirlo. ⇒ **tarea 514**.
-  - **Kill-criteria, cumplidos.** El test usa el 8-K del lunes 30/11.
-    - Antes del arreglo daba *«2026-11-29 19:00 ET»*, lo contaba en el domingo al elegir y en la cobertura, y la pestaña mostraba *«11-29 21:00»*. Ahora va el 30, sin hora.
-    - **Nueve mutaciones en rojo**, una por punto: la publicada, el día y el orden al elegir, los días y los extremos de la cobertura, la fuente y los microsegundos de `fecha_sin_hora`, la pestaña y la regla de las 17:30. Cada una se restauró con verificación byte a byte.
-  - **La app, abierta desde las 17:20 del 2026-12-17, tiene cargado lo de antes.**
-  - **Los cuatro comandos corrieron después de escribir este registro.**
+Nada en marcha.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -828,6 +810,8 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 > **Repriorizado 2026-12-17b** con el hash de la **501** (los textos, el método y lo diferido de la tanda), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (se reabrió el 2026-12-17 a las 17:20), así que la próxima trabajable es la **511**. El orden queda **494 → 327 → 511 → 512 → 510 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-17c** al cerrar la **511** (los 8-K con su fecha y sin hora), con dos tareas nuevas: la **514** (las fechas en UTC del briefing y de `news_feed`), que va detrás de la 510 porque es del mismo tipo que la 511 y barata, y la **515** (la hora de aceptación de los 8-K), fuera de la cola. La **494** y la **327** siguen esperando la app cerrada (se reabrió el 2026-12-17 a las 17:20). El orden queda **511 → 494 → 327 → 512 → 510 → 514 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio; la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-17d** con el hash de la **511** (los 8-K con su fecha y sin hora), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (se reabrió el 2026-12-17 a las 17:20), así que la próxima trabajable es la **512**. El orden queda **494 → 327 → 512 → 510 → 514 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2454,7 +2438,7 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 - **Kill-criteria.** Un test por caso, en rojo antes del arreglo. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna. No le pide nada a la SEC.
 
-### 511. OPINION-8K-FECHA-SIN-HORA — Los 8-K se guardan con la fecha de presentación sin hora (00:00 UTC), y la opinión los fecha el día anterior a las 19:00 ET; la pestaña Noticias, a las 21:00  ·  origen: la 501, §7 (1) (2026-12-11) · severidad **BAJA** (display-only; Claude puede ordenar mal un 8-K contra el movimiento del día)
+### 511. ~~OPINION-8K-FECHA-SIN-HORA — Los 8-K se guardan con la fecha de presentación sin hora (00:00 UTC), y la opinión los fecha el día anterior a las 19:00 ET; la pestaña Noticias, a las 21:00~~ · **CERRADA 2026-12-17 — un 8-K va con su fecha y «sin hora», en la opinión y en la pestaña; deja la 514 y la 515** (`tests/test_opinion_8k_sin_hora_t511.py`) (`27341d0`) · **movida a *Hecho reciente* con el detalle**  ·  origen: la 501, §7 (1) (2026-12-11) · severidad **BAJA** (display-only; Claude puede ordenar mal un 8-K contra el movimiento del día)
 
 - **Qué pasa.**
   - `_sec_8k` (`data/news_sources.py:840-868`) guarda como `published_at` la `filingDate`, que es una fecha sin hora: queda a las 00:00 UTC. Los 3.140 8-K de la base (copia del 2026-12-11) están a las 00:00:00.
@@ -5947,6 +5931,25 @@ Todo lo de arriba se construye sobre datos gratuitos con límites conocidos; ten
 
 Lo cerrado, del más nuevo al más viejo. **Hasta la tarea 338 (2026-10-09)** los cierres se apilaban en *En curso* como «WIP NNN … CERRADA» —eran 288 entradas: 228 «WIP», del 0 al 278, y 60 de contexto y de decisiones—; se movieron acá **enteras y en su orden**. Debajo de ellos siguen los `[x]` de julio, que es donde la sección se había dejado de usar.
 
+- **WIP 428 — Tarea 511 (OPINION-8K-FECHA-SIN-HORA) CERRADA 2026-12-17 — un 8-K va con su fecha y «sin hora», en la opinión y en la pestaña Noticias; deja la 514 y la 515** (`tests/test_opinion_8k_sin_hora_t511.py`) (`27341d0`) (origen: la 501, §7 (1)). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-17. Al bajarla, el CI de `7f575fe` (la 501) VERDE; el de `a5056bc` (su hash) todavía corría, y terminó VERDE. El de `27341d0`, **VERDE**.
+  - **(1) `fecha_sin_hora`** (`analysis/news_digest.py`): la fecha de una fila de `sec_8k` que está a las 00:00:00 en punto. Sólo esa fuente: de las demás, una noticia a las 00:00 UTC puede ser una hora real (hay 80 en la base).
+    - **En la opinión:**
+      - `publicada` dice *«2026-11-30, sin hora»*.
+      - `elegir_noticias` la pone en su día y la ordena al comienzo de ese día en ET.
+      - La cobertura la cuenta en su día.
+      - El prompt lo explica, con la regla de las 17:30: un 8-K presentado después de esa hora lleva la fecha del día hábil siguiente (Regulation S-T, regla 13(a)(4)).
+      - `VERSION_DATOS` 27.
+    - **En la pestaña Noticias:** *«11-30 sin hora»*.
+  - **(2) `acceptanceDateTime` no se usa.** Viene en el mismo JSON de EDGAR que `filingDate`, pero la SEC la rotula con `Z` y su zona hay que verificarla contra la fuente antes de usarla. Eso espera el permiso de Chapa. ⇒ **tarea 515**, fuera de la cola.
+  - **(3) Los demás lectores de `published_at`.**
+    - `catalyst_reaction.forward_return` usa la fecha, no la hora.
+    - `rank_news` usa la hora sólo para desempatar después del tono.
+    - **Hallazgo:** el briefing de la pestaña fecha cada titular con la fecha UTC. Para un 8-K da bien, pero una noticia de las 21 h ET sale con el día siguiente. Y `scripts/news_feed.py` imprime la hora en UTC sin decirlo. ⇒ **tarea 514**.
+  - **Kill-criteria, cumplidos.** El test usa el 8-K del lunes 30/11.
+    - Antes del arreglo daba *«2026-11-29 19:00 ET»*, lo contaba en el domingo al elegir y en la cobertura, y la pestaña mostraba *«11-29 21:00»*. Ahora va el 30, sin hora.
+    - **Nueve mutaciones en rojo**, una por punto: la publicada, el día y el orden al elegir, los días y los extremos de la cobertura, la fuente y los microsegundos de `fecha_sin_hora`, la pestaña y la regla de las 17:30. Cada una se restauró con verificación byte a byte.
+  - **La app, abierta desde las 17:20 del 2026-12-17, tiene cargado lo de antes.**
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 - **WIP 427 — Tarea 501 (TANDA-491-TEXTOS-METODO-Y-DIFERIDO) CERRADA 2026-12-17 — los dos textos corregidos, la deuda de método en la skill de auditoría, y lo diferido mirado: cinco guards ciegos y la muestra de tres tickers de la cartera real; deja la 510 a la 513** (`7f575fe`) (origen: `docs/auditoria_tanda_2026-12-10.md` [A-1], [A-3], §6 y §7). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-17. Al bajarla, el CI de `9386ad4` (la 500) VERDE; el de `19f227d` (su hash) todavía corría, y terminó VERDE. El de `7f575fe`, **VERDE**.
   - **[A-1]** El comentario de `paper_regime_scale_factor` (`config/settings_manager.py`) suma las dos salvedades que tenía `docs/SETTINGS_REFERENCE.md:48`: con el orden del vivo la 465 da al revés (473), y con la caja cobrando ninguno de los dos tramos sale del ruido en ese orden (487, 488).
   - **[A-3]** `.claude/skills/finanzias-conventions/SKILL.md` pide `python scripts/check_ci.py --ultimo` al empezar.
