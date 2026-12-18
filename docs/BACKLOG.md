@@ -20,28 +20,7 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-- **WIP 429 — Tarea 512 (OPINION-FALTANTES-SIN-MOTIVO) CERRADA 2026-12-17 — la opinión dice qué no leyó el almacén de EDGAR, por qué no van los fundamentales de una emisora extranjera, y que sus directivos no presentan el Form 4** (`tests/test_opinion_faltantes_t512.py`) (origen: la 501, §7 (1)). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-17. Al bajarla, el CI de `27341d0` (la 511) VERDE; el de `8e06693` (su hash) todavía corría.
-  - **(1) `sin_leer`, para todo concepto que el almacén no leyó.** Reemplaza a `sbc_sin_leer` (la 505). Va en el último año, con los campos que quedan en null.
-    - `Fundamentos.leyo` decide así:
-      - con `conceptos` (desde la 505), lo que dice la lista;
-      - sin ella, con un registro del concepto, sí;
-      - si no, `LEIDO_DESDE` (`data/fundamentos_pit.py`): un concepto que estuvo desde el principio, sí; uno de la 441 o de la 505, sólo si el almacén es de un día posterior. El mismo día no se sabe, y sin registros cuenta como no leído.
-    - Contra los almacenes reales, el 2026-12-11: MARA (2026-11-20) y MSFT (2026-10-21) dan caja, capex, ganancia operativa y SBC; NVDA (2026-11-23) y CRM (2026-12-11), sólo la SBC.
-  - **(2) Emisora extranjera.** `extranjera_de` lee el almacén, sin red. La pestaña lo pasa a `armar_datos(extranjera=...)`.
-    - Sin fundamentales, va `fundamentales_nota`: sus números de EDGAR no están en la moneda ni en la unidad del precio (por eso la 382 no la valúa), y no es que la empresa no los publique. EMBJ da `extranjera`.
-  - **(3) Los insiders de una emisora extranjera.** El bloque suma `emisora_extranjera`: sus directivos, en general, no presentan el Form 4 (la sección 16 no se le aplica), así que que Yahoo no informe operaciones no dice si compraron o vendieron. La nota del bloque no se toca.
-  - El prompt lo explica. `VERSION_DATOS` 28.
-  - **Kill-criteria, cumplidos.** Los tres casos tienen su test, en rojo antes del arreglo. **Once mutaciones en rojo**, cada una restaurada con verificación byte a byte:
-    - las tres reglas de `leyo`;
-    - la caja fuera del mapa;
-    - `sin_leer` sólo de la SBC;
-    - los campos repetidos;
-    - las dos notas de la emisora extranjera;
-    - la pestaña sin pasarlo;
-    - `extranjera_de` que levanta;
-    - el prompt.
-  - **La app, abierta desde las 17:20 del 2026-12-17, tiene cargado lo de antes.**
-  - **Los cuatro comandos corrieron después de escribir este registro.**
+Nada en marcha.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -835,6 +814,8 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 > **Repriorizado 2026-12-17d** con el hash de la **511** (los 8-K con su fecha y sin hora), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (se reabrió el 2026-12-17 a las 17:20), así que la próxima trabajable es la **512**. El orden queda **494 → 327 → 512 → 510 → 514 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-17e** al cerrar la **512** (lo que falta, con su motivo), sin tareas nuevas. La **494** y la **327** siguen esperando la app cerrada. El orden queda **512 → 494 → 327 → 510 → 514 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-17f** con el hash de la **512** (lo que falta, con su motivo), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada, así que la próxima trabajable es la **510**. El orden queda **494 → 327 → 510 → 514 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2445,7 +2426,7 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 - **Kill-criteria.** (1) con su test. (2) Las tasas con su intervalo de confianza, en un doc. (3) Un cambio del clasificador, sólo con una mejora medida sobre la muestra rotulada. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna. La 416 compara un modelo más chico con el actual y mide cuánto coinciden, no cuánto aciertan; la muestra rotulada le sirve también a ella.
 
-### 512. OPINION-FALTANTES-SIN-MOTIVO — La opinión manda en null o vacío datos cuyo motivo la app conoce: la caja y el capex de un almacén anterior a la 441 (MARA), los bloques de EDGAR de una emisora extranjera (EMBJ), y los insiders de una emisora que no presenta Form 4  ·  origen: la 501, §7 (1) (2026-12-11) · severidad **BAJA** (Claude anota como faltante, o lee como un hecho, algo que no lo es; display-only)
+### 512. ~~OPINION-FALTANTES-SIN-MOTIVO — La opinión manda en null o vacío datos cuyo motivo la app conoce: la caja y el capex de un almacén anterior a la 441 (MARA), los bloques de EDGAR de una emisora extranjera (EMBJ), y los insiders de una emisora que no presenta Form 4~~ · **CERRADA 2026-12-17 — `sin_leer` para todo concepto no leído, y la emisora extranjera con su nota en los fundamentales y en los insiders** (`tests/test_opinion_faltantes_t512.py`) (`ec23662`) · **movida a *Hecho reciente* con el detalle**  ·  origen: la 501, §7 (1) (2026-12-11) · severidad **BAJA** (Claude anota como faltante, o lee como un hecho, algo que no lo es; display-only)
 
 - **Qué pasa.**
   - **(a) Caja, capex y ganancia operativa en null, sin decir por qué.** El almacén de MARA es del 2026-11-20, anterior a la 441: no tiene esos tres conceptos, y en la opinión van en null, igual que el flujo libre.
@@ -5954,6 +5935,28 @@ Todo lo de arriba se construye sobre datos gratuitos con límites conocidos; ten
 
 Lo cerrado, del más nuevo al más viejo. **Hasta la tarea 338 (2026-10-09)** los cierres se apilaban en *En curso* como «WIP NNN … CERRADA» —eran 288 entradas: 228 «WIP», del 0 al 278, y 60 de contexto y de decisiones—; se movieron acá **enteras y en su orden**. Debajo de ellos siguen los `[x]` de julio, que es donde la sección se había dejado de usar.
 
+- **WIP 429 — Tarea 512 (OPINION-FALTANTES-SIN-MOTIVO) CERRADA 2026-12-17 — la opinión dice qué no leyó el almacén de EDGAR, por qué no van los fundamentales de una emisora extranjera, y que sus directivos no presentan el Form 4** (`tests/test_opinion_faltantes_t512.py`) (`ec23662`) (origen: la 501, §7 (1)). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-17. Al bajarla, el CI de `27341d0` (la 511) VERDE; el de `8e06693` (su hash) todavía corría, y terminó VERDE. El de `ec23662`, **VERDE**.
+  - **(1) `sin_leer`, para todo concepto que el almacén no leyó.** Reemplaza a `sbc_sin_leer` (la 505). Va en el último año, con los campos que quedan en null.
+    - `Fundamentos.leyo` decide así:
+      - con `conceptos` (desde la 505), lo que dice la lista;
+      - sin ella, con un registro del concepto, sí;
+      - si no, `LEIDO_DESDE` (`data/fundamentos_pit.py`): un concepto que estuvo desde el principio, sí; uno de la 441 o de la 505, sólo si el almacén es de un día posterior. El mismo día no se sabe, y sin registros cuenta como no leído.
+    - Contra los almacenes reales, el 2026-12-11: MARA (2026-11-20) y MSFT (2026-10-21) dan caja, capex, ganancia operativa y SBC; NVDA (2026-11-23) y CRM (2026-12-11), sólo la SBC.
+  - **(2) Emisora extranjera.** `extranjera_de` lee el almacén, sin red. La pestaña lo pasa a `armar_datos(extranjera=...)`.
+    - Sin fundamentales, va `fundamentales_nota`: sus números de EDGAR no están en la moneda ni en la unidad del precio (por eso la 382 no la valúa), y no es que la empresa no los publique. EMBJ da `extranjera`.
+  - **(3) Los insiders de una emisora extranjera.** El bloque suma `emisora_extranjera`: sus directivos, en general, no presentan el Form 4 (la sección 16 no se le aplica), así que que Yahoo no informe operaciones no dice si compraron o vendieron. La nota del bloque no se toca.
+  - El prompt lo explica. `VERSION_DATOS` 28.
+  - **Kill-criteria, cumplidos.** Los tres casos tienen su test, en rojo antes del arreglo. **Once mutaciones en rojo**, cada una restaurada con verificación byte a byte:
+    - las tres reglas de `leyo`;
+    - la caja fuera del mapa;
+    - `sin_leer` sólo de la SBC;
+    - los campos repetidos;
+    - las dos notas de la emisora extranjera;
+    - la pestaña sin pasarlo;
+    - `extranjera_de` que levanta;
+    - el prompt.
+  - **La app, abierta desde las 17:20 del 2026-12-17, tiene cargado lo de antes.**
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 - **WIP 428 — Tarea 511 (OPINION-8K-FECHA-SIN-HORA) CERRADA 2026-12-17 — un 8-K va con su fecha y «sin hora», en la opinión y en la pestaña Noticias; deja la 514 y la 515** (`tests/test_opinion_8k_sin_hora_t511.py`) (`27341d0`) (origen: la 501, §7 (1)). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-17. Al bajarla, el CI de `7f575fe` (la 501) VERDE; el de `a5056bc` (su hash) todavía corría, y terminó VERDE. El de `27341d0`, **VERDE**.
   - **(1) `fecha_sin_hora`** (`analysis/news_digest.py`): la fecha de una fila de `sec_8k` que está a las 00:00:00 en punto. Sólo esa fuente: de las demás, una noticia a las 00:00 UTC puede ser una hora real (hay 80 en la base).
     - **En la opinión:**
