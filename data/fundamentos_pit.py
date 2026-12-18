@@ -138,6 +138,16 @@ CONCEPTOS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+# Tarea 512: desde qué día lee la app cada concepto que no estuvo desde el principio. Un almacén de
+# antes de la 505 no guarda ``conceptos``, y con esto se sabe si no leyó uno o si lo leyó y la empresa
+# no lo informa. El mismo día no se sabe (``generado`` es una fecha): decide si tiene algún registro.
+LEIDO_DESDE: dict[str, str] = {
+    "caja": "2026-11-20",  # tarea 441
+    "capex": "2026-11-20",
+    "ganancia_operativa": "2026-11-20",
+    "sbc": "2026-12-11",  # tarea 505
+}
+
 # Los de stock son instantáneos (un balance a una fecha); el resto cubre un período.
 INSTANTANEOS = frozenset({"patrimonio", "activos", "deuda_lp", "caja"})
 # Los que cambian con un split: los por acción se dividen y la cantidad de acciones se multiplica.
@@ -287,8 +297,19 @@ class Fundamentos:
         return sorted((end, r.val) for end, r in mejor.items())
 
     def leyo(self, concepto: str) -> bool:
-        """¿El almacén se armó leyendo ``concepto``? Con un registro de él, sí aunque no lo diga."""
-        return concepto in self.conceptos or any(r.concepto == concepto for r in self.registros)
+        """¿El almacén se armó leyendo ``concepto``? **Pura**.
+
+        Con ``conceptos`` (desde la 505), lo que dice. Sin él: con un registro del concepto, sí; si
+        no, según ``LEIDO_DESDE`` (tarea 512): uno que estuvo desde el principio, sí; uno que se sumó
+        después, sólo si el almacén es de un día posterior. El mismo día no se sabe, y sin registros
+        se toma como no leído.
+        """
+        if self.conceptos:
+            return concepto in self.conceptos
+        if any(r.concepto == concepto for r in self.registros):
+            return True
+        desde = LEIDO_DESDE.get(concepto)
+        return desde is None or self.generado[:10] > desde
 
     def al(self, fecha: str) -> dict[str, list[tuple[str, float]]]:
         """Todos los conceptos como se los conocía antes de ``fecha``."""

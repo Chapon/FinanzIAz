@@ -718,6 +718,7 @@ class AnalysisTab(QWidget):
                 clasificador_a_demanda,
                 completar_cotizacion,
                 consenso_de,
+                extranjera_de,
                 insiders_de,
                 noticias_y_cobertura,
                 pares_de,
@@ -752,6 +753,8 @@ class AnalysisTab(QWidget):
                 # Tarea 506: las operaciones de directivos, de Yahoo al pedir la opinión.
                 insiders=insiders_de(t),
                 consenso=consenso_de(t, bal),
+                # Tarea 512: una emisora extranjera va sin fundamentales, y la opinión dice por qué.
+                extranjera=extranjera_de(t),
             )
 
         self.opinion_card.set_contexto(ticker, _datos_para_claude)

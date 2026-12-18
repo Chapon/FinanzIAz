@@ -58,7 +58,7 @@ def test_la_sbc_de_crm_y_el_flujo_libre_menos_ella():
     assert u["sbc_musd"] == 3_509
     assert u["flujo_caja_libre_menos_sbc_musd"] == 10_893  # 14.402 − 3.509, como en la tarea
     assert filas["2025"]["flujo_caja_libre_menos_sbc_musd"] == 13_092 - 658 - 3_183
-    assert "sbc_sin_leer" not in u
+    assert "sin_leer" not in u
 
 
 def test_manda_la_linea_del_flujo_de_caja_y_si_no_esta_el_gasto_de_la_nota():
@@ -86,7 +86,7 @@ def test_sin_sbc_el_flujo_libre_menos_ella_va_null_y_no_el_flujo_libre_entero():
     assert u["sbc_musd"] is None
     assert u["flujo_caja_libre_menos_sbc_musd"] is None
     # El almacén sí la leyó: la empresa no la informó con los conceptos que lee la app.
-    assert "sbc_sin_leer" not in u
+    assert "sin_leer" not in u
 
 
 def test_sin_capex_no_hay_flujo_libre_menos_sbc_aunque_haya_sbc():
@@ -106,8 +106,10 @@ def test_un_almacen_de_antes_de_la_505_lo_dice_en_el_ultimo_anio():
     filas = _anuales(viejo)
     u = filas["2026"]
     assert u["sbc_musd"] is None and u["flujo_caja_libre_menos_sbc_musd"] is None
-    assert "2026-12-11" in u["sbc_sin_leer"]
-    assert "sbc_sin_leer" not in filas["2025"]
+    assert "2026-12-11" in u["sin_leer"] and "sbc_musd" in u["sin_leer"]
+    # Los demás conceptos los leía: el almacén es posterior a la 441 (tarea 512).
+    assert "caja_musd" not in u["sin_leer"]
+    assert "sin_leer" not in filas["2025"]
 
 
 def test_el_almacen_guarda_los_conceptos_que_leyo():
@@ -129,5 +131,5 @@ def test_sin_anios_no_hay_marca():
 
 def test_el_prompt_explica_la_sbc_y_sube_la_version():
     p = oc.SYSTEM_PROMPT
-    assert "sbc_musd" in p and "sbc_sin_leer" in p and "compensación en" in p
+    assert "sbc_musd" in p and "sin_leer" in p and "compensación en" in p
     assert oc.VERSION_DATOS >= 26

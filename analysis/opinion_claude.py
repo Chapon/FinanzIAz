@@ -94,7 +94,9 @@ DIAS_NOTICIAS = 14
 #  25 — el consenso de Yahoo de antes del último balance y el de hoy (504).
 #  26 — la compensación en acciones (SBC) y el flujo de caja libre menos ella, por año (505).
 #  27 — los 8-K van con su fecha y «sin hora»: antes, las 19:00 ET del día anterior (511).
-VERSION_DATOS = 27
+#  28 — lo que el almacén de EDGAR no leyó (sin_leer, en vez de sbc_sin_leer), y de una emisora
+#       extranjera por qué no van fundamentales y qué dicen sus insiders (512).
+VERSION_DATOS = 28
 RUEDAS_VOLUMEN = 20
 TRIMESTRES_SORPRESA = 4
 ANIOS_FUNDAMENTALES = 4
@@ -177,9 +179,11 @@ las dio, es por las promedio de ese año, no por las de hoy, y la nota lo dice. 
 También trae la caja al cierre, el capex (lo pagado por activos fijos), el flujo de caja libre \
 (flujo operativo menos capex) y la ganancia operativa. Y la SBC (sbc_musd, la compensación en \
 acciones, que el flujo operativo suma de vuelta porque no es caja) con el flujo de caja libre \
-menos ella: una SBC null es que el 10-K no la informó con los conceptos que lee la app; si el último \
-año trae sbc_sin_leer, el almacén de EDGAR es de antes de que la app la leyera y se completa cuando \
-la app lo rehaga. La app NO tiene las partidas no \
+menos ella: una SBC null es que el 10-K no la informó con los conceptos que lee la app. Si el último \
+año trae sin_leer, los campos que nombra van null porque el almacén de EDGAR es de antes de que la \
+app los leyera, no porque la empresa no los informe: se completan cuando la app lo rehaga. Si en \
+vez de fundamentales_anuales viene fundamentales_nota, es una emisora extranjera: la app no manda \
+sus fundamentales, su valuación ni sus múltiplos, y no es que la empresa no los publique. La app NO tiene las partidas no \
 recurrentes (los 10-K no las presentan de forma estándar): no las anotes en datos_faltantes; si \
 te parecen decisivas, decilo en los riesgos.
 - consenso compara el consenso de Yahoo de antes del último balance (la última foto de un día \
@@ -297,8 +301,12 @@ def armar_datos(
     cartera: dict | None = None,
     insiders: dict | None = None,
     consenso: dict | None = None,
+    extranjera: bool = False,
 ) -> dict:
     """El resumen que se manda a Claude. **Puro**: todo llega por parámetro.
+
+    ``extranjera`` (``extranjera_de``, tarea 512): sin fundamentales, va ``fundamentales_nota`` con el
+    porqué, y el bloque de insiders dice que una emisora extranjera no presenta el Form 4.
 
     ``obtenido`` es cuándo llegó el ``df`` a la pestaña (con zona horaria): con eso se sabe si la
     última barra es intradiaria (tarea 417). Sin él, ``estado_precio`` no se manda.
@@ -366,6 +374,8 @@ def armar_datos(
         datos["valuacion"] = v
     if anuales:
         datos["fundamentales_anuales"] = anuales
+    elif extranjera:
+        datos["fundamentales_nota"] = NOTA_EXTRANJERA
     # Tarea 502: las acciones de hoy, de Yahoo al pedir (``completar_cotizacion``).
     m = bloque_multiplos(ultimo, anuales, (company or {}).get("implied_shares"))
     if m:
@@ -376,7 +386,9 @@ def armar_datos(
         datos["consenso"] = consenso
     if insiders:
         # Tarea 506: va también sin operaciones; la nota dice si no hubo o si Yahoo no contestó.
-        datos["insiders"] = insiders
+        datos["insiders"] = (
+            dict(insiders, emisora_extranjera=NOTA_INSIDERS_EXTRANJERA) if extranjera else insiders
+        )
     yf_ = {
         "pe_trailing": _num((company or {}).get("pe_ratio")),
         "eps_trailing": _num((company or {}).get("eps")),
@@ -1033,6 +1045,36 @@ def cartera_de(nombre: str | None = None) -> dict | None:
         return None
 
 
+# Tarea 512: los campos de ``fundamentales_anuales`` que salen de cada concepto que no estuvo desde el
+# principio (``fundamentos_pit.LEIDO_DESDE``).
+CAMPOS_DE_CONCEPTO: dict[str, tuple[str, ...]] = {
+    "caja": ("caja_musd",),
+    "capex": ("capex_musd", "flujo_caja_libre_musd", "flujo_caja_libre_menos_sbc_musd"),
+    "ganancia_operativa": ("ganancia_operativa_musd", "margen_operativo_pct"),
+    "sbc": ("sbc_musd", "flujo_caja_libre_menos_sbc_musd"),
+}
+NOTA_EXTRANJERA = (
+    "emisora extranjera (reporta en IFRS o presenta 20-F/40-F): sus números de EDGAR no están en la "
+    "moneda ni en la unidad del precio, así que la app no manda fundamentales, valuación ni múltiplos; "
+    "no es que la empresa no los publique"
+)
+NOTA_INSIDERS_EXTRANJERA = (
+    "es una emisora extranjera: sus directivos, en general, no presentan el Form 4 (la sección 16 no "
+    "se le aplica), así que que Yahoo no informe operaciones no dice si compraron o vendieron"
+)
+
+
+def extranjera_de(ticker: str) -> bool:
+    """¿El almacén de EDGAR de ``ticker`` es de una emisora extranjera? Sin red; nunca levanta (512)."""
+    try:
+        from data import fundamentos_pit as fp
+
+        fund = fp.cargar(ticker)
+        return bool(fund is not None and fund.extranjera)
+    except Exception:
+        return False
+
+
 def fundamentales_anuales(fund, fecha: str, splits=None, n: int = ANIOS_FUNDAMENTALES) -> list[dict]:
     """Los últimos ``n`` años fiscales de EDGAR, en millones de USD y márgenes en % (418).
 
@@ -1055,11 +1097,14 @@ def fundamentales_anuales(fund, fecha: str, splits=None, n: int = ANIOS_FUNDAMEN
     capex = dict(fund.serie("capex", fecha))
     operativa = dict(fund.serie("ganancia_operativa", fecha))
     sbc = dict(fund.serie("sbc", fecha))
-    # Un almacén de antes de la 505 no la leyó: la SBC va null igual, pero no es que no se informe.
+    # Tareas 505 y 512: un almacén de antes de que la app leyera un concepto lo tiene null, pero no es
+    # que la empresa no lo informe. MARA (almacén del 2026-11-20) iba sin caja ni capex, sin decirlo.
+    campos = [c for k, cs in CAMPOS_DE_CONCEPTO.items() if not fund.leyo(k) for c in cs]
     sin_leer = (
-        None
-        if fund.leyo("sbc")
-        else f"el almacén de EDGAR es del {fund.generado or '¿?'}, de antes de que la app leyera la SBC"
+        f"el almacén de EDGAR es del {fund.generado or '¿?'}, de antes de que la app leyera "
+        f"{', '.join(dict.fromkeys(campos))}: van null aunque el 10-K los informe"
+        if campos
+        else None
     )
     fines = sorted(set(ventas) | set(ganancia))[-n:]
 
@@ -1110,7 +1155,7 @@ def fundamentales_anuales(fund, fecha: str, splits=None, n: int = ANIOS_FUNDAMEN
             }
         )
     if sin_leer and out:
-        out[-1]["sbc_sin_leer"] = sin_leer
+        out[-1]["sin_leer"] = sin_leer
     return out
 
 

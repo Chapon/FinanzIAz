@@ -20,7 +20,28 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 429 — Tarea 512 (OPINION-FALTANTES-SIN-MOTIVO) CERRADA 2026-12-17 — la opinión dice qué no leyó el almacén de EDGAR, por qué no van los fundamentales de una emisora extranjera, y que sus directivos no presentan el Form 4** (`tests/test_opinion_faltantes_t512.py`) (origen: la 501, §7 (1)). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-17. Al bajarla, el CI de `27341d0` (la 511) VERDE; el de `8e06693` (su hash) todavía corría.
+  - **(1) `sin_leer`, para todo concepto que el almacén no leyó.** Reemplaza a `sbc_sin_leer` (la 505). Va en el último año, con los campos que quedan en null.
+    - `Fundamentos.leyo` decide así:
+      - con `conceptos` (desde la 505), lo que dice la lista;
+      - sin ella, con un registro del concepto, sí;
+      - si no, `LEIDO_DESDE` (`data/fundamentos_pit.py`): un concepto que estuvo desde el principio, sí; uno de la 441 o de la 505, sólo si el almacén es de un día posterior. El mismo día no se sabe, y sin registros cuenta como no leído.
+    - Contra los almacenes reales, el 2026-12-11: MARA (2026-11-20) y MSFT (2026-10-21) dan caja, capex, ganancia operativa y SBC; NVDA (2026-11-23) y CRM (2026-12-11), sólo la SBC.
+  - **(2) Emisora extranjera.** `extranjera_de` lee el almacén, sin red. La pestaña lo pasa a `armar_datos(extranjera=...)`.
+    - Sin fundamentales, va `fundamentales_nota`: sus números de EDGAR no están en la moneda ni en la unidad del precio (por eso la 382 no la valúa), y no es que la empresa no los publique. EMBJ da `extranjera`.
+  - **(3) Los insiders de una emisora extranjera.** El bloque suma `emisora_extranjera`: sus directivos, en general, no presentan el Form 4 (la sección 16 no se le aplica), así que que Yahoo no informe operaciones no dice si compraron o vendieron. La nota del bloque no se toca.
+  - El prompt lo explica. `VERSION_DATOS` 28.
+  - **Kill-criteria, cumplidos.** Los tres casos tienen su test, en rojo antes del arreglo. **Once mutaciones en rojo**, cada una restaurada con verificación byte a byte:
+    - las tres reglas de `leyo`;
+    - la caja fuera del mapa;
+    - `sin_leer` sólo de la SBC;
+    - los campos repetidos;
+    - las dos notas de la emisora extranjera;
+    - la pestaña sin pasarlo;
+    - `extranjera_de` que levanta;
+    - el prompt.
+  - **La app, abierta desde las 17:20 del 2026-12-17, tiene cargado lo de antes.**
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -812,6 +833,8 @@ Nada en marcha.
 > **Repriorizado 2026-12-17c** al cerrar la **511** (los 8-K con su fecha y sin hora), con dos tareas nuevas: la **514** (las fechas en UTC del briefing y de `news_feed`), que va detrás de la 510 porque es del mismo tipo que la 511 y barata, y la **515** (la hora de aceptación de los 8-K), fuera de la cola. La **494** y la **327** siguen esperando la app cerrada (se reabrió el 2026-12-17 a las 17:20). El orden queda **511 → 494 → 327 → 512 → 510 → 514 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio; la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-17d** con el hash de la **511** (los 8-K con su fecha y sin hora), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada (se reabrió el 2026-12-17 a las 17:20), así que la próxima trabajable es la **512**. El orden queda **494 → 327 → 512 → 510 → 514 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-17e** al cerrar la **512** (lo que falta, con su motivo), sin tareas nuevas. La **494** y la **327** siguen esperando la app cerrada. El orden queda **512 → 494 → 327 → 510 → 514 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
