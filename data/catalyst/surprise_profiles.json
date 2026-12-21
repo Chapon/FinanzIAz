@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "built_at": "2026-12-11T15:29:19.699177+00:00",
+    "built_at": "2026-12-21T00:58:22.040317+00:00",
     "source": "yfinance.get_earnings_dates",
     "version": "v0-free-T-CAT-5a",
     "caveat": "current-estimate per quarter, not point-in-time (T-CAT-5b replaces this)",
@@ -37,10 +37,10 @@
       "n_quarters": 24,
       "beat_rate": 0.9167,
       "miss_rate": 0.0833,
-      "mean_surprise": 0.033912,
-      "median_surprise": 0.037972,
-      "last_surprise": 0.034591,
-      "directional_score": 0.5271
+      "mean_surprise": 0.032852,
+      "median_surprise": 0.033835,
+      "last_surprise": 0.033079,
+      "directional_score": 0.5263
     },
     "ADBE": {
       "ticker": "ADBE",
@@ -467,10 +467,10 @@
       "n_quarters": 24,
       "beat_rate": 0.875,
       "miss_rate": 0.125,
-      "mean_surprise": 0.055173,
+      "mean_surprise": 0.056626,
       "median_surprise": 0.055476,
-      "last_surprise": 0.041667,
-      "directional_score": 0.4941
+      "last_surprise": 0.12766,
+      "directional_score": 0.4953
     },
     "GM": {
       "ticker": "GM",
@@ -777,10 +777,10 @@
       "n_quarters": 24,
       "beat_rate": 0.9167,
       "miss_rate": 0.0833,
-      "mean_surprise": 0.069238,
-      "median_surprise": 0.071936,
-      "last_surprise": 0.050283,
-      "directional_score": 0.5554
+      "mean_surprise": 0.065419,
+      "median_surprise": 0.062269,
+      "last_surprise": 0.038762,
+      "directional_score": 0.5523
     },
     "NEE": {
       "ticker": "NEE",
@@ -805,12 +805,12 @@
     "NKE": {
       "ticker": "NKE",
       "n_quarters": 24,
-      "beat_rate": 0.9583,
+      "beat_rate": 0.9167,
       "miss_rate": 0.0417,
-      "mean_surprise": 0.261683,
-      "median_surprise": 0.244048,
-      "last_surprise": 0.090909,
-      "directional_score": 0.7593
+      "mean_surprise": 0.25093,
+      "median_surprise": 0.237469,
+      "last_surprise": 0.0,
+      "directional_score": 0.7257
     },
     "NOC": {
       "ticker": "NOC",
@@ -877,10 +877,10 @@
       "n_quarters": 24,
       "beat_rate": 0.75,
       "miss_rate": 0.25,
-      "mean_surprise": 0.053077,
+      "mean_surprise": 0.053884,
       "median_surprise": 0.040815,
-      "last_surprise": 0.103448,
-      "directional_score": 0.3425
+      "last_surprise": 0.079365,
+      "directional_score": 0.3431
     },
     "OXY": {
       "ticker": "OXY",
