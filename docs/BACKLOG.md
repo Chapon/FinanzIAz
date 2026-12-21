@@ -20,7 +20,27 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 432 — Tareas 494 y 327 (EMBJ-REGISTRAR-SPLIT y CSV-COMISIONES-NEGATIVAS) CERRADAS 2026-12-20 — «Mis Acciones» recargada desde el CSV de Yahoo del 2026-12-20: EMBJ se vendió antes del split y queda cerrada, y las dos comisiones negativas van positivas** (`scripts/reemplazar_cartera_csv.py`) (origen: la 492 y la 324). Las dos esperaban la app cerrada. Chapa la cerró el 2026-12-20 para cargar el CSV nuevo de su cartera. Al abrirla, el CI de `43305ae` (la 514) VERDE; el de `fa3d1ee`, que lleva su hash (`bdae8a2`) y el refresh de `surprise_profiles.json` que la app regeneró al abrirse, todavía corría.
+  - **La carga.** `reemplazar_cartera_csv.py --aplicar` con una copia del CSV que sólo cambia el signo de las dos comisiones.
+    - Backup antes: `backups/finanzias_2026-12-20_22-10-21_pre-reemplazar-cartera-csv.db`.
+    - Borró 12 posiciones y creó 15, con 32 transacciones.
+    - Entran AVGO (32 a 312,525), MU (15 a 730, después de una vuelta del 23/11 al 09/12) y TTWO (comprada y vendida). Se cierran EMBJ, MSFT, INTC y TEAM.
+    - NVDA vendió sus 120 el 06/11 y recompró 80 a 165 el 23/11. TSLA viene sin operaciones y se omite.
+  - **494.** El CSV trae la venta de las 17 EMBJ el 2026-11-10 a 81,62, seis días antes del split 4:1 del 16/11. No hay split que registrar: la posición queda cerrada, con una realizada de US$ 404,77. Es la opción (b) de la tarea, y lo que *«diga el CSV»* de sus kill-criteria.
+    - **El aviso de la 492 ya no sale.** Se corrió `splits_sin_registrar` con el split real (2026-11-16, 4:1). La EMBJ de antes de la recarga (una compra de 17) lo da; la de ahora (compra y venta), no, porque la víspera tenía cero. NVDA tampoco, con su 10:1 registrado.
+    - Con `get_split_events` sin red la prueba no distingue, porque devuelve vacío para todos: por eso los splits se pasaron a mano.
+    - **Home**, con `resumen_home` sobre la base recargada: 8 abiertas, valor US$ 50.450,39, costo 49.372,07 y ganancia +1.078,32, igual que la cuenta a mano con los mismos precios.
+  - **327.** MARA BUY −0,83 y KO SELL −0,38 pasan a +0,83 y +0,38, como decidió Chapa el 2026-12-04 (error de carga).
+    - La realizada de KO baja de 49,23 a 48,47.
+    - El costo por acción de MARA sigue en 9,56: la app no suma la comisión al costo promedio, la descuenta al realizar. Con ella, la base es US$ 1.320,11 en vez de 1.318,45.
+  - **Kill-criteria, cumplidos.** La realizada de los diez tickers con ventas, recalculada por FIFO desde las transacciones guardadas, es la del dry-run:
+    - NVDA 11.841,79 (con el split 10:1 y las comisiones), MSFT 4.595,65, META 1.597,12, AAPL 782,17, INTC 652,78;
+    - MU 632,55, TTWO 582,68, EMBJ 404,77, KO 48,47 y TEAM −154,60.
+
+    No queda ninguna comisión negativa en la base.
+  - **Un hallazgo, anotado como tarea: la 520.** El CSV de Yahoo sigue trayendo las dos comisiones negativas, y el importador las acepta sin avisar: vuelven en cada export.
+  - **No toca el código:** el cambio es de datos, en `finanzias.db`, que no se versiona. La app está cerrada desde la carga.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -824,6 +844,8 @@ Nada en marcha.
 > **Repriorizado 2026-12-18** al cerrar la **514** (las fechas del briefing y de `news_feed`), sin tareas nuevas. La **494** y la **327** siguen esperando la app cerrada. El orden queda **514 → 494 → 327 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-18b** con el hash de la **514** (las fechas del briefing y de `news_feed`), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada, así que la próxima trabajable es la **513**. El orden queda **494 → 327 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-20** al cerrar la **494** y la **327** («Mis Acciones» recargada desde el CSV de Yahoo del 2026-12-20, con la app cerrada), con una tarea nueva: la **520** (el importador acepta una comisión negativa sin avisar), de severidad baja y detrás de la 519. El orden queda **494 → 327 → 513 → 519 → 520 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2373,6 +2395,19 @@ Nada en marcha.
 - **Alcance.** (1) Reproducirlo con `tests/lock_real.py`: una cuenta con un dividendo por acreditar y un `prices_provider` que escribe su cache por otra conexión. (2) Si se reproduce, pedir los precios antes de cualquier escritura de la sesión (o acreditar después de pedirlos, cuidando que el efectivo siga entrando al sizing de ese scan, que es la razón por la que la 222 lo puso antes de la estrategia). (3) Si no, decir por qué no y cerrar.
 - **Kill-criteria.** El test contra el lock real, en rojo antes del arreglo y en verde después; la paridad de la 461 sin regrabar. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna. Toca el motor vivo: va primera de la cola.
+
+### 520. CSV-COMISION-NEGATIVA-SIN-AVISO — El importador del CSV de Yahoo acepta una comisión negativa sin avisar, y el export de Yahoo sigue trayendo las dos de la 327, que Chapa dio por errores de carga  ·  origen: la 327 (2026-12-20) · severidad **BAJA** (la realizada y la base de costo de la cartera real, por centavos; display-only)
+
+- **Qué pasa.**
+  - `parse_csv` (`data/csv_importer.py`) lee `Commission` con `float()` y no mira el signo.
+  - El CSV de Yahoo del 2026-12-20 trae otra vez MARA BUY −0,83 y KO SELL −0,38. Chapa dijo el 2026-12-04 que son errores de carga.
+  - En la recarga de la 494 y la 327 se pasaron a positivas a mano, en una copia del CSV. El dry-run de `reemplazar_cartera_csv.py` no avisó nada: `warnings` vino vacío.
+  - Mientras Chapa no las corrija en Yahoo, vuelven en cada export, por `reemplazar_cartera_csv.py` o por el diálogo de importación de la app (`ui/import_dialog.py`, que muestra los mismos avisos).
+- **Alcance.**
+  1. Que el parser avise de cada comisión negativa, con su línea, su ticker y su valor.
+  2. Decidir con Chapa entre pasarla a positiva sola o sólo avisar.
+- **Kill-criteria.** Un test con una comisión negativa, en el que el parser de hoy no avisa y el nuevo sí. Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna para (1). (2) necesita la respuesta de Chapa.
 
 ### 519. SCRIPTS-SIN-HELP — Ocho scripts de `scripts/` no leen `--help` y hacen su trabajo igual: `lock_requirements.py --help` reescribió el lock, y dos de los otros escriben la config de la app  ·  origen: la 500 (2026-12-11) · severidad **MEDIA** (un `--help` puede pisar `~/.finanzias/settings.json` con la app abierta)
 
