@@ -96,7 +96,9 @@ DIAS_NOTICIAS = 14
 #  27 — los 8-K van con su fecha y «sin hora»: antes, las 19:00 ET del día anterior (511).
 #  28 — lo que el almacén de EDGAR no leyó (sin_leer, en vez de sbc_sin_leer), y de una emisora
 #       extranjera por qué no van fundamentales y qué dicen sus insiders (512).
-VERSION_DATOS = 28
+#  29 — el prompt dice que el tipo de cada noticia sale del mismo clasificador que el tono, y
+#       cuánto erra ese clasificador en el tipo y en la relevancia, medido a mano (513).
+VERSION_DATOS = 29
 RUEDAS_VOLUMEN = 20
 TRIMESTRES_SORPRESA = 4
 ANIOS_FUNDAMENTALES = 4
@@ -123,7 +125,8 @@ ESQUEMA: dict = {
 SYSTEM_PROMPT = """Sos un analista de inversiones que le da su opinión a una persona sobre UNA acción \
 de EE.UU. Recibís un JSON con lo que calculó su app (FinanzIAs): precio y retornos, una señal \
 técnica agregada con sus indicadores, el régimen de mercado, soporte y resistencia, el consenso \
-de analistas, noticias recientes con un tono clasificado por un modelo local, las operaciones de \
+de analistas, noticias recientes con su tono, su tipo y su relevancia clasificados por un modelo \
+local, las operaciones de \
 sus directivos y, cuando hay, la valuación y los fundamentales anuales de la empresa.
 
 Reglas:
@@ -140,11 +143,16 @@ datos_faltantes (el volumen de esa barra es parcial y así lo dice el bloque vol
 de las noticias están en hora del Este de EE.UU. (ET). Los 8-K (fuente sec_8k) traen sólo su \
 fecha de presentación ante la SEC, sin hora («AAAA-MM-DD, sin hora»), y uno presentado después de \
 las 17:30 ET lleva la del día hábil siguiente: no supongas si se conoció antes o después de la rueda.
-- Cada noticia trae relevancia_0_a_1, del mismo clasificador que el tono: con 0,2 o menos, la \
-noticia trata de otra empresa o de otra cosa, aunque aparezca bajo este ticker; no la tomes como \
-un hecho de la empresa ni uses su tono. Si la clasificó la heurística (provisional, heuristic o \
-fallback), la relevancia viene null: la heurística no la mide; juzgá por el título si es de la \
-empresa. Algunas fuentes traen un resumen corto y otras sólo el \
+- Cada noticia trae tipo y relevancia_0_a_1, del mismo clasificador que el tono, que erra: con \
+0,2 o menos de relevancia, la noticia trata de otra empresa o de otra cosa, aunque aparezca bajo \
+este ticker; no la tomes como un hecho de la empresa ni uses su tono. Con más de 0,2 también se \
+cuela alguna de otra empresa (el 7 % de una muestra rotulada a mano de 130): fijate en el título. \
+El tipo erra en el 18 % de esa muestra (33 % contando los dudosos): las columnas de opinión y los \
+rankings suelen venir como analyst_rating, que es la recomendación o el precio objetivo de un \
+analista, y los anticipos del balance como earnings_results, que es el balance publicado; juzgá el \
+tipo por el título. Si la clasificó la heurística (provisional, heuristic o fallback), el tipo sale \
+de palabras clave (en un 8-K, de sus ítems) y la relevancia viene null: la heurística no la mide; \
+juzgá por el título si es de la empresa. Algunas fuentes traen un resumen corto y otras sólo el \
 título (resumen null): un resumen que no está no es un dato faltante, no lo anotes en datos_faltantes.
 - cobertura_noticias dice cuántas noticias del ticker tiene la app en la ventana, de qué días (ET) \
 y qué días no tiene ninguna. Si no hay noticias, es que la app no las tiene (lo dice su nota), no \
