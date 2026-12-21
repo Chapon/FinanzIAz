@@ -20,27 +20,7 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-- **WIP 432 — Tareas 494 y 327 (EMBJ-REGISTRAR-SPLIT y CSV-COMISIONES-NEGATIVAS) CERRADAS 2026-12-20 — «Mis Acciones» recargada desde el CSV de Yahoo del 2026-12-20: EMBJ se vendió antes del split y queda cerrada, y las dos comisiones negativas van positivas** (`scripts/reemplazar_cartera_csv.py`) (origen: la 492 y la 324). Las dos esperaban la app cerrada. Chapa la cerró el 2026-12-20 para cargar el CSV nuevo de su cartera. Al abrirla, el CI de `43305ae` (la 514) VERDE; el de `fa3d1ee`, que lleva su hash (`bdae8a2`) y el refresh de `surprise_profiles.json` que la app regeneró al abrirse, todavía corría.
-  - **La carga.** `reemplazar_cartera_csv.py --aplicar` con una copia del CSV que sólo cambia el signo de las dos comisiones.
-    - Backup antes: `backups/finanzias_2026-12-20_22-10-21_pre-reemplazar-cartera-csv.db`.
-    - Borró 12 posiciones y creó 15, con 32 transacciones.
-    - Entran AVGO (32 a 312,525), MU (15 a 730, después de una vuelta del 23/11 al 09/12) y TTWO (comprada y vendida). Se cierran EMBJ, MSFT, INTC y TEAM.
-    - NVDA vendió sus 120 el 06/11 y recompró 80 a 165 el 23/11. TSLA viene sin operaciones y se omite.
-  - **494.** El CSV trae la venta de las 17 EMBJ el 2026-11-10 a 81,62, seis días antes del split 4:1 del 16/11. No hay split que registrar: la posición queda cerrada, con una realizada de US$ 404,77. Es la opción (b) de la tarea, y lo que *«diga el CSV»* de sus kill-criteria.
-    - **El aviso de la 492 ya no sale.** Se corrió `splits_sin_registrar` con el split real (2026-11-16, 4:1). La EMBJ de antes de la recarga (una compra de 17) lo da; la de ahora (compra y venta), no, porque la víspera tenía cero. NVDA tampoco, con su 10:1 registrado.
-    - Con `get_split_events` sin red la prueba no distingue, porque devuelve vacío para todos: por eso los splits se pasaron a mano.
-    - **Home**, con `resumen_home` sobre la base recargada: 8 abiertas, valor US$ 50.450,39, costo 49.372,07 y ganancia +1.078,32, igual que la cuenta a mano con los mismos precios.
-  - **327.** MARA BUY −0,83 y KO SELL −0,38 pasan a +0,83 y +0,38, como decidió Chapa el 2026-12-04 (error de carga).
-    - La realizada de KO baja de 49,23 a 48,47.
-    - El costo por acción de MARA sigue en 9,56: la app no suma la comisión al costo promedio, la descuenta al realizar. Con ella, la base es US$ 1.320,11 en vez de 1.318,45.
-  - **Kill-criteria, cumplidos.** La realizada de los diez tickers con ventas, recalculada por FIFO desde las transacciones guardadas, es la del dry-run:
-    - NVDA 11.841,79 (con el split 10:1 y las comisiones), MSFT 4.595,65, META 1.597,12, AAPL 782,17, INTC 652,78;
-    - MU 632,55, TTWO 582,68, EMBJ 404,77, KO 48,47 y TEAM −154,60.
-
-    No queda ninguna comisión negativa en la base.
-  - **Un hallazgo, anotado como tarea: la 520.** El CSV de Yahoo sigue trayendo las dos comisiones negativas, y el importador las acepta sin avisar: vuelven en cada export.
-  - **No toca el código:** el cambio es de datos, en `finanzias.db`, que no se versiona. La app está cerrada desde la carga.
-  - **Los cuatro comandos corrieron después de escribir este registro.**
+Nada en marcha.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -846,6 +826,8 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 > **Repriorizado 2026-12-18b** con el hash de la **514** (las fechas del briefing y de `news_feed`), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **494** y la **327** siguen esperando la app cerrada, así que la próxima trabajable es la **513**. El orden queda **494 → 327 → 513 → 519 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-20** al cerrar la **494** y la **327** («Mis Acciones» recargada desde el CSV de Yahoo del 2026-12-20, con la app cerrada), con una tarea nueva: la **520** (el importador acepta una comisión negativa sin avisar), de severidad baja y detrás de la 519. El orden queda **494 → 327 → 513 → 519 → 520 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-20b** con el hash de la **494** y la **327** (la recarga de «Mis Acciones»), con una tarea nueva: la **521** (`check_ci.py` da rojo un run que el CI canceló por un push posterior), de severidad baja y detrás de la 520. La próxima es la **513**. El orden queda **513 → 519 → 520 → 521 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2396,6 +2378,25 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 - **Kill-criteria.** El test contra el lock real, en rojo antes del arreglo y en verde después; la paridad de la 461 sin regrabar. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna. Toca el motor vivo: va primera de la cola.
 
+### 521. CI-CANCELADO-POR-UN-PUSH-POSTERIOR — `check_ci.py` da ROJO un run que el CI canceló porque llegó otro push a `main` (`cancel-in-progress`), aunque no falló nada y el run nuevo, que lo contiene, está verde  ·  origen: la 494 y la 327 (2026-12-20) · severidad **BAJA** (un rojo falso frena un cierre por la regla 7; no toca la app)
+
+- **Qué pasa.**
+  - `.github/workflows/ci.yml` declara `concurrency` con `cancel-in-progress: true`: un push a `main` cancela el run en curso del anterior.
+  - El 2026-12-20 se pushearon `bdae8a2` (el hash de la 514) y, once segundos después, `fa3d1ee` (el refresh de `surprise_profiles.json`).
+    - El run de `bdae8a2` terminó `cancelled`, con sus cuatro jobs cancelados.
+    - El de `fa3d1ee`, que contiene a `bdae8a2`, terminó VERDE.
+  - `check_ci.py --sha bdae8a2` dice *«ROJO (cancelled)»* y sale con 1. Es a propósito: su docstring cuenta como rojo un cancelado con algún job, y la 430 separó sólo el cancelado **sin** jobs.
+  - Con la regla 7 a la letra, un rojo frena el cierre (*«se arregla antes de seguir»*), y acá no hay nada que arreglar.
+  - Pushear los dos commits juntos tampoco lo evita: el CI corre sólo sobre el último, y el primero queda sin run.
+- **Alcance.**
+  1. Con un run `cancelled`, `check_ci` busca un run posterior del mismo workflow en la misma rama cuyo sha contenga al cancelado (`git merge-base --is-ancestor`). Si lo encuentra, lo dice (*«cancelado por el push de <sha>»*) y da el veredicto de ese run, o *no se sabe* si todavía corre.
+  2. Que la regla 7 diga si un cierre puede citar el run que lo contiene.
+- **Kill-criteria.**
+  - Un test con un run cancelado y uno posterior verde que lo contiene: la versión de hoy da 1 (rojo) y la nueva no.
+  - Uno con un cancelado sin run posterior, que sigue en rojo.
+  - Los cuatro comandos y el CI en verde.
+- **Dependencias:** ninguna.
+
 ### 520. CSV-COMISION-NEGATIVA-SIN-AVISO — El importador del CSV de Yahoo acepta una comisión negativa sin avisar, y el export de Yahoo sigue trayendo las dos de la 327, que Chapa dio por errores de carga  ·  origen: la 327 (2026-12-20) · severidad **BAJA** (la realizada y la base de costo de la cartera real, por centavos; display-only)
 
 - **Qué pasa.**
@@ -2678,7 +2679,7 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 - **Kill-criteria.** Con el aislamiento, el test de la 492 **sin** fijar los cierres da en Windows lo mismo que dio en el CI (el caso de hoy, reproducido acá); la medición de (1) en el informe; los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna.
 
-### 494. EMBJ-REGISTRAR-SPLIT — Corregir EMBJ en «Mis Acciones»: 17 acciones a US$ 57,81 son 68 a 14,45 desde el split 4:1 del 2026-11-16  ·  origen: la 492 (2026-12-10), que separó la corrección de la cartera del aviso · severidad **MEDIA** (plata real de Chapa mostrada mal; display-only) · **necesita a Chapa**
+### 494. ~~EMBJ-REGISTRAR-SPLIT — Corregir EMBJ en «Mis Acciones»: 17 acciones a US$ 57,81 son 68 a 14,45 desde el split 4:1 del 2026-11-16~~ · **CERRADA 2026-12-20 — el CSV de Yahoo del 2026-12-20 trae la venta de EMBJ el 2026-11-10, antes del split: la posición queda cerrada y no hay split que registrar** (`5aad2dc`) · **movida a *Hecho reciente* con el detalle, junto con la 327**  ·  origen: la 492 (2026-12-10), que separó la corrección de la cartera del aviso · severidad **MEDIA** (plata real de Chapa mostrada mal; display-only) · **necesita a Chapa**
 
 - **Qué pasa.** Lo que dijo la 492: Yahoo informa un split 4:1 de EMBJ el 2026-11-16 y «Mis Acciones» tiene 17 acciones a 57,81 (una compra, 2025-08-04, del CSV). Desde la 492 Home y la opinión lo **avisan**; los números siguen mal hasta registrarlo.
 - **Lo que elige Chapa.** (a) Que la app registre el split como lo hace la importación de la 324 con un par aceptado: la compra pasa a 68 a 14,4525, con la nota *«Ajustado por split 4:1 del 2026-11-16 (original: 17 a $57.81)»*, y la posición se recalcula; o (b) re-importar el CSV de Yahoo con *reemplazar*, si su cartera ya trae el par del split.
@@ -3860,7 +3861,7 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 - **Qué hay que hacer.** Reproducir la suite completa con el `.venv` guardando la salida, y ver si es orden (un fixture que otro test deja sucio) o algo transitorio. Si es orden, también puede romper el CI.
 - **Kill-criteria.** La causa nombrada y, si es un defecto, arreglado con un test que lo fije; si no se reproduce en 3 corridas, se cierra diciéndolo.
 
-### 327. CSV-COMISIONES-NEGATIVAS — El CSV de Yahoo de Chapa trae comisiones negativas (MARA BUY −0,83; KO SELL −0,38) y se importaron tal cual  ·  origen: la 324 · severidad **BAJA** · **necesita a Chapa**
+### 327. ~~CSV-COMISIONES-NEGATIVAS — El CSV de Yahoo de Chapa trae comisiones negativas (MARA BUY −0,83; KO SELL −0,38) y se importaron tal cual~~ · **CERRADA 2026-12-20 — las dos van positivas en la recarga de «Mis Acciones» del 2026-12-20; deja la 520** (`5aad2dc`) · **movida a *Hecho reciente* con el detalle, junto con la 494**  ·  origen: la 324 · severidad **BAJA** · **necesita a Chapa**
 
 - **Qué pasa.** Una comisión negativa en una compra **baja** el costo, y en una venta **sube** la realizada (KO: +$49,23 incluye los $0,38). Puede ser un reintegro real del bróker o un error de carga en Yahoo.
 - **Decisión de Chapa.** ¿Son reintegros reales? Si no, se corrigen a positivas (o a cero) en la DB, con la app cerrada.
@@ -5978,6 +5979,27 @@ Todo lo de arriba se construye sobre datos gratuitos con límites conocidos; ten
 
 Lo cerrado, del más nuevo al más viejo. **Hasta la tarea 338 (2026-10-09)** los cierres se apilaban en *En curso* como «WIP NNN … CERRADA» —eran 288 entradas: 228 «WIP», del 0 al 278, y 60 de contexto y de decisiones—; se movieron acá **enteras y en su orden**. Debajo de ellos siguen los `[x]` de julio, que es donde la sección se había dejado de usar.
 
+- **WIP 432 — Tareas 494 y 327 (EMBJ-REGISTRAR-SPLIT y CSV-COMISIONES-NEGATIVAS) CERRADAS 2026-12-20 — «Mis Acciones» recargada desde el CSV de Yahoo del 2026-12-20: EMBJ se vendió antes del split y queda cerrada, y las dos comisiones negativas van positivas** (`scripts/reemplazar_cartera_csv.py`) (`5aad2dc`) (origen: la 492 y la 324). Las dos esperaban la app cerrada. Chapa la cerró el 2026-12-20 para cargar el CSV nuevo de su cartera. Al abrirla, el CI de `43305ae` (la 514) VERDE; el de `fa3d1ee`, que lleva su hash (`bdae8a2`) y el refresh de `surprise_profiles.json` que la app regeneró al abrirse, todavía corría, y terminó VERDE; el de `bdae8a2` salió cancelado, porque `fa3d1ee` se pusheó once segundos después y el CI cancela el run anterior (la **521**). El de `5aad2dc`, **VERDE**.
+  - **La carga.** `reemplazar_cartera_csv.py --aplicar` con una copia del CSV que sólo cambia el signo de las dos comisiones.
+    - Backup antes: `backups/finanzias_2026-12-20_22-10-21_pre-reemplazar-cartera-csv.db`.
+    - Borró 12 posiciones y creó 15, con 32 transacciones.
+    - Entran AVGO (32 a 312,525), MU (15 a 730, después de una vuelta del 23/11 al 09/12) y TTWO (comprada y vendida). Se cierran EMBJ, MSFT, INTC y TEAM.
+    - NVDA vendió sus 120 el 06/11 y recompró 80 a 165 el 23/11. TSLA viene sin operaciones y se omite.
+  - **494.** El CSV trae la venta de las 17 EMBJ el 2026-11-10 a 81,62, seis días antes del split 4:1 del 16/11. No hay split que registrar: la posición queda cerrada, con una realizada de US$ 404,77. Es la opción (b) de la tarea, y lo que *«diga el CSV»* de sus kill-criteria.
+    - **El aviso de la 492 ya no sale.** Se corrió `splits_sin_registrar` con el split real (2026-11-16, 4:1). La EMBJ de antes de la recarga (una compra de 17) lo da; la de ahora (compra y venta), no, porque la víspera tenía cero. NVDA tampoco, con su 10:1 registrado.
+    - Con `get_split_events` sin red la prueba no distingue, porque devuelve vacío para todos: por eso los splits se pasaron a mano.
+    - **Home**, con `resumen_home` sobre la base recargada: 8 abiertas, valor US$ 50.450,39, costo 49.372,07 y ganancia +1.078,32, igual que la cuenta a mano con los mismos precios.
+  - **327.** MARA BUY −0,83 y KO SELL −0,38 pasan a +0,83 y +0,38, como decidió Chapa el 2026-12-04 (error de carga).
+    - La realizada de KO baja de 49,23 a 48,47.
+    - El costo por acción de MARA sigue en 9,56: la app no suma la comisión al costo promedio, la descuenta al realizar. Con ella, la base es US$ 1.320,11 en vez de 1.318,45.
+  - **Kill-criteria, cumplidos.** La realizada de los diez tickers con ventas, recalculada por FIFO desde las transacciones guardadas, es la del dry-run:
+    - NVDA 11.841,79 (con el split 10:1 y las comisiones), MSFT 4.595,65, META 1.597,12, AAPL 782,17, INTC 652,78;
+    - MU 632,55, TTWO 582,68, EMBJ 404,77, KO 48,47 y TEAM −154,60.
+
+    No queda ninguna comisión negativa en la base.
+  - **Un hallazgo, anotado como tarea: la 520.** El CSV de Yahoo sigue trayendo las dos comisiones negativas, y el importador las acepta sin avisar: vuelven en cada export.
+  - **No toca el código:** el cambio es de datos, en `finanzias.db`, que no se versiona. La app está cerrada desde la carga.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 - **WIP 431 — Tarea 514 (FECHAS-EN-UTC-EN-EL-BRIEFING-Y-EN-NEWS-FEED) CERRADA 2026-12-18 — el briefing fecha cada titular con el día del Este, y `news_feed` dice que su hora es UTC** (`tests/test_fechas_et_t514.py`) (`43305ae`) (origen: la 511). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-18. Al bajarla, el CI de `7960930` (la 510) VERDE; el de `487876c` (su hash) todavía corría, y terminó VERDE. El de `43305ae`, **VERDE**.
   - **(1) `fecha_et`** (`analysis/news_digest.py`): el día de la noticia en hora del Este; un 8-K, su fecha (`fecha_sin_hora`, la 511). Sin zona resoluble, la fecha UTC, y lo dice.
     - `briefing_prompt` la usa, y su encabezado dice que la fecha es la del Este. Antes, una noticia de las 21 h ET salía con el día siguiente.
