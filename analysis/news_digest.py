@@ -26,6 +26,7 @@ Everything is fail-soft and offline-testable (``http_post`` injectable).
 from __future__ import annotations
 
 import math
+import re
 import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
@@ -115,6 +116,20 @@ class DigestItem:
     @property
     def sentiment_label(self) -> str:
         return SENTIMENT_LABELS_ES.get(self.sentiment or "neutral", "Neutral")
+
+
+# Tarea 516: el contenido que es del sitio y no de la nota. Trefis (llega por ``finnhub:Yahoo``) manda como
+# contenido el titular del día de su portada, «Today's big story: …», que no es el de la nota: eran 563
+# noticias en la DB del 2026-12-11, de 46 a 87 caracteres, y la opinión lo recibía como resumen.
+CONTENIDO_DEL_SITIO = re.compile(r"^Today['’]s big story:", re.IGNORECASE)
+
+
+def contenido_de_la_nota(texto: str | None) -> str | None:
+    """El contenido de la noticia en una línea, o ``None`` si no trae o si es del sitio y no de la nota."""
+    limpio = " ".join((texto or "").split())
+    if not limpio or CONTENIDO_DEL_SITIO.match(limpio):
+        return None
+    return limpio
 
 
 # Tarea 511: los 8-K se guardan con su fecha de presentación (``filingDate``), que no trae hora: quedan a

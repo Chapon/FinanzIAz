@@ -98,7 +98,9 @@ DIAS_NOTICIAS = 14
 #       extranjera por qué no van fundamentales y qué dicen sus insiders (512).
 #  29 — el prompt dice que el tipo de cada noticia sale del mismo clasificador que el tono, y
 #       cuánto erra ese clasificador en el tipo y en la relevancia, medido a mano (513).
-VERSION_DATOS = 29
+#  30 — el resumen va null cuando el contenido es del sitio y no de la nota: el titular del día de
+#       Trefis («Today's big story: …») llegaba como resumen de otra cosa (516).
+VERSION_DATOS = 30
 RUEDAS_VOLUMEN = 20
 TRIMESTRES_SORPRESA = 4
 ANIOS_FUNDAMENTALES = 4
@@ -1304,9 +1306,12 @@ def estado_precio(fecha_ultima: date, obtenido: datetime, zona=None) -> dict:
 
 
 def resumen(texto: str | None, maximo: int = MAX_RESUMEN) -> str | None:
-    """El resumen de la noticia en una línea y recortado, o ``None`` si la fuente no trae (426)."""
-    limpio = " ".join((texto or "").split())
-    if not limpio:
+    """El resumen de la noticia en una línea y recortado, o ``None`` si la fuente no trae (426) o si lo
+    que trae es del sitio y no de la nota (516)."""
+    from analysis.news_digest import contenido_de_la_nota
+
+    limpio = contenido_de_la_nota(texto)
+    if limpio is None:
         return None
     return limpio if len(limpio) <= maximo else limpio[: maximo - 1].rstrip() + "…"
 

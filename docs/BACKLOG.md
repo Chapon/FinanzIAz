@@ -20,7 +20,32 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 434 — Tarea 516 (TREFIS-ENCABEZADO-GENERICO) CERRADA 2026-12-23 — el titular del día de Trefis ya no llega a la opinión como resumen; el clasificador no se toca, porque sin el encabezado sólo 3 de 6 notas de la empresa pasan de 0,2 y el criterio pedía 5** (`docs/trefis_encabezado_t516_2026-12-11.md`) (origen: la 513). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-23. Al bajarla, el CI de `d8da7ff` (la 513) VERDE; el de `c905cc5` (su hash) todavía corría.
+  - **La medición, con el criterio fijado en la tarea antes de medir.**
+    - **La muestra:** 40 notas de Trefis al azar (semilla 5131), rotuladas a mano (`docs/t516_trefis_rotuladas.json`). Cada una se clasificó con el qwen local con su contenido y sin él.
+    - **El instrumento, validado:** con el contenido reproduce la relevancia guardada en 39 de 40, y la que no coincide queda del mismo lado del 0,2.
+    - **Sin el contenido:**
+      - de las 6 notas de la empresa con 0,2 o menos, pasan de 0,2 **3** (Broadcom, Boeing y una de Tesla), y las otras tres quedan en 0,2 justo;
+      - ninguna de las 28 de otra empresa pasa de 0,2;
+      - las 4 de la empresa que ya pasaban siguen pasando.
+    - **El criterio pedía 5 de 6: el clasificador queda como está.**
+  - **Por qué quedan en 0,2: la rúbrica de qwen** mide la relevancia como *«about and material»*. Una columna de la propia empresa, poco material, saca 0,2, y desde la 452 la app lee 0,2 o menos como *«de otra empresa»*. No es de Trefis, así que va como tarea aparte: la **518**.
+  - **Lo que sí se arregla: el resumen.**
+    - `news_digest.contenido_de_la_nota` reconoce el encabezado: al principio, con cualquier apóstrofo y sin distinguir mayúsculas.
+    - `opinion_claude.resumen` lo manda `null`, como el de una fuente que no trae resumen (VERSION_DATOS 30).
+    - No depende de la medición: aquel texto no es de la nota.
+  - **Kill-criteria.** El del clasificador no pasó, y se documentó sin shipear. El del resumen tiene su test, que recalcula de la muestra el «3 de 6» del doc.
+    - **Siete mutaciones en rojo**, cada una restaurada con verificación byte a byte:
+      - el resumen sin mirar el sitio;
+      - sin el apóstrofo tipográfico;
+      - buscar en todo el texto;
+      - sin ignorar mayúsculas;
+      - sin juntar los espacios;
+      - la versión sin subir;
+      - el doc con otro número.
+    - Una primera mutación (sacar el `^`) dio verde por nula, porque `.match` ya ancla, y se reemplazó.
+  - **La app, abierta desde las 14:41 del 2026-12-23 con `d8da7ff`, tiene cargado lo de antes.**
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -832,6 +857,8 @@ Nada en marcha.
 > **Repriorizado 2026-12-20c** al cerrar la **513** (cuánto erra qwen en el tipo y en la relevancia), con dos tareas nuevas que salieron de la medición: la **516** (el encabezado genérico de Trefis) y la **517** (`analyst_rating` con columnas), las dos de severidad baja: la 516 antes de la 519, porque tiene su arreglo y su medición acotados, y la 517 detrás de la 519, que es de severidad media, y de la 520 y la 521. El orden queda **513 → 516 → 519 → 520 → 521 → 517 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-20d** con el hash de la **513** (cuánto erra qwen), sin tareas nuevas: se consume el ítem sin cambios de criterio. La próxima es la **516**. El orden queda **516 → 519 → 520 → 521 → 517 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-23** al cerrar la **516** (el encabezado de Trefis: el resumen sí, el clasificador no), con una tarea nueva que salió de la medición: la **518** (la relevancia de qwen mide también la materialidad), de severidad baja y detrás de la 517, con la que comparte el prompt de qwen. La **451** entra a la cola, detrás de la 519: las cuatro semanas del registro de la 415 se cumplieron el 2026-12-21. El orden queda **516 → 519 → 451 → 520 → 521 → 517 → 518 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso).
 
 
 
@@ -2431,6 +2458,28 @@ Nada en marcha.
   3. Los que son de una sola vez y ya corrieron (`apply_*` con fecha) pueden ir a un archivo de históricos en vez de arreglarse.
 - **Kill-criteria.** Correr cada uno con `--help`, desde fuera del repo y con `HOME` apuntando a un directorio vacío, sale con 0 y sin escribir ningún archivo; el guard da rojo con un script nuevo sin `--help`. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna.
+
+### 518. RELEVANCIA-ES-TAMBIEN-MATERIALIDAD — qwen mide la relevancia como «de la empresa **y** material», y la app lee 0,2 o menos como «de otra empresa»: una columna de la propia empresa, poco material, queda afuera de la opinión como si fuera de otra  ·  origen: la 516 (2026-12-11) · severidad **BAJA** (qué noticias llegan a la opinión; display-only)
+
+- **Qué pasa.**
+  - **La rúbrica de qwen** (`_LLM_SYSTEM`, `data/catalyst_classifier.py`) pide la relevancia como *«how much the headline is actually about and material to the GIVEN ticker»*.
+  - **La app la lee de otra manera.** Desde la 452, la opinión descarta lo de 0,2 o menos como *«de otra empresa»*, y su prompt se lo explica así a Claude.
+  - **Lo vio la 516.** Sin el encabezado de Trefis, tres notas de la propia empresa siguen en 0,2 justo, y son columnas poco materiales:
+    - *«What Could Intuit Stock Be Worth In Three Years?»*;
+    - *«Which Dates Could Move Bristol Myers Squibb Stock Most?»*;
+    - *«Was Tesla Stock's Friday Rise Mostly Tesla's Own?»*.
+  - **En la muestra de la 513**, de las noticias con 0,2 o menos, 3 de 56 son de la empresa y 11 más la tocan de costado.
+- **Alcance.**
+  1. Medir sobre las muestras rotuladas de la 513 y la 516 (y más, si hace falta) cuántas de las que quedan en 0,2 o menos son de la empresa y poco materiales.
+  2. Con eso, decidir entre:
+     - pedirle a qwen la pertenencia aparte de la materialidad, en un campo nuevo o con otra rúbrica;
+     - cambiar cómo la usa la app: el umbral, o ver la materialidad sólo para ordenar;
+     - o dejarlo y que el prompt de la opinión diga lo que mide.
+  3. La 516 ya mostró que sin el encabezado de Trefis tres de seis suben. Si esta tarea cambia la rúbrica, se mide junto con eso.
+- **Kill-criteria.** Fijarlos antes de medir. Un cambio del clasificador va sólo con una mejora medida sobre las muestras rotuladas y con la regla 2, porque cambia la relevancia guardada de ~144.000 noticias. Los cuatro comandos y el CI en verde.
+- **Dependencias:**
+  - la **517**, que también puede cambiar el prompt de qwen: si las dos lo cambian, van en la misma pasada y con la misma reclasificación;
+  - la **416**, que compara un modelo más chico y le sirven las mismas muestras.
 
 ### 517. ANALYST-RATING-CON-COLUMNAS — qwen rotula `analyst_rating` columnas de opinión, rankings y listas, y la reacción histórica de `analyst_rating` las mezcla con las recomendaciones de analistas  ·  origen: la 513 (2026-12-11) · severidad **BAJA** (el `impact_score` es display-only y el veto de salida por catalizador está apagado)
 
