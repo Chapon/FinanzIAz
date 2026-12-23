@@ -20,38 +20,7 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-- **WIP 433 — Tarea 513 (OPINION-TIPO-Y-RELEVANCIA-DE-QWEN) CERRADA 2026-12-20 — medido a mano sobre 130 noticias: la relevancia erra poco y el tipo más; el clasificador queda como está, y la opinión dice cuánto erra** (`docs/tipo_relevancia_qwen_t513_2026-12-11.md`) (origen: la 501, §7 (1)). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-20. Al bajarla, el CI de `5aad2dc` (la 494 y la 327) VERDE; el de `de98bb8` (su hash) todavía corría.
-  - **(2) La medición.** `docs/t513_muestra_rotulada.json` tiene 130 noticias de qwen, rotuladas a mano: si son de la empresa y si el tipo es el de la taxonomía.
-    - Son 81 enviadas a una opinión (36 de las 37 de la 501; la otra es un 8-K de la heurística) y 49 descartadas al azar.
-    - Con el umbral de la app (0,2): **se cuela** el 7 % (5/74, IC95 % de 3 % a 15 %), casi todo de Strategy bajo MARA; **se pierde** el 5 % (3/56, de 2 % a 15 %).
-    - **Tipo errado:** 18 % (24/130, de 13 % a 26 %); con los dudosos, 33 %. Lo errado se concentra en tres rótulos: `analyst_rating` (columnas, rankings, listas), `legal_regulatory` y `earnings_results`. Este último son anticipos del balance, contra una regla del propio prompt de qwen.
-    - **Lo que no ve:** un solo rotulador, que es un modelo, y tickers de tecnología y cripto. Lo dice el doc.
-  - **(1) El prompt** (VERSION_DATOS 29):
-    - dice que el tipo sale del mismo clasificador que el tono;
-    - da las dos tasas;
-    - define `analyst_rating` y `earnings_results`, y pide juzgar el tipo por el título.
-
-    El test recalcula las tasas de la muestra y las compara con las del prompt, como números.
-  - **(3) La decisión: el clasificador queda como está.**
-    - La relevancia erra poco en las dos direcciones.
-    - El tipo, en la opinión, sólo ordena los temas del día.
-    - Cambiar el prompt de qwen mezclaría dos criterios en las ~144.000 noticias que agrega la reacción histórica por tipo, o pediría reclasificarlas, y va con la regla 2.
-  - **Dos hallazgos, anotados como tareas:**
-    - la **516**: el encabezado genérico de Trefis, que qwen lee como el tema y que a la opinión le llega como resumen;
-    - la **517**: `analyst_rating` mezcla columnas con recomendaciones en la reacción histórica.
-  - **Kill-criteria, cumplidos.** (1) tiene su test, (2) tiene las tasas con su intervalo en un doc, y (3) no cambia el clasificador.
-    - **Ocho mutaciones en rojo:**
-      - la regla sin el tipo;
-      - la presentación sin el tipo;
-      - las dos tasas cambiadas en un punto;
-      - sin la definición de `analyst_rating`;
-      - la versión sin subir;
-      - el umbral con `>=`, que también lo ve el CONTROL;
-      - un rótulo de Strategy cambiado a *«sí»*.
-
-      Cada una se restauró con verificación byte a byte.
-  - **La app, abierta desde las 22:17 del 2026-12-20, tiene cargado lo de antes.**
-  - **Los cuatro comandos corrieron después de escribir este registro.**
+Nada en marcha.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -861,6 +830,8 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 > **Repriorizado 2026-12-20b** con el hash de la **494** y la **327** (la recarga de «Mis Acciones»), con una tarea nueva: la **521** (`check_ci.py` da rojo un run que el CI canceló por un push posterior), de severidad baja y detrás de la 520. La próxima es la **513**. El orden queda **513 → 519 → 520 → 521 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-20c** al cerrar la **513** (cuánto erra qwen en el tipo y en la relevancia), con dos tareas nuevas que salieron de la medición: la **516** (el encabezado genérico de Trefis) y la **517** (`analyst_rating` con columnas), las dos de severidad baja: la 516 antes de la 519, porque tiene su arreglo y su medición acotados, y la 517 detrás de la 519, que es de severidad media, y de la 520 y la 521. El orden queda **513 → 516 → 519 → 520 → 521 → 517 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
+
+> **Repriorizado 2026-12-20d** con el hash de la **513** (cuánto erra qwen), sin tareas nuevas: se consume el ítem sin cambios de criterio. La próxima es la **516**. El orden queda **516 → 519 → 520 → 521 → 517 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 
 
@@ -2529,7 +2500,7 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 - **Kill-criteria.** Un test con una noticia de las 21 h ET: antes del arreglo, el día siguiente; después, su día. Los cuatro comandos y el CI en verde.
 - **Dependencias:** la 511.
 
-### 513. OPINION-TIPO-Y-RELEVANCIA-DE-QWEN — En la muestra de la 501, qwen da relevancia alta a noticias de otra empresa (4 de 15 en MARA son de Strategy) y al menos 10 de 37 tipos contradicen la taxonomía; el prompt no dice que el tipo sale del mismo modelo  ·  origen: la 501, §7 (1) (2026-12-11) · severidad **BAJA** (qué noticias llegan a la opinión y cómo se leen; display-only)
+### 513. ~~OPINION-TIPO-Y-RELEVANCIA-DE-QWEN — En la muestra de la 501, qwen da relevancia alta a noticias de otra empresa (4 de 15 en MARA son de Strategy) y al menos 10 de 37 tipos contradicen la taxonomía; el prompt no dice que el tipo sale del mismo modelo~~ · **CERRADA 2026-12-20 — medido a mano sobre 130 noticias: la relevancia erra poco y el tipo más; el clasificador queda como está, y la opinión dice cuánto erra** (`docs/tipo_relevancia_qwen_t513_2026-12-11.md`) (`d8da7ff`) · **movida a *Hecho reciente* con el detalle**  ·  origen: la 501, §7 (1) (2026-12-11) · severidad **BAJA** (qué noticias llegan a la opinión y cómo se leen; display-only)
 
 - **Qué pasa.** Se revisaron las 37 noticias de MSFT, MARA y EMBJ del 2026-12-11 contra su título, y tres contra su página.
   - **Relevancia alta para otra empresa.** Cuatro de las 15 de MARA son de Strategy (MSTR) y tienen relevancia de 0,8 a 1,0.
@@ -6058,6 +6029,38 @@ Todo lo de arriba se construye sobre datos gratuitos con límites conocidos; ten
 
 Lo cerrado, del más nuevo al más viejo. **Hasta la tarea 338 (2026-10-09)** los cierres se apilaban en *En curso* como «WIP NNN … CERRADA» —eran 288 entradas: 228 «WIP», del 0 al 278, y 60 de contexto y de decisiones—; se movieron acá **enteras y en su orden**. Debajo de ellos siguen los `[x]` de julio, que es donde la sección se había dejado de usar.
 
+- **WIP 433 — Tarea 513 (OPINION-TIPO-Y-RELEVANCIA-DE-QWEN) CERRADA 2026-12-20 — medido a mano sobre 130 noticias: la relevancia erra poco y el tipo más; el clasificador queda como está, y la opinión dice cuánto erra** (`docs/tipo_relevancia_qwen_t513_2026-12-11.md`) (`d8da7ff`) (origen: la 501, §7 (1)). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-20. Al bajarla, el CI de `5aad2dc` (la 494 y la 327) VERDE; el de `de98bb8` (su hash) todavía corría, y terminó VERDE. El de `d8da7ff`, **VERDE**.
+  - **(2) La medición.** `docs/t513_muestra_rotulada.json` tiene 130 noticias de qwen, rotuladas a mano: si son de la empresa y si el tipo es el de la taxonomía.
+    - Son 81 enviadas a una opinión (36 de las 37 de la 501; la otra es un 8-K de la heurística) y 49 descartadas al azar.
+    - Con el umbral de la app (0,2): **se cuela** el 7 % (5/74, IC95 % de 3 % a 15 %), casi todo de Strategy bajo MARA; **se pierde** el 5 % (3/56, de 2 % a 15 %).
+    - **Tipo errado:** 18 % (24/130, de 13 % a 26 %); con los dudosos, 33 %. Lo errado se concentra en tres rótulos: `analyst_rating` (columnas, rankings, listas), `legal_regulatory` y `earnings_results`. Este último son anticipos del balance, contra una regla del propio prompt de qwen.
+    - **Lo que no ve:** un solo rotulador, que es un modelo, y tickers de tecnología y cripto. Lo dice el doc.
+  - **(1) El prompt** (VERSION_DATOS 29):
+    - dice que el tipo sale del mismo clasificador que el tono;
+    - da las dos tasas;
+    - define `analyst_rating` y `earnings_results`, y pide juzgar el tipo por el título.
+
+    El test recalcula las tasas de la muestra y las compara con las del prompt, como números.
+  - **(3) La decisión: el clasificador queda como está.**
+    - La relevancia erra poco en las dos direcciones.
+    - El tipo, en la opinión, sólo ordena los temas del día.
+    - Cambiar el prompt de qwen mezclaría dos criterios en las ~144.000 noticias que agrega la reacción histórica por tipo, o pediría reclasificarlas, y va con la regla 2.
+  - **Dos hallazgos, anotados como tareas:**
+    - la **516**: el encabezado genérico de Trefis, que qwen lee como el tema y que a la opinión le llega como resumen;
+    - la **517**: `analyst_rating` mezcla columnas con recomendaciones en la reacción histórica.
+  - **Kill-criteria, cumplidos.** (1) tiene su test, (2) tiene las tasas con su intervalo en un doc, y (3) no cambia el clasificador.
+    - **Ocho mutaciones en rojo:**
+      - la regla sin el tipo;
+      - la presentación sin el tipo;
+      - las dos tasas cambiadas en un punto;
+      - sin la definición de `analyst_rating`;
+      - la versión sin subir;
+      - el umbral con `>=`, que también lo ve el CONTROL;
+      - un rótulo de Strategy cambiado a *«sí»*.
+
+      Cada una se restauró con verificación byte a byte.
+  - **La app, abierta desde las 22:17 del 2026-12-20, tiene cargado lo de antes.**
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 - **WIP 432 — Tareas 494 y 327 (EMBJ-REGISTRAR-SPLIT y CSV-COMISIONES-NEGATIVAS) CERRADAS 2026-12-20 — «Mis Acciones» recargada desde el CSV de Yahoo del 2026-12-20: EMBJ se vendió antes del split y queda cerrada, y las dos comisiones negativas van positivas** (`scripts/reemplazar_cartera_csv.py`) (`5aad2dc`) (origen: la 492 y la 324). Las dos esperaban la app cerrada. Chapa la cerró el 2026-12-20 para cargar el CSV nuevo de su cartera. Al abrirla, el CI de `43305ae` (la 514) VERDE; el de `fa3d1ee`, que lleva su hash (`bdae8a2`) y el refresh de `surprise_profiles.json` que la app regeneró al abrirse, todavía corría, y terminó VERDE; el de `bdae8a2` salió cancelado, porque `fa3d1ee` se pusheó once segundos después y el CI cancela el run anterior (la **521**). El de `5aad2dc`, **VERDE**.
   - **La carga.** `reemplazar_cartera_csv.py --aplicar` con una copia del CSV que sólo cambia el signo de las dos comisiones.
     - Backup antes: `backups/finanzias_2026-12-20_22-10-21_pre-reemplazar-cartera-csv.db`.
