@@ -12,7 +12,9 @@ Uso:
 
 from __future__ import annotations
 
+import argparse
 import json
+import sys
 from pathlib import Path
 
 CONFIG_PATH = Path.home() / ".finanzias" / "settings.json"
@@ -25,7 +27,11 @@ RECOMMENDED = {
 }
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    # Tarea 519: --help muestra esto y sale, sin hacer el trabajo del script.
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args([] if argv is None else argv)
     CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
 
     current: dict = {}
@@ -52,4 +58,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

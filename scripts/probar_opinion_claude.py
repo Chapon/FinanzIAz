@@ -19,13 +19,18 @@ Uso::
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    # Tarea 519: --help muestra esto y sale, sin hacer el trabajo del script.
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args([] if argv is None else argv)
     from analysis import opinion_claude as oc
 
     exe = oc.ubicar_claude()
@@ -48,4 +53,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

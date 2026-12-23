@@ -20,7 +20,32 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 435 — Tarea 519 (SCRIPTS-SIN-HELP) CERRADA 2026-12-23 — todo script de `scripts/` atiende `--help` sin hacer su trabajo, y un guard lo exige a los que se agreguen** (`tests/test_scripts_atienden_help_t519.py`) (origen: la 500). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-23. Al bajarla, el CI de `9955fd6` (la 516) VERDE; el de `4ca0a90` (su hash) todavía corría.
+  - **Los ocho, con `argparse`:**
+    - `lock_requirements.py`, con `--forzar`;
+    - `refresh_dashboard.py`, con el artifact y la cuenta como posicionales opcionales;
+    - los otros seis, con su docstring como ayuda:
+      - `apply_guardrail_settings.py`;
+      - `apply_followups_2026-06-05.py`;
+      - `apply_t71_adv_cap_2026-06-10.py`;
+      - `audit_dependencies.py`;
+      - `probar_opinion_claude.py`;
+      - `tp_mult_sweep_2026-07-22.py`.
+  - **Cómo reciben los argumentos.** Cada `main` recibe `argv` y el `__main__` le pasa `sys.argv[1:]`. Un `main()` llamado desde un test no lee los argumentos de pytest.
+    - Al bajarla al árbol, `lock_requirements` no lo cumplía: sin `argv` seguía leyendo `sys.argv`, y con `argparse` los argumentos de pytest lo habrían hecho salir con 2. Ningún test lo llamaba así (el de la 401 le pasa `[]`). Se alineó con los otros siete.
+  - **El guard, por el AST:** todo `scripts/*.py` versionado (`git ls-files`) con `if __name__ == "__main__"` llama a `ArgumentParser`.
+    - Hay una excepción, con su motivo: `run_suite_sin_estado_vivo.py`, que le pasa los argumentos a pytest. Tiene que seguir haciendo falta.
+    - El guard tiene su CONTROL: un script sin parser y uno que sólo nombra `argparse`.
+    - `dump_mara_5y.py` queda afuera porque no está versionado.
+  - **Kill-criteria, cumplidos.** Los ocho, corridos con `--help` desde fuera del repo y con un HOME vacío, salen con 0, empiezan con `usage:`, no escriben nada en el HOME ni en el cwd, y dejan el lock con el mismo hash.
+    - **Seis mutaciones en rojo**, cada una restaurada con verificación byte a byte (el lock también):
+      - `lock_requirements` mirando sólo `--forzar`;
+      - `apply_guardrail_settings` sin `--help`;
+      - `refresh_dashboard` tomando `--help` como el artifact;
+      - el guard viendo un parser en todo;
+      - el guard sin ver ningún script;
+      - sin la excepción de `run_suite`.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -836,6 +861,8 @@ Nada en marcha.
 > **Repriorizado 2026-12-23** al cerrar la **516** (el encabezado de Trefis: el resumen sí, el clasificador no), con una tarea nueva que salió de la medición: la **518** (la relevancia de qwen mide también la materialidad), de severidad baja y detrás de la 517, con la que comparte el prompt de qwen. La **451** entra a la cola, detrás de la 519: las cuatro semanas del registro de la 415 se cumplieron el 2026-12-21. El orden queda **516 → 519 → 451 → 520 → 521 → 517 → 518 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso).
 
 > **Repriorizado 2026-12-23b** con el hash de la **516** (el encabezado de Trefis), sin tareas nuevas: se consume el ítem sin cambios de criterio. La próxima es la **519**. El orden queda **519 → 451 → 520 → 521 → 517 → 518 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso).
+
+> **Repriorizado 2026-12-23c** al cerrar la **519** (los scripts atienden `--help`), sin tareas nuevas. El orden queda **519 → 451 → 520 → 521 → 517 → 518 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso).
 
 
 

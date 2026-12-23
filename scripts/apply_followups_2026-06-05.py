@@ -17,6 +17,7 @@ Despues de correr esto, validar la suite T10 (necesita el venv con SQLAlchemy):
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -30,7 +31,11 @@ STALE_KEYS = ("correlation_gate_enabled", "max_avg_correlation")
 CONFIG_PATH = Path.home() / ".finanzias" / "settings.json"
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    # Tarea 519: --help muestra esto y sale, sin hacer el trabajo del script.
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args([] if argv is None else argv)
     # 1. paper_min_trade_dollars -> 250
     before = settings.get("paper_min_trade_dollars")
     if before != 250.0:
@@ -61,4 +66,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

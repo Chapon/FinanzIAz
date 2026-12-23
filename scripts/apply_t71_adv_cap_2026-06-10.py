@@ -16,6 +16,7 @@ muestra el warning de adv_capped_notional. Suite relacionada:
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -26,7 +27,11 @@ from config.settings_manager import settings
 TARGET = 0.05
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    # Tarea 519: --help muestra esto y sale, sin hacer el trabajo del script.
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args([] if argv is None else argv)
     before = settings.get("paper_adv_cap_pct")
     if before != TARGET:
         settings.set("paper_adv_cap_pct", TARGET)
@@ -40,4 +45,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

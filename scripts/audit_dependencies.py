@@ -21,6 +21,7 @@ Exit codes
 
 from __future__ import annotations
 
+import argparse
 import subprocess
 import sys
 from pathlib import Path
@@ -28,7 +29,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    # Tarea 519: --help muestra esto y sale, sin hacer el trabajo del script.
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args([] if argv is None else argv)
     # Locate pip-audit in the current Python environment first.
     try:
         import pip_audit  # noqa: F401
@@ -69,4 +74,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

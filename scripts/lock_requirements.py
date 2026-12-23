@@ -21,6 +21,7 @@ stdlib so it works in any environment where requirements.txt was installed.
 
 from __future__ import annotations
 
+import argparse
 import datetime as _dt
 import subprocess
 import sys
@@ -37,7 +38,15 @@ def main(argv: list[str] | None = None) -> int:
 
     # Tarea 401: el lock del 2026-10-16 salió del .venv mientras la app corría en la Anaconda, y
     # su encabezado no decía de qué entorno era. Sale del .venv, o se fuerza a sabiendas.
-    forzar = "--forzar" in (sys.argv[1:] if argv is None else argv)
+    # Tarea 519: con argparse, --help muestra el uso y sale; antes miraba sólo --forzar, y un --help
+    # reescribía el lock.
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--forzar", action="store_true", help="sacar el lock de un intérprete que no es el .venv"
+    )
+    forzar = parser.parse_args([] if argv is None else argv).forzar
     if not es_el_venv(sys.prefix) and not forzar:
         print(
             f"El lock sale del .venv del repo (tarea 401), y éste es {sys.prefix}. "
@@ -76,4 +85,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

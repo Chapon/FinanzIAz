@@ -15,6 +15,7 @@ NO toca la DB ni el engine. Display/research only.
 
 from __future__ import annotations
 
+import argparse
 import os
 import statistics
 import sys
@@ -180,7 +181,11 @@ def composite_dd(trades):
     return max_drawdown(curve) if curve else 0.0
 
 
-def main():
+def main(argv: list[str] | None = None):
+    # Tarea 519: --help muestra esto y sale, sin hacer el trabajo del script.
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args([] if argv is None else argv)
     # entradas comunes a todos los brazos
     entries = []  # (ticker, e_idx, bars)
     barcache = {}
@@ -272,4 +277,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

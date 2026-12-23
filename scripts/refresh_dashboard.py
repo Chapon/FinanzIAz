@@ -23,6 +23,7 @@ Por defecto apunta al artifact "finanzias-sim-principal-dashboard" y account 1.
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -132,9 +133,15 @@ def refresh_dashboard(
     }
 
 
-def main(argv: list[str]) -> int:
-    artifact = Path(argv[1]) if len(argv) > 1 else None
-    account_id = int(argv[2]) if len(argv) > 2 else None  # T70: None => la cuenta viva
+def main(argv: list[str] | None = None) -> int:
+    # Tarea 519: con argparse, --help muestra el uso; antes se tomaba como la ruta del artifact.
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("artifact", nargs="?", type=Path, help="el index.html del artifact del dashboard")
+    parser.add_argument("account_id", nargs="?", type=int, help="la cuenta; sin ella, la viva (T70)")
+    args = parser.parse_args([] if argv is None else argv)
+    artifact, account_id = args.artifact, args.account_id
 
     res = refresh_dashboard(artifact=artifact, account_id=account_id)
     if not res.get("ok"):
@@ -147,4 +154,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv))
+    raise SystemExit(main(sys.argv[1:]))
