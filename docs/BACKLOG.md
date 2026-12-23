@@ -20,32 +20,7 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-- **WIP 434 — Tarea 516 (TREFIS-ENCABEZADO-GENERICO) CERRADA 2026-12-23 — el titular del día de Trefis ya no llega a la opinión como resumen; el clasificador no se toca, porque sin el encabezado sólo 3 de 6 notas de la empresa pasan de 0,2 y el criterio pedía 5** (`docs/trefis_encabezado_t516_2026-12-11.md`) (origen: la 513). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-23. Al bajarla, el CI de `d8da7ff` (la 513) VERDE; el de `c905cc5` (su hash) todavía corría.
-  - **La medición, con el criterio fijado en la tarea antes de medir.**
-    - **La muestra:** 40 notas de Trefis al azar (semilla 5131), rotuladas a mano (`docs/t516_trefis_rotuladas.json`). Cada una se clasificó con el qwen local con su contenido y sin él.
-    - **El instrumento, validado:** con el contenido reproduce la relevancia guardada en 39 de 40, y la que no coincide queda del mismo lado del 0,2.
-    - **Sin el contenido:**
-      - de las 6 notas de la empresa con 0,2 o menos, pasan de 0,2 **3** (Broadcom, Boeing y una de Tesla), y las otras tres quedan en 0,2 justo;
-      - ninguna de las 28 de otra empresa pasa de 0,2;
-      - las 4 de la empresa que ya pasaban siguen pasando.
-    - **El criterio pedía 5 de 6: el clasificador queda como está.**
-  - **Por qué quedan en 0,2: la rúbrica de qwen** mide la relevancia como *«about and material»*. Una columna de la propia empresa, poco material, saca 0,2, y desde la 452 la app lee 0,2 o menos como *«de otra empresa»*. No es de Trefis, así que va como tarea aparte: la **518**.
-  - **Lo que sí se arregla: el resumen.**
-    - `news_digest.contenido_de_la_nota` reconoce el encabezado: al principio, con cualquier apóstrofo y sin distinguir mayúsculas.
-    - `opinion_claude.resumen` lo manda `null`, como el de una fuente que no trae resumen (VERSION_DATOS 30).
-    - No depende de la medición: aquel texto no es de la nota.
-  - **Kill-criteria.** El del clasificador no pasó, y se documentó sin shipear. El del resumen tiene su test, que recalcula de la muestra el «3 de 6» del doc.
-    - **Siete mutaciones en rojo**, cada una restaurada con verificación byte a byte:
-      - el resumen sin mirar el sitio;
-      - sin el apóstrofo tipográfico;
-      - buscar en todo el texto;
-      - sin ignorar mayúsculas;
-      - sin juntar los espacios;
-      - la versión sin subir;
-      - el doc con otro número.
-    - Una primera mutación (sacar el `^`) dio verde por nula, porque `.match` ya ancla, y se reemplazó.
-  - **La app, abierta desde las 14:41 del 2026-12-23 con `d8da7ff`, tiene cargado lo de antes.**
-  - **Los cuatro comandos corrieron después de escribir este registro.**
+Nada en marcha.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -859,6 +834,8 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 > **Repriorizado 2026-12-20d** con el hash de la **513** (cuánto erra qwen), sin tareas nuevas: se consume el ítem sin cambios de criterio. La próxima es la **516**. El orden queda **516 → 519 → 520 → 521 → 517 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio), la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso) y la **451** fuera de la cola (no antes del 2026-12-21).
 
 > **Repriorizado 2026-12-23** al cerrar la **516** (el encabezado de Trefis: el resumen sí, el clasificador no), con una tarea nueva que salió de la medición: la **518** (la relevancia de qwen mide también la materialidad), de severidad baja y detrás de la 517, con la que comparte el prompt de qwen. La **451** entra a la cola, detrás de la 519: las cuatro semanas del registro de la 415 se cumplieron el 2026-12-21. El orden queda **516 → 519 → 451 → 520 → 521 → 517 → 518 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso).
+
+> **Repriorizado 2026-12-23b** con el hash de la **516** (el encabezado de Trefis), sin tareas nuevas: se consume el ítem sin cambios de criterio. La próxima es la **519**. El orden queda **519 → 451 → 520 → 521 → 517 → 518 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso).
 
 
 
@@ -2503,7 +2480,7 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
   - la **516**, que también cambia clasificaciones: si las dos tocan el histórico, van en la misma pasada;
   - la **416**, a la que le sirve la misma muestra rotulada.
 
-### 516. TREFIS-ENCABEZADO-GENERICO — En 563 noticias de Trefis el contenido entero es el titular del día del sitio (*«Today's big story: …»*): qwen lo toma como el tema y descarta por relevancia notas cuyo título es de la empresa, y a la opinión le llega como resumen  ·  origen: la 513 (2026-12-11) · severidad **BAJA** (qué noticias llegan a la opinión; display-only)
+### 516. ~~TREFIS-ENCABEZADO-GENERICO — En 563 noticias de Trefis el contenido entero es el titular del día del sitio (*«Today's big story: …»*): qwen lo toma como el tema y descarta por relevancia notas cuyo título es de la empresa, y a la opinión le llega como resumen~~ · **CERRADA 2026-12-23 — el titular del día de Trefis ya no llega a la opinión como resumen; el clasificador no se toca (3 de 6, y el criterio pedía 5)** (`docs/trefis_encabezado_t516_2026-12-11.md`) (`9955fd6`) · **movida a *Hecho reciente* con el detalle**  ·  origen: la 513 (2026-12-11) · severidad **BAJA** (qué noticias llegan a la opinión; display-only)
 
 - **Qué pasa.** Medido sobre la copia de la DB del 2026-12-11:
   - Llegan por `finnhub:Yahoo` desde el 2026-11-17. Son 563, y su contenido tiene de 46 a 87 caracteres, siempre *«Today's big story: <el titular del día del sitio>»*.
@@ -6078,6 +6055,32 @@ Todo lo de arriba se construye sobre datos gratuitos con límites conocidos; ten
 
 Lo cerrado, del más nuevo al más viejo. **Hasta la tarea 338 (2026-10-09)** los cierres se apilaban en *En curso* como «WIP NNN … CERRADA» —eran 288 entradas: 228 «WIP», del 0 al 278, y 60 de contexto y de decisiones—; se movieron acá **enteras y en su orden**. Debajo de ellos siguen los `[x]` de julio, que es donde la sección se había dejado de usar.
 
+- **WIP 434 — Tarea 516 (TREFIS-ENCABEZADO-GENERICO) CERRADA 2026-12-23 — el titular del día de Trefis ya no llega a la opinión como resumen; el clasificador no se toca, porque sin el encabezado sólo 3 de 6 notas de la empresa pasan de 0,2 y el criterio pedía 5** (`docs/trefis_encabezado_t516_2026-12-11.md`) (`9955fd6`) (origen: la 513). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-23. Al bajarla, el CI de `d8da7ff` (la 513) VERDE; el de `c905cc5` (su hash) todavía corría, y terminó VERDE. El de `9955fd6`, **VERDE**.
+  - **La medición, con el criterio fijado en la tarea antes de medir.**
+    - **La muestra:** 40 notas de Trefis al azar (semilla 5131), rotuladas a mano (`docs/t516_trefis_rotuladas.json`). Cada una se clasificó con el qwen local con su contenido y sin él.
+    - **El instrumento, validado:** con el contenido reproduce la relevancia guardada en 39 de 40, y la que no coincide queda del mismo lado del 0,2.
+    - **Sin el contenido:**
+      - de las 6 notas de la empresa con 0,2 o menos, pasan de 0,2 **3** (Broadcom, Boeing y una de Tesla), y las otras tres quedan en 0,2 justo;
+      - ninguna de las 28 de otra empresa pasa de 0,2;
+      - las 4 de la empresa que ya pasaban siguen pasando.
+    - **El criterio pedía 5 de 6: el clasificador queda como está.**
+  - **Por qué quedan en 0,2: la rúbrica de qwen** mide la relevancia como *«about and material»*. Una columna de la propia empresa, poco material, saca 0,2, y desde la 452 la app lee 0,2 o menos como *«de otra empresa»*. No es de Trefis, así que va como tarea aparte: la **518**.
+  - **Lo que sí se arregla: el resumen.**
+    - `news_digest.contenido_de_la_nota` reconoce el encabezado: al principio, con cualquier apóstrofo y sin distinguir mayúsculas.
+    - `opinion_claude.resumen` lo manda `null`, como el de una fuente que no trae resumen (VERSION_DATOS 30).
+    - No depende de la medición: aquel texto no es de la nota.
+  - **Kill-criteria.** El del clasificador no pasó, y se documentó sin shipear. El del resumen tiene su test, que recalcula de la muestra el «3 de 6» del doc.
+    - **Siete mutaciones en rojo**, cada una restaurada con verificación byte a byte:
+      - el resumen sin mirar el sitio;
+      - sin el apóstrofo tipográfico;
+      - buscar en todo el texto;
+      - sin ignorar mayúsculas;
+      - sin juntar los espacios;
+      - la versión sin subir;
+      - el doc con otro número.
+    - Una primera mutación (sacar el `^`) dio verde por nula, porque `.match` ya ancla, y se reemplazó.
+  - **La app, abierta desde las 14:41 del 2026-12-23 con `d8da7ff`, tiene cargado lo de antes.**
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 - **WIP 433 — Tarea 513 (OPINION-TIPO-Y-RELEVANCIA-DE-QWEN) CERRADA 2026-12-20 — medido a mano sobre 130 noticias: la relevancia erra poco y el tipo más; el clasificador queda como está, y la opinión dice cuánto erra** (`docs/tipo_relevancia_qwen_t513_2026-12-11.md`) (`d8da7ff`) (origen: la 501, §7 (1)). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-20. Al bajarla, el CI de `5aad2dc` (la 494 y la 327) VERDE; el de `de98bb8` (su hash) todavía corría, y terminó VERDE. El de `d8da7ff`, **VERDE**.
   - **(2) La medición.** `docs/t513_muestra_rotulada.json` tiene 130 noticias de qwen, rotuladas a mano: si son de la empresa y si el tipo es el de la taxonomía.
     - Son 81 enviadas a una opinión (36 de las 37 de la 501; la otra es un 8-K de la heurística) y 49 descartadas al azar.
