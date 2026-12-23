@@ -18,7 +18,8 @@ Uso::
     python scripts/check_ci.py --esperar       # espera a que termine (al cerrar una tarea)
     python scripts/check_ci.py --ultimo        # el último run TERMINADO en main (al abrir una)
 
-Salida: ``0`` verde · ``1`` rojo (o cancelado con algún job) · ``2`` no se sabe: sin red, sin run
+Salida: ``0`` verde · ``1`` rojo (o cancelado con algún job, si ningún run posterior lo contiene) ·
+``2`` no se sabe: sin red, sin run
 para ese commit, HEAD sin pushear, la API limitada, se agotó la espera, un run **atascado** o uno
 que **nunca arrancó**. **Un 2 no es un verde**: el cierre lo dice así (*«CI sin verificar»*) y la
 próxima tarea arranca con ``--ultimo``.
@@ -30,6 +31,15 @@ cuatro días, y después ROJO del cancelado, sin detalle—. Ahora un run sin te
 más viejo que ``ATASCADO_S`` es *atascado* (no se sabe, con la hora), también cuando el anterior
 está en verde; un ``cancelled`` sin jobs es *nunca arrancó* (no se sabe, no un rojo de los tests);
 y ``--ultimo`` dice cuántos commits de ``main`` no tienen un run terminado.
+
+**Un run cancelado por un push posterior (tarea 521).** El CI declara ``cancel-in-progress``: un push
+a ``main`` cancela el run en curso del anterior. El 2026-12-20 el de ``bdae8a2`` quedó ``cancelled``,
+con sus cuatro jobs cancelados, porque ``fa3d1ee`` se pusheó once segundos después; el de ``fa3d1ee``,
+que lo contiene, terminó verde, y este script decía *ROJO (cancelled)*: un rojo que frenaba un cierre
+sin nada que arreglar. Ahora un cancelado toma el veredicto del primer run posterior, no cancelado,
+cuyo commit lo contiene (``git merge-base --is-ancestor``), y lo dice; si ése sigue corriendo es *no
+se sabe*, y ``--esperar`` lo espera. Sin un run así, sigue como antes: rojo con jobs, *nunca
+arrancó* sin ellos. Y ``--ultimo`` no toma como «el último» un cancelado que otro run contiene.
 
 Usa la API **pública** de Actions, sin ``gh auth`` (60 requests/hora por IP): cada consulta son
 1-3 requests, y la espera consulta cada ``--intervalo`` segundos.
@@ -206,6 +216,50 @@ def nunca_arranco(repo: str, run: dict, fetch: Fetch) -> bool:
     return jobs_del_run(repo, run, fetch) == []
 
 
+def _es_ancestro(ancestro: str, descendiente: str) -> bool | None:
+    """``git merge-base --is-ancestor``: ``None`` si git no lo puede decir (un sha que no está acá)."""
+    try:
+        r = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", ancestro, descendiente],
+            cwd=_REPO,
+            capture_output=True,
+            text=True,
+        )
+    except OSError:
+        return None
+    return {0: True, 1: False}.get(r.returncode)
+
+
+def _cancelado(run: dict) -> bool:
+    return run.get("status") == "completed" and run.get("conclusion") == "cancelled"
+
+
+def run_que_lo_contiene(
+    runs: list[dict], run: dict | None, contiene: Callable[[str, str], bool | None]
+) -> dict | None:
+    """El run que prueba el código de uno cancelado por un push posterior, o ``None`` (tarea 521).
+
+    Es el más viejo de los runs posteriores, no cancelados, cuyo commit contiene al del cancelado:
+    el que prueba el código más cercano. Un run posterior que no lo contiene (la historia se
+    reescribió) no cuenta, y si git no lo puede decir tampoco: el cancelado sigue en rojo.
+    """
+    if run is None or not _cancelado(run):
+        return None
+    sha = str(run.get("head_sha") or "")
+    creado = str(run.get("created_at") or "")
+    posteriores = sorted(
+        (
+            r
+            for r in runs
+            if str(r.get("created_at") or "") > creado
+            and r.get("head_sha") not in (None, "", sha)
+            and not _cancelado(r)
+        ),
+        key=lambda r: str(r.get("created_at") or ""),
+    )
+    return next((r for r in posteriores if contiene(sha, str(r.get("head_sha"))) is True), None)
+
+
 def _contar_commits(desde: str, hasta: str) -> int | None:
     try:
         return int(_git("rev-list", "--count", f"{desde}..{hasta}"))
@@ -265,6 +319,7 @@ def consultar(
     sha_main: str | None = None,
     ahora: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
     contar: Callable[[str, str], int | None] = _contar_commits,
+    contiene: Callable[[str, str], bool | None] = _es_ancestro,
 ) -> int:
     """Consulta (y opcionalmente espera) el CI de ``sha``; con ``sha=None``, el último terminado.
 
@@ -272,6 +327,9 @@ def consultar(
     ese commit y tampoco hay un run de ese commit en curso, la lista que devolvió la API está
     atrasada y el veredicto es *no se sabe* (tarea 307). Si el de ``origin/main`` está *atascado*,
     también (tarea 430): el anterior no dice nada de ``main``.
+
+    ``contiene(a, b)`` dice si el commit ``b`` contiene al ``a``: un run cancelado por un push
+    posterior toma el veredicto del run que lo contiene (tarea 521).
     """
     url = f"{_API}/repos/{repo}/actions/workflows/{WORKFLOW}/runs?per_page=30"
     limite = reloj() + timeout_s
@@ -300,13 +358,21 @@ def consultar(
             out(f"CI: no se sabe — la API no contestó ({e}{veces}). NO es un verde.")
             return NO_SE_SABE
         fallos = 0
-        run = run_de_commit(runs, sha) if sha else ultimo_terminado(runs)
-        v = veredicto(run)
+        if sha:
+            run = run_de_commit(runs, sha)
+        else:
+            # Tarea 521: un cancelado que un run posterior contiene no es «el último terminado».
+            run = ultimo_terminado([r for r in runs if run_que_lo_contiene(runs, r, contiene) is None])
+        sucesor = run_que_lo_contiene(runs, run, contiene) if sha else None
+        mirado = sucesor or run
+        v = veredicto(mirado)
         # Tarea 430: esperar 15 min a un run que GitHub no va a arrancar no cambia nada.
-        trabado = atascado(repo, run, fetch, ahora()) if v == NO_SE_SABE and run is not None else None
+        trabado = atascado(repo, mirado, fetch, ahora()) if v == NO_SE_SABE and mirado is not None else None
         if v != NO_SE_SABE or trabado or not esperar or reloj() >= limite:
             break
         estado = "sin run todavía" if run is None else f"{run.get('status')}"
+        if sucesor is not None:
+            estado = f"cancelado; el run de {sucesor.get('head_sha', '')[:7]}, que lo contiene, {sucesor.get('status')}"
         out(f"CI de {sha[:7] if sha else 'main'}: {estado} — reintento en {intervalo_s:.0f} s")
         dormir(intervalo_s)
 
@@ -343,6 +409,13 @@ def consultar(
         if pendientes:
             out(pendientes.strip("\n"))
     cab = f"CI {run.get('head_sha', '')[:7]} ({run.get('created_at')}){nota}: "
+    if sucesor is not None:
+        # Tarea 521: el veredicto, el enlace y el detalle del rojo son los del run que lo contiene.
+        cab += (
+            f"cancelado por un push posterior; lo contiene el run de {sucesor.get('head_sha', '')[:7]} "
+            f"({sucesor.get('created_at')}): "
+        )
+        run = sucesor
     if trabado:
         out(
             cab + f"ATASCADO — {run.get('status')}{_horas(run, ahora())}, {trabado}: GitHub no lo "

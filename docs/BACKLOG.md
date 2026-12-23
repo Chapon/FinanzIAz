@@ -20,7 +20,28 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 436 — Tarea 521 (CI-CANCELADO-POR-UN-PUSH-POSTERIOR) CERRADA 2026-12-23 — un run que el CI canceló por un push posterior toma el veredicto del run que lo contiene, y la regla 7 lo dice** (`tests/test_check_ci_cancelado_t521.py`) (origen: la 494 y la 327). Se armó en un clon del scratchpad mientras corría el CI de la 519, y se bajó al árbol el mismo día. Al bajarla, el CI de `4c298d8` (la 519) VERDE; el de `f45758f` (su hash) todavía corría.
+  - **El arreglo** (`scripts/check_ci.py`):
+    - un run `cancelled` toma el veredicto del primer run posterior, no cancelado, cuyo commit lo contiene (`git merge-base --is-ancestor`), y lo dice: *«cancelado por un push posterior; lo contiene el run de <sha>»*;
+    - si ése sigue corriendo, es *no se sabe*, y `--esperar` lo espera;
+    - sin un run así, sigue como antes: rojo con jobs y *nunca arrancó* sin ellos (la 430). Si git no puede decirlo (un sha que no está en el clon), también;
+    - `--ultimo` no toma como «el último terminado» un cancelado que otro run contiene.
+    - **De dos runs que lo contienen cuenta el más viejo:** prueba el código más cercano al cancelado, y un verde posterior, con otro arreglo encima, no le presta su verde.
+  - **La regla 7** (`CLAUDE.md`) y el paso del cierre de `/ship` dicen que un cancelado por un push posterior no es un rojo, y que el cierre cita el run que lo contiene.
+  - **Kill-criteria, cumplidos.**
+    - Con el caso del 2026-12-20 (un cancelado con cuatro jobs y uno posterior verde que lo contiene), la versión de hoy da 1 (*ROJO (cancelled)*) y la nueva da 0.
+    - Un cancelado sin run posterior sigue en rojo. Uno con un run posterior que no lo contiene, también: es el CONTROL, porque lo que decide es la ascendencia y no el orden.
+    - `_es_ancestro` se prueba con git de verdad, sobre un repo de dos commits en `tmp_path`.
+    - **Sobre los runs de verdad:** `check_ci.py --sha bdae8a2` dice *«cancelado por un push posterior; lo contiene el run de fa3d1ee (2026-12-21T01:15:58Z): VERDE»* y sale con 0. Antes decía *«ROJO (cancelled)»* y salía con 1.
+    - **Siete mutaciones en rojo**, cada una restaurada con verificación byte a byte:
+      - nunca encontrar el run que lo contiene;
+      - tomar cualquier posterior, lo contenga o no;
+      - leer un `None` de git como que lo contiene;
+      - no saltear los posteriores cancelados;
+      - tomar el más nuevo en vez del más cercano;
+      - `--ultimo` sin el filtro;
+      - el enlace y el detalle del rojo del cancelado, en vez de los del run que lo contiene.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -840,6 +861,8 @@ Nada en marcha.
 > **Repriorizado 2026-12-23c** al cerrar la **519** (los scripts atienden `--help`), sin tareas nuevas. El orden queda **519 → 451 → 520 → 521 → 517 → 518 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso).
 
 > **Repriorizado 2026-12-23d** con el hash de la **519** (los scripts atienden `--help`), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **451** sale de la cola hasta que Chapa decida, y la **521** pasa delante de la **520**, cuyo (2) espera su respuesta. La próxima es la **521**. El orden queda **521 → 520 → 517 → 518 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **451** fuera de la cola (los conteos de las cuatro semanas, leídos el 2026-12-23 en `~/.finanzias/finanzias.log`: del 2026-11-23 al 2026-12-23 la app se abrió 17 veces en 15 días, la pestaña Noticias una vez y se pidieron 4 opiniones, las mismas 4 que hay en `claude_opinions`; espera la decisión de Chapa entre (a) y (d), que se le planteó ese día), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso).
+
+> **Repriorizado 2026-12-23e** al cerrar la **521** (un run cancelado por un push posterior toma el veredicto del que lo contiene), sin tareas nuevas. El orden queda **521 → 520 → 517 → 518 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **451** fuera de la cola (los conteos de las cuatro semanas, leídos el 2026-12-23 en `~/.finanzias/finanzias.log`: del 2026-11-23 al 2026-12-23 la app se abrió 17 veces en 15 días, la pestaña Noticias una vez y se pidieron 4 opiniones, las mismas 4 que hay en `claude_opinions`; espera la decisión de Chapa entre (a) y (d), que se le planteó ese día), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso).
 
 
 

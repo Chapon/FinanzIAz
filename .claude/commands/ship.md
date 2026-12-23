@@ -86,6 +86,8 @@ Cerrá el trabajo en curso siguiendo el flujo del proyecto:
      se queda esperando** (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho
      reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha
      con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
+   - **Cancelado por un push posterior** (tarea 521): no es un rojo. `check_ci` da el veredicto
+     del primer run posterior cuyo commit lo contiene y lo nombra; el cierre cita ese run.
    - **Por qué:** los cuatro comandos corren en Windows y lo que sólo rompe en Linux lo ve
      únicamente el CI. Tres veces quedó rojo mientras las tareas se cerraban en verde: la 106
      (13 tareas), la 175 (36) y la 300 (17, por un test con rutas de Windows literales).
