@@ -20,32 +20,7 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-- **WIP 435 — Tarea 519 (SCRIPTS-SIN-HELP) CERRADA 2026-12-23 — todo script de `scripts/` atiende `--help` sin hacer su trabajo, y un guard lo exige a los que se agreguen** (`tests/test_scripts_atienden_help_t519.py`) (origen: la 500). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-23. Al bajarla, el CI de `9955fd6` (la 516) VERDE; el de `4ca0a90` (su hash) todavía corría.
-  - **Los ocho, con `argparse`:**
-    - `lock_requirements.py`, con `--forzar`;
-    - `refresh_dashboard.py`, con el artifact y la cuenta como posicionales opcionales;
-    - los otros seis, con su docstring como ayuda:
-      - `apply_guardrail_settings.py`;
-      - `apply_followups_2026-06-05.py`;
-      - `apply_t71_adv_cap_2026-06-10.py`;
-      - `audit_dependencies.py`;
-      - `probar_opinion_claude.py`;
-      - `tp_mult_sweep_2026-07-22.py`.
-  - **Cómo reciben los argumentos.** Cada `main` recibe `argv` y el `__main__` le pasa `sys.argv[1:]`. Un `main()` llamado desde un test no lee los argumentos de pytest.
-    - Al bajarla al árbol, `lock_requirements` no lo cumplía: sin `argv` seguía leyendo `sys.argv`, y con `argparse` los argumentos de pytest lo habrían hecho salir con 2. Ningún test lo llamaba así (el de la 401 le pasa `[]`). Se alineó con los otros siete.
-  - **El guard, por el AST:** todo `scripts/*.py` versionado (`git ls-files`) con `if __name__ == "__main__"` llama a `ArgumentParser`.
-    - Hay una excepción, con su motivo: `run_suite_sin_estado_vivo.py`, que le pasa los argumentos a pytest. Tiene que seguir haciendo falta.
-    - El guard tiene su CONTROL: un script sin parser y uno que sólo nombra `argparse`.
-    - `dump_mara_5y.py` queda afuera porque no está versionado.
-  - **Kill-criteria, cumplidos.** Los ocho, corridos con `--help` desde fuera del repo y con un HOME vacío, salen con 0, empiezan con `usage:`, no escriben nada en el HOME ni en el cwd, y dejan el lock con el mismo hash.
-    - **Seis mutaciones en rojo**, cada una restaurada con verificación byte a byte (el lock también):
-      - `lock_requirements` mirando sólo `--forzar`;
-      - `apply_guardrail_settings` sin `--help`;
-      - `refresh_dashboard` tomando `--help` como el artifact;
-      - el guard viendo un parser en todo;
-      - el guard sin ver ningún script;
-      - sin la excepción de `run_suite`.
-  - **Los cuatro comandos corrieron después de escribir este registro.**
+Nada en marcha.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -863,6 +838,8 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 > **Repriorizado 2026-12-23b** con el hash de la **516** (el encabezado de Trefis), sin tareas nuevas: se consume el ítem sin cambios de criterio. La próxima es la **519**. El orden queda **519 → 451 → 520 → 521 → 517 → 518 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso).
 
 > **Repriorizado 2026-12-23c** al cerrar la **519** (los scripts atienden `--help`), sin tareas nuevas. El orden queda **519 → 451 → 520 → 521 → 517 → 518 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso).
+
+> **Repriorizado 2026-12-23d** con el hash de la **519** (los scripts atienden `--help`), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **451** sale de la cola hasta que Chapa decida, y la **521** pasa delante de la **520**, cuyo (2) espera su respuesta. La próxima es la **521**. El orden queda **521 → 520 → 517 → 518 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **451** fuera de la cola (los conteos de las cuatro semanas, leídos el 2026-12-23 en `~/.finanzias/finanzias.log`: del 2026-11-23 al 2026-12-23 la app se abrió 17 veces en 15 días, la pestaña Noticias una vez y se pidieron 4 opiniones, las mismas 4 que hay en `claude_opinions`; espera la decisión de Chapa entre (a) y (d), que se le planteó ese día), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso).
 
 
 
@@ -2445,7 +2422,7 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 - **Kill-criteria.** Un test con una comisión negativa, en el que el parser de hoy no avisa y el nuevo sí. Los cuatro comandos y el CI en verde.
 - **Dependencias:** ninguna para (1). (2) necesita la respuesta de Chapa.
 
-### 519. SCRIPTS-SIN-HELP — Ocho scripts de `scripts/` no leen `--help` y hacen su trabajo igual: `lock_requirements.py --help` reescribió el lock, y dos de los otros escriben la config de la app  ·  origen: la 500 (2026-12-11) · severidad **MEDIA** (un `--help` puede pisar `~/.finanzias/settings.json` con la app abierta)
+### 519. ~~SCRIPTS-SIN-HELP — Ocho scripts de `scripts/` no leen `--help` y hacen su trabajo igual: `lock_requirements.py --help` reescribió el lock, y dos de los otros escriben la config de la app~~ · **CERRADA 2026-12-23 — todo script de `scripts/` atiende `--help` sin hacer su trabajo, y un guard lo exige** (`tests/test_scripts_atienden_help_t519.py`) (`4c298d8`) · **movida a *Hecho reciente* con el detalle**  ·  origen: la 500 (2026-12-11) · severidad **MEDIA** (un `--help` puede pisar `~/.finanzias/settings.json` con la app abierta)
 
 - **Qué pasó.** En la 500, `python scripts/lock_requirements.py --help` reescribió `requirements.lock`, porque el script mira sólo `--forzar` en `argv`. Esta vez era lo que había que hacer, así que no hubo daño.
 - **Los ocho:** los scripts versionados con `if __name__ == "__main__"` y sin `argparse`. `dump_mara_5y.py` también es así, pero no está versionado: lo ignora `.gitignore` (lo corrigió el hash de la 500, que antes contaba nueve). Hay un décimo, `run_suite_sin_estado_vivo.py`, que no tiene `argparse` pero le pasa los argumentos a pytest, así que `--help` muestra la ayuda de pytest.
@@ -6082,6 +6059,32 @@ Todo lo de arriba se construye sobre datos gratuitos con límites conocidos; ten
 
 Lo cerrado, del más nuevo al más viejo. **Hasta la tarea 338 (2026-10-09)** los cierres se apilaban en *En curso* como «WIP NNN … CERRADA» —eran 288 entradas: 228 «WIP», del 0 al 278, y 60 de contexto y de decisiones—; se movieron acá **enteras y en su orden**. Debajo de ellos siguen los `[x]` de julio, que es donde la sección se había dejado de usar.
 
+- **WIP 435 — Tarea 519 (SCRIPTS-SIN-HELP) CERRADA 2026-12-23 — todo script de `scripts/` atiende `--help` sin hacer su trabajo, y un guard lo exige a los que se agreguen** (`tests/test_scripts_atienden_help_t519.py`) (`4c298d8`) (origen: la 500). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-23. Al bajarla, el CI de `9955fd6` (la 516) VERDE; el de `4ca0a90` (su hash) todavía corría, y terminó VERDE. El de `4c298d8`, **VERDE**.
+  - **Los ocho, con `argparse`:**
+    - `lock_requirements.py`, con `--forzar`;
+    - `refresh_dashboard.py`, con el artifact y la cuenta como posicionales opcionales;
+    - los otros seis, con su docstring como ayuda:
+      - `apply_guardrail_settings.py`;
+      - `apply_followups_2026-06-05.py`;
+      - `apply_t71_adv_cap_2026-06-10.py`;
+      - `audit_dependencies.py`;
+      - `probar_opinion_claude.py`;
+      - `tp_mult_sweep_2026-07-22.py`.
+  - **Cómo reciben los argumentos.** Cada `main` recibe `argv` y el `__main__` le pasa `sys.argv[1:]`. Un `main()` llamado desde un test no lee los argumentos de pytest.
+    - Al bajarla al árbol, `lock_requirements` no lo cumplía: sin `argv` seguía leyendo `sys.argv`, y con `argparse` los argumentos de pytest lo habrían hecho salir con 2. Ningún test lo llamaba así (el de la 401 le pasa `[]`). Se alineó con los otros siete.
+  - **El guard, por el AST:** todo `scripts/*.py` versionado (`git ls-files`) con `if __name__ == "__main__"` llama a `ArgumentParser`.
+    - Hay una excepción, con su motivo: `run_suite_sin_estado_vivo.py`, que le pasa los argumentos a pytest. Tiene que seguir haciendo falta.
+    - El guard tiene su CONTROL: un script sin parser y uno que sólo nombra `argparse`.
+    - `dump_mara_5y.py` queda afuera porque no está versionado.
+  - **Kill-criteria, cumplidos.** Los ocho, corridos con `--help` desde fuera del repo y con un HOME vacío, salen con 0, empiezan con `usage:`, no escriben nada en el HOME ni en el cwd, y dejan el lock con el mismo hash.
+    - **Seis mutaciones en rojo**, cada una restaurada con verificación byte a byte (el lock también):
+      - `lock_requirements` mirando sólo `--forzar`;
+      - `apply_guardrail_settings` sin `--help`;
+      - `refresh_dashboard` tomando `--help` como el artifact;
+      - el guard viendo un parser en todo;
+      - el guard sin ver ningún script;
+      - sin la excepción de `run_suite`.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 - **WIP 434 — Tarea 516 (TREFIS-ENCABEZADO-GENERICO) CERRADA 2026-12-23 — el titular del día de Trefis ya no llega a la opinión como resumen; el clasificador no se toca, porque sin el encabezado sólo 3 de 6 notas de la empresa pasan de 0,2 y el criterio pedía 5** (`docs/trefis_encabezado_t516_2026-12-11.md`) (`9955fd6`) (origen: la 513). Se armó el 2026-12-11 en un clon del scratchpad y se bajó al árbol el 2026-12-23. Al bajarla, el CI de `d8da7ff` (la 513) VERDE; el de `c905cc5` (su hash) todavía corría, y terminó VERDE. El de `9955fd6`, **VERDE**.
   - **La medición, con el criterio fijado en la tarea antes de medir.**
     - **La muestra:** 40 notas de Trefis al azar (semilla 5131), rotuladas a mano (`docs/t516_trefis_rotuladas.json`). Cada una se clasificó con el qwen local con su contenido y sin él.
