@@ -48,6 +48,7 @@ La muestra de la 501 encontró errores en los dos. Esta medición dice cuántos 
 **El clasificador queda como está, y la opinión lo dice.**
 - **La relevancia** erra poco en las dos direcciones con el umbral de la app (7 % y 5 %), y lo que más se cuela tiene un patrón visible en el título.
 - **El tipo** erra más (18 %), pero en la opinión sólo ordena los temas de cada día. Arreglarlo cambiando el prompt de qwen tiene un costo que esta muestra no paga: el `event_type` alimenta también las tablas de reacción a catalizadores (`surprise_profiles`), con unas 144.000 noticias clasificadas con el prompt de hoy. Un cambio mezclaría dos criterios en la misma tabla, o pediría reclasificar todo, y va con la regla 2.
+  - **Corrección de la 517 (2026-12-28).** Ese motivo no era cierto. `surprise_profiles` sale del historial de resultados trimestrales de yfinance, no de las noticias, y la reacción por tipo (`data/catalyst/historical_reaction.json`) es de junio y no la consume nada de la app. La decisión se sostiene por otro motivo: el tipo sólo ordena la pantalla y los temas de la opinión. Ver `docs/analyst_rating_columnas_t517_2026-12-23.md`.
 - **El prompt de la opinión** (VERSION_DATOS 29):
   - dice que el tipo sale del mismo clasificador que el tono;
   - da las dos tasas de esta medición;
