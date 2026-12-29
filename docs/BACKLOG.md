@@ -20,36 +20,7 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-- **WIP 437 — Tarea 517 (ANALYST-RATING-CON-COLUMNAS) CERRADA 2026-12-28 — el 44 % de las `analyst_rating` son columnas; el clasificador no se toca, porque nada de la app consume la reacción por tipo** (`docs/analyst_rating_columnas_t517_2026-12-23.md`) (origen: la 513). Al abrirla, el CI de `5824fe9` (la 521) VERDE; el de `90f2c88` (su hash) todavía corría.
-  - **El pre-registro, escrito antes de sacar la muestra:**
-    - población: las 17.329 `analyst_rating` con fecha de la copia de la DB del 2026-12-23;
-    - 120 al azar (semilla 5171), rotuladas a mano por el título;
-    - «grande» es el 25 % de columnas o más;
-    - el paso 2 (ver si la reacción cambia sin ellas) corre sólo si algo de la app consume esa reacción.
-  - **El resultado** (`docs/t517_analyst_rating_rotuladas.json`):
-    - **columnas: 53 de 120, el 44 %** (IC95 % de Wilson, de 36 % a 53 %); con las 12 dudosas, el 54 %;
-    - son opiniones de Seeking Alpha (9 de 9), notas de valor justo del medio, Jim Cramer y otros comentaristas, listas, tenencias de fondos y estrategia de mercado;
-    - Benzinga es lo más limpio: 16 recomendaciones de 20;
-    - coincide con la 513 (8 erradas y 5 dudosas de 20).
-    - **Aparte del tipo:** 37 de las 120 son de otra empresa que el ticker. La relevancia descarta 23 de ellas con el umbral de la opinión, y sólo 1 de las 83 propias. Es el tema de la 513 y la 518.
-  - **La premisa de la tarea no se sostenía.** La reacción de `analyst_rating` no alimenta nada de la app:
-    - `data/catalyst/historical_reaction.json` es del 2026-06-08, con 13 eventos de `analyst_rating`;
-    - lo lee sólo `scripts/run_catalyst_exit_veto_backtest.py`;
-    - el motor usa la señal del catalizador sólo si se la inyectan, y en producción nadie lo hace.
-
-    Por eso el paso 2 no corrió, como estaba fijado.
-  - **Una corrección a la 513.** Su doc decía que el `event_type` alimenta *«las tablas de reacción a catalizadores (`surprise_profiles`), con unas 144.000 noticias»*. `surprise_profiles` sale de los resultados trimestrales de yfinance, no de las noticias. El doc de la 513 lleva ahora la corrección; su decisión se sostiene por otro motivo (el tipo sólo ordena la pantalla y los temas de la opinión).
-  - **La decisión: el clasificador queda como está.** La regla 2 pide una mejora medida, y el tipo hoy sólo ordena la pestaña Noticias y los temas de la opinión, cuyo prompt ya define `analyst_rating` (la 513).
-  - **Un hallazgo, anotado como tarea:** la **522**. El artefacto de la reacción es de junio, sólo lo lee el backtest del veto, y su constructor no filtra la relevancia: el 40,7 % de las noticias clasificadas tienen 0,2 o menos.
-  - **Kill-criteria, cumplidos:** la proporción con su intervalo está en un doc, y el clasificador no cambió.
-    - `tests/test_analyst_rating_columnas_t517.py` recalcula de la muestra las dos proporciones del doc, con sus intervalos.
-    - Además vigila la premisa: da rojo si algo más que el constructor y el backtest lee `historical_reaction.json`, o si alguien le inyecta la señal del catalizador al motor. El patrón tiene su CONTROL.
-    - **Mutaciones en rojo**, cada una restaurada con verificación byte a byte:
-      - un rótulo de columna cambiado a recomendación;
-      - el 44 del doc cambiado a 45;
-      - un lector nuevo de `historical_reaction.json`;
-      - una inyección de la señal en `main.py`.
-  - **Los cuatro comandos corrieron después de escribir este registro.**
+Nada en marcha.
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
@@ -875,6 +846,8 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
 > **Repriorizado 2026-12-23f** con el hash de la **521** (un run cancelado por un push posterior), sin tareas nuevas: se consume el ítem sin cambios de criterio. La **520** sale de la cola hasta que Chapa conteste su (2): su (1), el aviso, está armada. La próxima es la **517**. El orden queda **517 → 518 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **520** fuera de la cola (su (1), que el importador avise de cada comisión negativa y de la ilegible, está armada y probada en un clon; su (2), sólo avisar o pasarla a positiva, se le preguntó a Chapa el 2026-12-23), la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **451** fuera de la cola (los conteos de las cuatro semanas, leídos el 2026-12-23 en `~/.finanzias/finanzias.log`: del 2026-11-23 al 2026-12-23 la app se abrió 17 veces en 15 días, la pestaña Noticias una vez y se pidieron 4 opiniones, las mismas 4 que hay en `claude_opinions`; espera la decisión de Chapa entre (a) y (d), que se le planteó ese día), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso).
 
 > **Repriorizado 2026-12-28** al cerrar la **517** (el 44 % de las `analyst_rating` son columnas; el clasificador no se toca), con dos tareas nuevas, las dos de severidad baja: la **522**, que salió de la medición (la reacción por tipo es de junio y su constructor no filtra la relevancia), detrás de la 518, con la que comparte el tema; y la **523** (un test del cortafuegos no corre solo), que salió del done de la 521 y va primera porque su arreglo es de una línea. El orden queda **517 → 523 → 518 → 522 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **520** fuera de la cola (su (1), que el importador avise de cada comisión negativa y de la ilegible, está armada y probada en un clon; su (2), sólo avisar o pasarla a positiva, se le preguntó a Chapa el 2026-12-23), la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **451** fuera de la cola (los conteos de las cuatro semanas, leídos el 2026-12-23 en `~/.finanzias/finanzias.log`: del 2026-11-23 al 2026-12-23 la app se abrió 17 veces en 15 días, la pestaña Noticias una vez y se pidieron 4 opiniones, las mismas 4 que hay en `claude_opinions`; espera la decisión de Chapa entre (a) y (d), que se le planteó ese día), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso).
+
+> **Repriorizado 2026-12-28b** con el hash de la **517** (cuántas `analyst_rating` son columnas), sin tareas nuevas: se consume el ítem sin cambios de criterio. La próxima es la **523**. El orden queda **523 → 518 → 522 → 355 → 362 → 356 → 381 → 196 → 245 → 321 → 342**, con la **520** fuera de la cola (su (1), que el importador avise de cada comisión negativa y de la ilegible, está armada y probada en un clon; su (2), sólo avisar o pasarla a positiva, se le preguntó a Chapa el 2026-12-23), la **508** fuera de la cola (espera el permiso de Chapa para la SEC, o leer la página de inversores de cada empresa), la **507** fuera de la cola (la marca 10b5-1 desde el Form 4: espera la decisión de Chapa de que la app le pida a la SEC los Form 4), la **460** fuera de la cola (espera la decisión de Chapa), la **451** fuera de la cola (los conteos de las cuatro semanas, leídos el 2026-12-23 en `~/.finanzias/finanzias.log`: del 2026-11-23 al 2026-12-23 la app se abrió 17 veces en 15 días, la pestaña Noticias una vez y se pidieron 4 opiniones, las mismas 4 que hay en `claude_opinions`; espera la decisión de Chapa entre (a) y (d), que se le planteó ese día), la **416** fuera de la cola (condicionada a la 451), la **444** fuera de la cola (espera que la app rehaga los almacenes de EDGAR: el 2026-12-04 Chapa no dio el permiso para la SEC; lleva también lo de la 437 y la SBC de la 505), la **447** fuera de la cola (espera el permiso de Chapa para pedirle a la SEC con su `User-Agent`, que el 2026-12-04 no dio) y la **515** fuera de la cola (la hora de los 8-K: espera el mismo permiso).
 
 
 
@@ -2519,7 +2492,7 @@ Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá a
   - la **517**, que también puede cambiar el prompt de qwen: si las dos lo cambian, van en la misma pasada y con la misma reclasificación;
   - la **416**, que compara un modelo más chico y le sirven las mismas muestras.
 
-### 517. ANALYST-RATING-CON-COLUMNAS — qwen rotula `analyst_rating` columnas de opinión, rankings y listas, y la reacción histórica de `analyst_rating` las mezcla con las recomendaciones de analistas  ·  origen: la 513 (2026-12-11) · severidad **BAJA** (el `impact_score` es display-only y el veto de salida por catalizador está apagado)
+### 517. ~~ANALYST-RATING-CON-COLUMNAS — qwen rotula `analyst_rating` columnas de opinión, rankings y listas, y la reacción histórica de `analyst_rating` las mezcla con las recomendaciones de analistas~~ · **CERRADA 2026-12-28 — el 44 % de las `analyst_rating` son columnas; el clasificador no se toca, porque nada de la app consume la reacción por tipo** (`docs/analyst_rating_columnas_t517_2026-12-23.md`) (`a5fe96a`) · **movida a *Hecho reciente* con el detalle**  ·  origen: la 513 (2026-12-11) · severidad **BAJA** (el `impact_score` es display-only y el veto de salida por catalizador está apagado)
 
 - **Qué pasa.** En la muestra rotulada de la 513 (`docs/t513_muestra_rotulada.json`), de las 20 noticias con `analyst_rating`:
   - sólo 7 son una recomendación o un precio objetivo de un analista;
@@ -6116,6 +6089,36 @@ Todo lo de arriba se construye sobre datos gratuitos con límites conocidos; ten
 
 Lo cerrado, del más nuevo al más viejo. **Hasta la tarea 338 (2026-10-09)** los cierres se apilaban en *En curso* como «WIP NNN … CERRADA» —eran 288 entradas: 228 «WIP», del 0 al 278, y 60 de contexto y de decisiones—; se movieron acá **enteras y en su orden**. Debajo de ellos siguen los `[x]` de julio, que es donde la sección se había dejado de usar.
 
+- **WIP 437 — Tarea 517 (ANALYST-RATING-CON-COLUMNAS) CERRADA 2026-12-28 — el 44 % de las `analyst_rating` son columnas; el clasificador no se toca, porque nada de la app consume la reacción por tipo** (`docs/analyst_rating_columnas_t517_2026-12-23.md`) (`a5fe96a`) (origen: la 513). Al abrirla, el CI de `5824fe9` (la 521) VERDE; el de `90f2c88` (su hash) todavía corría, y terminó VERDE. El de `a5fe96a`, **VERDE**.
+  - **El pre-registro, escrito antes de sacar la muestra:**
+    - población: las 17.329 `analyst_rating` con fecha de la copia de la DB del 2026-12-23;
+    - 120 al azar (semilla 5171), rotuladas a mano por el título;
+    - «grande» es el 25 % de columnas o más;
+    - el paso 2 (ver si la reacción cambia sin ellas) corre sólo si algo de la app consume esa reacción.
+  - **El resultado** (`docs/t517_analyst_rating_rotuladas.json`):
+    - **columnas: 53 de 120, el 44 %** (IC95 % de Wilson, de 36 % a 53 %); con las 12 dudosas, el 54 %;
+    - son opiniones de Seeking Alpha (9 de 9), notas de valor justo del medio, Jim Cramer y otros comentaristas, listas, tenencias de fondos y estrategia de mercado;
+    - Benzinga es lo más limpio: 16 recomendaciones de 20;
+    - coincide con la 513 (8 erradas y 5 dudosas de 20).
+    - **Aparte del tipo:** 37 de las 120 son de otra empresa que el ticker. La relevancia descarta 23 de ellas con el umbral de la opinión, y sólo 1 de las 83 propias. Es el tema de la 513 y la 518.
+  - **La premisa de la tarea no se sostenía.** La reacción de `analyst_rating` no alimenta nada de la app:
+    - `data/catalyst/historical_reaction.json` es del 2026-06-08, con 13 eventos de `analyst_rating`;
+    - lo lee sólo `scripts/run_catalyst_exit_veto_backtest.py`;
+    - el motor usa la señal del catalizador sólo si se la inyectan, y en producción nadie lo hace.
+
+    Por eso el paso 2 no corrió, como estaba fijado.
+  - **Una corrección a la 513.** Su doc decía que el `event_type` alimenta *«las tablas de reacción a catalizadores (`surprise_profiles`), con unas 144.000 noticias»*. `surprise_profiles` sale de los resultados trimestrales de yfinance, no de las noticias. El doc de la 513 lleva ahora la corrección; su decisión se sostiene por otro motivo (el tipo sólo ordena la pantalla y los temas de la opinión).
+  - **La decisión: el clasificador queda como está.** La regla 2 pide una mejora medida, y el tipo hoy sólo ordena la pestaña Noticias y los temas de la opinión, cuyo prompt ya define `analyst_rating` (la 513).
+  - **Un hallazgo, anotado como tarea:** la **522**. El artefacto de la reacción es de junio, sólo lo lee el backtest del veto, y su constructor no filtra la relevancia: el 40,7 % de las noticias clasificadas tienen 0,2 o menos.
+  - **Kill-criteria, cumplidos:** la proporción con su intervalo está en un doc, y el clasificador no cambió.
+    - `tests/test_analyst_rating_columnas_t517.py` recalcula de la muestra las dos proporciones del doc, con sus intervalos.
+    - Además vigila la premisa: da rojo si algo más que el constructor y el backtest lee `historical_reaction.json`, o si alguien le inyecta la señal del catalizador al motor. El patrón tiene su CONTROL.
+    - **Mutaciones en rojo**, cada una restaurada con verificación byte a byte:
+      - un rótulo de columna cambiado a recomendación;
+      - el 44 del doc cambiado a 45;
+      - un lector nuevo de `historical_reaction.json`;
+      - una inyección de la señal en `main.py`.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 - **WIP 436 — Tarea 521 (CI-CANCELADO-POR-UN-PUSH-POSTERIOR) CERRADA 2026-12-23 — un run que el CI canceló por un push posterior toma el veredicto del run que lo contiene, y la regla 7 lo dice** (`tests/test_check_ci_cancelado_t521.py`) (`5824fe9`) (origen: la 494 y la 327). Se armó en un clon del scratchpad mientras corría el CI de la 519, y se bajó al árbol el mismo día. Al bajarla, el CI de `4c298d8` (la 519) VERDE; el de `f45758f` (su hash) todavía corría, y terminó VERDE. El de `5824fe9`, **VERDE**.
   - **El arreglo** (`scripts/check_ci.py`):
     - un run `cancelled` toma el veredicto del primer run posterior, no cancelado, cuyo commit lo contiene (`git merge-base --is-ancestor`), y lo dice: *«cancelado por un push posterior; lo contiene el run de <sha>»*;
