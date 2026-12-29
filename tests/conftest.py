@@ -197,6 +197,22 @@ _MEMOS_POR_TICKER = (
 
 
 @pytest.fixture(autouse=True)
+def _aislar_la_telemetria_del_scan():
+    """Cada test arranca con los dos contadores que ``run_scan`` vacía en su resultado en cero.
+
+    Tarea 525: `test_garch_cache.py` dejaba cinco no-ajustes en el contador de GARCH, y el golden
+    de la 461 los encontraba en su ``ScanResult`` si corría después en el mismo proceso. El de los
+    entrenamientos (la 25a) tiene la misma forma. Se mira ``sys.modules``, como en los memos de
+    Yahoo: sin el módulo cargado no hay contador que vaciar.
+    """
+    if (gs := sys.modules.get("analysis.garch_signals")) is not None:
+        gs.reset_no_fit_counts()
+    if (ml := sys.modules.get("analysis.ml_signals")) is not None:
+        ml.drain_training_summary()
+        ml._training_motivos.clear()  # el drain no los vacía si no hubo entrenamientos
+
+
+@pytest.fixture(autouse=True)
 def _aislar_los_memos_de_yahoo():
     """Cada test arranca sin los memos por ticker de ``data.yahoo_finance`` (tarea 213).
 
