@@ -10,6 +10,11 @@ Read-only on the DB (it only SELECTs news_events and reads the price cache via
 MarketDataService). Safe to run anytime; the table strengthens as the harvest
 accumulates more point-in-time events with enough forward window.
 
+Tarea 522: quedan afuera las noticias con relevancia **medida** de 0,2 o menos, casi todas de otra
+empresa (la 518). Es el mismo umbral que usa la opinión de Claude. La que no tiene relevancia medida
+(la heurística, o anterior a que se guardara) entra. ``_meta`` dice cuándo se armó la tabla, con
+cuántos eventos y cuántos se descartaron.
+
 Usage
 -----
     python scripts/build_historical_reaction.py
@@ -22,7 +27,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,6 +35,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from analysis.catalyst_reaction import DEFAULT_HORIZONS, build_historical_reaction
+from analysis.opinion_claude import RELEVANCIA_DE_OTRA, relevancia_medida
 from config.logging_config import get_logger
 from database.models import NewsEvent, session_scope
 
@@ -38,7 +44,8 @@ log = get_logger(__name__)
 DEFAULT_OUT = ROOT / "data" / "catalyst" / "historical_reaction.json"
 
 
-def _load_classified_events() -> list[tuple[str, str, datetime | None]]:
+def _load_classified_events() -> tuple[list[tuple[str, str, datetime | None]], int]:
+    """Los eventos que entran a la tabla, y cuántos se descartaron por su relevancia."""
     with session_scope() as s:
         rows = (
             s.query(NewsEvent)
@@ -48,7 +55,12 @@ def _load_classified_events() -> list[tuple[str, str, datetime | None]]:
         )
         # `event_type` es nullable en el modelo, pero la query de arriba filtra
         # `isnot(None)`: el str(...) lo declara sin cambiar nada.
-        return [(r.ticker, str(r.event_type), r.published_at) for r in rows]
+        eventos = []
+        for r in rows:
+            medida = relevancia_medida(r)
+            if medida is None or medida > RELEVANCIA_DE_OTRA:
+                eventos.append((r.ticker, str(r.event_type), r.published_at))
+        return eventos, len(rows) - len(eventos)
 
 
 def _price_loader(period: str = "2y"):
@@ -86,9 +98,23 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
-    events = _load_classified_events()
-    log.info("loaded %d classified events with published_at", len(events))
+    events, descartados = _load_classified_events()
+    log.info(
+        "loaded %d classified events with published_at (%d descartados por relevancia <= %s)",
+        len(events),
+        descartados,
+        RELEVANCIA_DE_OTRA,
+    )
     table = build_historical_reaction(events, _price_loader(args.period), horizons=DEFAULT_HORIZONS)
+    table = {
+        "_meta": {
+            "built_at": datetime.now(timezone.utc).isoformat(),
+            "eventos": len(events),
+            "descartados_por_relevancia": descartados,
+            "relevancia_que_descarta": RELEVANCIA_DE_OTRA,
+        },
+        **table,
+    }
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

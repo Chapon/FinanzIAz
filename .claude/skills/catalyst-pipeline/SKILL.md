@@ -60,7 +60,7 @@ python scripts/classify_catalysts.py --reclassify
 
 ## Reacción histórica
 
-`scripts/build_historical_reaction.py` — forward returns por `event_type` (point-in-time, entry primer día hábil). Módulo `analysis/catalyst_reaction.py`.
+`scripts/build_historical_reaction.py` — forward returns por `event_type` (point-in-time, entry primer día hábil). Módulo `analysis/catalyst_reaction.py`. Descarta la relevancia medida de 0,2 o menos, y `_meta` dice cuándo se armó y con cuántos eventos (tarea 522). Lo lee sólo `scripts/run_catalyst_exit_veto_backtest.py`, que frena si la tabla es anterior a la primera venta que mide; el JSON versionado es de junio y no trae `_meta`, así que hay que rehacerlo antes de usarlo. **Antes de usar la reacción de `analyst_rating`, medirla sin las columnas:** son el 44 % (tarea 517).
 
 ## Scheduler: corre ADENTRO de la app
 

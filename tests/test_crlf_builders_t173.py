@@ -90,7 +90,7 @@ def test_build_historical_reaction_escribe_LF(tmp_path, monkeypatch):
     estos dos arreglando otros tres."""
     import scripts.build_historical_reaction as b
 
-    monkeypatch.setattr(b, "_load_classified_events", lambda: [])
+    monkeypatch.setattr(b, "_load_classified_events", lambda: ([], 0))
     monkeypatch.setattr(b, "_price_loader", lambda period="2y": lambda _t: None)
     monkeypatch.setattr(
         b, "build_historical_reaction", lambda *a, **k: {"by_event": {}, "by_ticker_event": {}}

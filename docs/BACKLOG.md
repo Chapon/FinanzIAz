@@ -20,7 +20,13 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 442 — Tarea 522 (REACCION-POR-TIPO-VIEJA-Y-SIN-FILTRO) CERRADA 2026-12-29 — la tabla de reacción descarta las noticias de otras empresas y dice de cuándo es, y el backtest del veto frena con una anterior a lo que mide** (`tests/test_reaccion_por_tipo_t522.py`) (origen: la 517). Al abrirla, el CI de `5b1a48e` (la 518) VERDE; el de `b48f5b0` (su hash) todavía corría.
+  - **El constructor** (`scripts/build_historical_reaction.py`): descarta la relevancia medida de 0,2 o menos, con la misma función y el mismo umbral que la opinión. La que no tiene relevancia medida entra. `_meta` trae la fecha, los eventos y los descartados.
+  - **El backtest** (`scripts/run_catalyst_exit_veto_backtest.py`): informa la fecha y los eventos de la tabla, y sale con 2 si es anterior a la primera venta que mide o si no dice su fecha. `--reaccion-vieja` lo levanta.
+  - **El JSON versionado no se rehizo:** es de junio, no trae `_meta` y nada de la app lo lee. Con él, el backtest ahora frena (probado sobre el backup del 2026-12-29).
+  - **Kill-criteria, cumplidos:** una noticia con relevancia 0,1 no entra, y el backtest frena con una tabla vieja, probado por `main`. **Seis mutaciones en rojo**, cada una restaurada con verificación byte a byte.
+  - **Un hallazgo, anotado como tarea:** la **526**. El mismo backtest daba 41 vetos y un efecto de 0,00 porque no encontraba ningún precio.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 

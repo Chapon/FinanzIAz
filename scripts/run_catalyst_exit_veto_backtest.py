@@ -96,6 +96,44 @@ def _load_json(path: Path) -> dict | None:
         return None
 
 
+class ReaccionVieja(RuntimeError):
+    """La tabla de reacción no sirve para la ventana que se mide (tarea 522)."""
+
+
+def describir_reaccion(tabla: dict | None) -> dict:
+    """De cuándo es la tabla de reacción y con cuántos eventos se armó. **Pura**.
+
+    ``armada`` es ``None`` si la tabla no lo dice: las anteriores a la 522 no traen ``_meta``.
+    """
+    if tabla is None:
+        return {"hay": False, "armada": None, "eventos": None, "descartados_por_relevancia": None}
+    meta = tabla.get("_meta") or {}
+    return {
+        "hay": True,
+        "armada": (str(meta.get("built_at") or "")[:10]) or None,
+        "eventos": meta.get("eventos"),
+        "descartados_por_relevancia": meta.get("descartados_por_relevancia"),
+    }
+
+
+def exigir_reaccion_de_la_ventana(reaccion: dict, primera_venta: str | None) -> None:
+    """Frena si la tabla es anterior a la primera venta que se mide, o no dice de cuándo es."""
+    if not reaccion["hay"] or primera_venta is None:
+        return
+    if reaccion["armada"] is None:
+        motivo = "no dice cuándo se armó (es anterior a la tarea 522)"
+    elif reaccion["armada"] < primera_venta[:10]:
+        motivo = (
+            f"es del {reaccion['armada']}, anterior a la primera venta que se mide ({primera_venta[:10]})"
+        )
+    else:
+        return
+    raise ReaccionVieja(
+        f"{REACTION_JSON.name} {motivo}. Rehacela con scripts/build_historical_reaction.py, o pasá "
+        "--reaccion-vieja para medir igual."
+    )
+
+
 def _parse_dt(s) -> datetime | None:
     if not s:
         return None
@@ -153,7 +191,7 @@ def make_earnings_loader_asof(calendar: dict[str, list[datetime]], asof: datetim
     return _load
 
 
-def run(db_path: Path, account_id: int, cap_days: int, horizon: int):
+def run(db_path: Path, account_id: int, cap_days: int, horizon: int, reaccion_vieja: bool = False):
     con = sqlite3.connect(readonly_uri(db_path), uri=True)  # sólo lee (tarea 191)
     try:
         # Tarea 99: sin `--account` explícito, la cuenta es la **VIVA** (resuelta
@@ -173,6 +211,9 @@ def run(db_path: Path, account_id: int, cap_days: int, horizon: int):
 
         calendar = build_earnings_calendar(con)
         reaction_table = _load_json(REACTION_JSON)
+        reaccion = describir_reaccion(reaction_table)
+        if not reaccion_vieja:
+            exigir_reaccion_de_la_ventana(reaccion, min((e.sell_date for e in events), default=None))
         sp = _load_json(SURPRISE_JSON) or {}
         profiles = sp.get("profiles", sp)  # soporta {_meta, profiles} o dict plano
         surprise_loader = make_surprise_loader(profiles)
@@ -268,6 +309,7 @@ def run(db_path: Path, account_id: int, cap_days: int, horizon: int):
             "cap_days": cap_days,
             "horizon_bdays": horizon,
             "veto_settings": vs,
+            "reaccion": reaccion,
             "kill_criteria": {"min_delta_pts": 1.5, "max_dd_ratio": 1.3},
             "passes_tcat6": passes_tcat6,
             "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -315,6 +357,13 @@ def render_md(report, diagnostics, ctx) -> str:
         f"imminencia ≤ {ctx['horizon_bdays']} días hábiles."
     )
     L.append(f"- Capital inicial: {ctx['initial_capital']:,.0f}. Cap de holding: {ctx['cap_days']}d.")
+    r = ctx["reaccion"]
+    if r["hay"]:
+        cuando = f"armada el {r['armada']}" if r["armada"] else "sin fecha"
+        cuantos = "no dice con cuántos eventos" if r["eventos"] is None else f"{r['eventos']} eventos"
+        L.append(f"- Tabla de reacción: {cuando}, {cuantos}.")
+    else:
+        L.append("- Tabla de reacción: no hay.")
     L.append("")
     L.append("## Candidatos (SELLs con earnings inminente)")
     L.append("")
@@ -372,6 +421,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--horizon", type=int, default=3, help="Días hábiles de imminencia.")
     p.add_argument("--json", action="store_true", help="Emite JSON en vez de markdown.")
     p.add_argument("--out", default=None, help="Escribe el informe markdown a este path.")
+    p.add_argument(
+        "--reaccion-vieja",
+        action="store_true",
+        help="Mide aunque la tabla de reacción sea anterior a la ventana o no diga su fecha (tarea 522).",
+    )
     args = p.parse_args(argv)
 
     db_path = Path(args.db)
@@ -379,7 +433,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: no existe la DB {db_path}", file=sys.stderr)
         return 2
 
-    report, diagnostics, ctx = run(db_path, args.account, args.cap_days, args.horizon)
+    try:
+        report, diagnostics, ctx = run(
+            db_path, args.account, args.cap_days, args.horizon, reaccion_vieja=args.reaccion_vieja
+        )
+    except ReaccionVieja as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
 
     if args.json:
         print(
