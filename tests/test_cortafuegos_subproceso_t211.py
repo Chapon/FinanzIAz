@@ -30,6 +30,10 @@ import pytest
 
 from tests.conftest import VAR_ENTORNO, _cortafuegos
 
+# Lo declara el archivo que lo usa: con la declaración sólo en el de la 209, éste daba
+# «fixture 'pytester' not found» corrido solo (tarea 523).
+pytest_plugins = ["pytester"]
+
 # Un hijo que pregunta si `socket.connect` quedó parcheado, sin intentar conectarse.
 # Es lo que permite correr esto en el CI y con la máquina sin internet.
 _HIJO_MIRA_EL_PARCHE = """

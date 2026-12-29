@@ -20,7 +20,12 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 438 — Tarea 523 (TEST-T211-NO-CORRE-SOLO) CERRADA 2026-12-29 — `tests/test_cortafuegos_subproceso_t211.py` declara el plugin que usa y corre solo; ningún otro archivo de tests depende de lo que habilita otro** (origen: el done de la 521). Al abrirla, el CI de `a5fe96a` (la 517) VERDE; el de `4ab014f` (su hash) todavía corría.
+  - **El arreglo:** `pytest_plugins = ["pytester"]` en el archivo que pide el fixture. Hasta ahora lo declaraba sólo `tests/test_cortafuegos_de_red_t209.py`, y andaba porque la suite entera recolecta los dos en el mismo proceso.
+  - **Kill-criteria, cumplidos:** corrido solo, antes 11 passed y 1 error; ahora 12 passed.
+  - **El barrido:** cada uno de los 446 archivos de tests, solo y en su propio proceso, con `--setup-plan` (resuelve los imports y los fixtures de todos los tests, sin ejecutarlos). Con el arreglo puesto, ninguno falla. **CONTROL:** sobre la versión sin arreglar, el mismo comando da el error de la 211.
+  - **Lo que el barrido no ve:** un test que dependa del **estado** que otro deja al ejecutarse, porque `--setup-plan` no ejecuta nada. No se agregó un guard: el defecto era uno solo y da un error explícito al correr el archivo.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
