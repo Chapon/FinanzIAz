@@ -58,6 +58,20 @@ def _atr_params_from_settings() -> AtrParams:
         ) from e
 
 
+class SinPrecios(RuntimeError):
+    """Había ventas para simular y ninguna tuvo barras: no hay resultado (tarea 526)."""
+
+
+def exigir_precios(a_simular: int, sin_datos: int, period: str) -> None:
+    """Frena si **todas** las ventas a simular quedaron sin barras. Con datos parciales sigue, y
+    quien informa dice cuántas fueron."""
+    if a_simular > 0 and sin_datos >= a_simular:
+        raise SinPrecios(
+            f"SIN DATOS: las {a_simular} ventas a simular quedaron sin barras (period {period}). No es "
+            "que la variante no cambie nada: no se midió ninguna. Probá otro --period."
+        )
+
+
 def make_bar_loader(period: str = DEFAULT_PERIOD):
     """``bar_loader(ticker) -> list[Bar]`` desde el cache **Parquet** (tarea 102).
 
@@ -74,6 +88,10 @@ def make_bar_loader(period: str = DEFAULT_PERIOD):
     los SELL viejos, y cruzar períodos es el peligro de escala de la 63/64. El
     default es ``10y`` porque es el que tiene cobertura (506 frames en disco).
     """
+    if not isinstance(period, str):
+        # Tarea 526: tres scripts le pasaban la conexión, como antes de la 102, y todo ticker daba None.
+        raise TypeError(f"period tiene que ser texto ('10y'), no {type(period).__name__}")
+
     from data import parquet_cache
 
     cache: dict[str, list[Bar] | None] = {}

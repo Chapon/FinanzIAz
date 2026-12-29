@@ -20,7 +20,20 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 443 — Tarea 526 (BACKTESTS-SOBRE-CERO-PRECIOS) CERRADA 2026-12-29 — los tres backtests vuelven a encontrar precios, dicen cuántas ventas quedaron sin datos y no dan veredicto si son todas** (`tests/test_backtests_sin_precios_t526.py`) (origen: la 522). Al abrirla, el CI de `0da7353` (la 522) VERDE; el de `c951b54` (su hash) todavía corría.
+  - **El arreglo:**
+    - `run_catalyst_exit_veto_backtest.py`, `run_atr_stop_recalib.py` y `run_risk_exit_autofill_replay.py` piden el período (`--period`, `10y` por default);
+    - `exigir_precios` levanta `SinPrecios` si todas las ventas a simular quedaron sin barras, y el script sale con 2 sin escribir nada;
+    - `make_bar_loader` rechaza un período que no es texto.
+  - **Sobre el backup del 2026-12-29 y la cuenta 2,** las ventas sin datos con cada período:
+    - veto: 27 de 41 con `10y` y 2 con `2y`;
+    - stop por ATR: 27 de 50 y 3;
+    - salidas por riesgo: 28 de 50 y 3.
+
+    El `10y` termina el 2026-09-09 (la 463): para medir ventas posteriores hace falta `--period 2y`.
+  - **No se releyó ningún veredicto:** esta tarea arregla el instrumento.
+  - **Kill-criteria, cumplidos:** un test por script sin ningún precio y otro con la mitad, y el del período. **Seis mutaciones en rojo**, cada una restaurada con verificación byte a byte.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 

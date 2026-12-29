@@ -52,8 +52,10 @@ from analysis.harness_config import StaleArtifactError, announce_artifacts, arti
 # se re-exporta para que ``from scripts.run_exit_replay_t61 import ...`` siga andando.
 from analysis.investigacion.exit_replay_t61 import (
     DEFAULT_PERIOD,
+    SinPrecios,  # noqa: F401 — re-export
     _atr_params_from_settings,
     build_sell_events,
+    exigir_precios,  # noqa: F401 — re-export
     make_bar_loader,
 )
 from analysis.metricas_de_cuenta import load_snapshots, resolve_account_id

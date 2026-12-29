@@ -59,7 +59,13 @@ from analysis.exit_replay import (
     max_drawdown,
     replay_event,
 )
-from analysis.investigacion.exit_replay_t61 import build_sell_events, make_bar_loader
+from analysis.investigacion.exit_replay_t61 import (
+    DEFAULT_PERIOD,
+    SinPrecios,
+    build_sell_events,
+    exigir_precios,
+    make_bar_loader,
+)
 from analysis.metricas_de_cuenta import load_snapshots, resolve_account_id
 from database.readonly import readonly_uri  # tarea 191
 
@@ -99,7 +105,7 @@ def _approval_delays(con: sqlite3.Connection, account_id: int) -> dict[int, floa
     return out
 
 
-def run(db_path: Path, account_id: int, cap_days: int):
+def run(db_path: Path, account_id: int, cap_days: int, period: str = DEFAULT_PERIOD):
     con = sqlite3.connect(readonly_uri(db_path), uri=True)
     try:
         # Tarea 99: sin `--account` explícito, la cuenta es la **VIVA** (resuelta
@@ -109,7 +115,7 @@ def run(db_path: Path, account_id: int, cap_days: int):
         account_id = resolve_account_id(con, account_id)
         all_events = build_sell_events(con, account_id)
         risk_events = [e for e in all_events if is_risk_exit(e.reason)]
-        bar_loader = make_bar_loader(con)
+        bar_loader = make_bar_loader(period)
         delays = _approval_delays(con, account_id)
 
         snaps = load_snapshots(con, account_id)
@@ -139,6 +145,7 @@ def run(db_path: Path, account_id: int, cap_days: int):
 
         # Agregados.
         modeled = [r for r in replays if r.expire_sim is not None]
+        exigir_precios(len(replays), len(replays) - len(modeled), period)
         pnl_auto = sum(r.event.pnl_real for r in replays)  # auto = real
         pnl_expire = sum(
             (r.expire_sim.pnl_sim if r.expire_sim is not None else r.event.pnl_real) for r in replays
@@ -167,6 +174,7 @@ def run(db_path: Path, account_id: int, cap_days: int):
             "n_sell_events": len(all_events),
             "n_risk_exits": len(risk_events),
             "n_modeled": len(modeled),
+            "period": period,
             "initial_capital": initial_capital,
             "cap_days": cap_days,
             "max_approval_delay_h": max((d for d in delays.values()), default=None),
@@ -193,7 +201,8 @@ def run(db_path: Path, account_id: int, cap_days: int):
 def render(replays: list[RiskExitReplay], agg: dict, ctx: dict) -> str:
     lines = [
         f"Risk-exit auto-fill replay — cuenta {ctx['account_id']} · "
-        f"{ctx['n_risk_exits']} risk-exits de {ctx['n_sell_events']} SELLs · "
+        f"{ctx['n_risk_exits']} risk-exits de {ctx['n_sell_events']} SELLs "
+        f"({ctx['n_risk_exits'] - ctx['n_modeled']} sin datos en {ctx['period']}) · "
         f"cap {ctx['cap_days']}d · capital {ctx['initial_capital']:,.0f}",
         f"Delay máx de aprobación de SELLs reales: "
         f"{ctx['max_approval_delay_h']:.2f}h  (auto-fill ≈ fills reales)"
@@ -239,6 +248,11 @@ def main(argv: list[str] | None = None) -> int:
         help="id de cuenta; sin esto se resuelve la cuenta VIVA contra is_active (tarea 99)",
     )
     p.add_argument("--cap-days", type=int, default=20)
+    p.add_argument(
+        "--period",
+        default=DEFAULT_PERIOD,
+        help=f"period del frame Parquet a leer (default {DEFAULT_PERIOD})",
+    )
     p.add_argument("--json", action="store_true")
     args = p.parse_args(argv)
 
@@ -247,7 +261,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"db no encontrada: {db_path}", file=sys.stderr)
         return 1
 
-    replays, agg, ctx = run(db_path, args.account, args.cap_days)
+    try:
+        replays, agg, ctx = run(db_path, args.account, args.cap_days, period=args.period)
+    except SinPrecios as exc:
+        print(exc, file=sys.stderr)
+        return 2
     if args.json:
         print(json.dumps({"context": ctx, "aggregate": agg}, ensure_ascii=False, indent=2, default=str))
     else:

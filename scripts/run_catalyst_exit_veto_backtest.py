@@ -57,8 +57,11 @@ from analysis.impact_score import exit_veto_block, imminent_catalyst
 
 # reutilizamos la infraestructura ya probada del runner T6.1
 from analysis.investigacion.exit_replay_t61 import (
+    DEFAULT_PERIOD,
+    SinPrecios,
     _atr_params_from_settings,
     build_sell_events,
+    exigir_precios,
     make_bar_loader,
 )
 from analysis.metricas_de_cuenta import load_snapshots, resolve_account_id
@@ -191,7 +194,14 @@ def make_earnings_loader_asof(calendar: dict[str, list[datetime]], asof: datetim
     return _load
 
 
-def run(db_path: Path, account_id: int, cap_days: int, horizon: int, reaccion_vieja: bool = False):
+def run(
+    db_path: Path,
+    account_id: int,
+    cap_days: int,
+    horizon: int,
+    reaccion_vieja: bool = False,
+    period: str = DEFAULT_PERIOD,
+):
     con = sqlite3.connect(readonly_uri(db_path), uri=True)  # sólo lee (tarea 191)
     try:
         # Tarea 99: sin `--account` explícito, la cuenta es la **VIVA** (resuelta
@@ -200,7 +210,7 @@ def run(db_path: Path, account_id: int, cap_days: int, horizon: int, reaccion_vi
         # fallaba: medía una cuenta muerta y devolvía una tabla creíble.
         account_id = resolve_account_id(con, account_id)
         events = build_sell_events(con, account_id)
-        bar_loader = make_bar_loader(con)
+        bar_loader = make_bar_loader(period)
         snaps = load_snapshots(con, account_id)
         real_curve = [(s.snapshot_at.strftime("%Y-%m-%d"), s.total_equity) for s in snaps]
         cap_row = con.execute(
@@ -291,6 +301,10 @@ def run(db_path: Path, account_id: int, cap_days: int, horizon: int, reaccion_vi
                 )
             sims.append(sim)
 
+        n_vetoed = sum(1 for d in diagnostics if d["vetoed"])
+        n_sin_datos = sum(1 for s in sims if s.exit_reason == "no_data")
+        exigir_precios(n_vetoed, n_sin_datos, period)
+
         report = build_report(
             "catalyst_exit_veto", sims, real_curve, initial_capital=initial_capital, bar_loader=bar_loader
         )
@@ -304,7 +318,9 @@ def run(db_path: Path, account_id: int, cap_days: int, horizon: int, reaccion_vi
             "n_sell_events": len(events),
             "n_signal_sells": sum(1 for e in events if e.is_signal_sell),
             "n_candidates": len(diagnostics),
-            "n_vetoed": sum(1 for d in diagnostics if d["vetoed"]),
+            "n_vetoed": n_vetoed,
+            "n_sin_datos": n_sin_datos,
+            "period": period,
             "initial_capital": initial_capital,
             "cap_days": cap_days,
             "horizon_bdays": horizon,
@@ -381,6 +397,10 @@ def render_md(report, diagnostics, ctx) -> str:
     L.append("## Métricas agregadas")
     L.append("")
     L.append(f"- SELLs modificados (vetados c/datos): {report.n_modified}")
+    L.append(
+        f"- Vetados sin datos (no se simularon): {ctx['n_sin_datos']} de {ctx['n_vetoed']} "
+        f"(barras Parquet, period {ctx['period']})"
+    )
     L.append(f"- ΔP/L total: {report.pnl_delta_total:+,.2f} USD ({report.pnl_delta_pts:+.2f} pts)")
     L.append(
         f"- Max DD real: {100 * report.max_dd_real:.2f}% · sim: {100 * report.max_dd_sim:.2f}% "
@@ -419,6 +439,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--cap-days", type=int, default=20)
     p.add_argument("--horizon", type=int, default=3, help="Días hábiles de imminencia.")
+    p.add_argument(
+        "--period",
+        default=DEFAULT_PERIOD,
+        help=f"period del frame Parquet a leer (default {DEFAULT_PERIOD})",
+    )
     p.add_argument("--json", action="store_true", help="Emite JSON en vez de markdown.")
     p.add_argument("--out", default=None, help="Escribe el informe markdown a este path.")
     p.add_argument(
@@ -435,9 +460,14 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         report, diagnostics, ctx = run(
-            db_path, args.account, args.cap_days, args.horizon, reaccion_vieja=args.reaccion_vieja
+            db_path,
+            args.account,
+            args.cap_days,
+            args.horizon,
+            reaccion_vieja=args.reaccion_vieja,
+            period=args.period,
         )
-    except ReaccionVieja as exc:
+    except (ReaccionVieja, SinPrecios) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 

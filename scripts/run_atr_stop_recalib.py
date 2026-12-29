@@ -39,7 +39,13 @@ from analysis.exit_replay import (
     build_report,
     replay_atr_recalib,
 )
-from analysis.investigacion.exit_replay_t61 import build_sell_events, make_bar_loader
+from analysis.investigacion.exit_replay_t61 import (
+    DEFAULT_PERIOD,
+    SinPrecios,
+    build_sell_events,
+    exigir_precios,
+    make_bar_loader,
+)
 from analysis.metricas_de_cuenta import load_snapshots, resolve_account_id
 from database.readonly import readonly_uri
 
@@ -53,6 +59,9 @@ VARIANTS: list[tuple[str, AtrParams]] = [
     ("mult_2.5", AtrParams(stop_mult=2.5)),
     ("mult_3.0", AtrParams(stop_mult=3.0)),
 ]
+
+
+SIN_BARRA = "sin barra del día del exit"
 
 
 def _close_on_sell_day(ev: SellEvent, bars) -> float | None:
@@ -80,7 +89,7 @@ def partition_atr_events(
         bars = bar_loader(ev.ticker)
         close = _close_on_sell_day(ev, bars)
         if close is None or close <= 0:
-            excluded.append((ev, "sin barra del día del exit"))
+            excluded.append((ev, SIN_BARRA))
             continue
         dev = abs(ev.sell_price / close - 1.0)
         if dev > contam_tol:
@@ -90,7 +99,7 @@ def partition_atr_events(
     return clean, excluded
 
 
-def run(db_path: Path, account_id: int, cap_days: int, contam_tol: float):
+def run(db_path: Path, account_id: int, cap_days: int, contam_tol: float, period: str = DEFAULT_PERIOD):
     con = sqlite3.connect(readonly_uri(db_path), uri=True)  # sólo lee (tarea 191)
     try:
         # Tarea 99: sin `--account` explícito, la cuenta es la **VIVA** (resuelta
@@ -99,8 +108,10 @@ def run(db_path: Path, account_id: int, cap_days: int, contam_tol: float):
         # fallaba: medía una cuenta muerta y devolvía una tabla creíble.
         account_id = resolve_account_id(con, account_id)
         all_events = build_sell_events(con, account_id)
-        bar_loader = make_bar_loader(con)
+        bar_loader = make_bar_loader(period)
         clean, excluded = partition_atr_events(all_events, bar_loader, contam_tol)
+        n_sin_barra = sum(1 for _, why in excluded if why == SIN_BARRA)
+        exigir_precios(len(clean) + len(excluded), n_sin_barra, period)
 
         snaps = load_snapshots(con, account_id)
         real_curve = [(s.snapshot_at.strftime("%Y-%m-%d"), s.total_equity) for s in snaps]
@@ -138,6 +149,8 @@ def run(db_path: Path, account_id: int, cap_days: int, contam_tol: float):
             "n_atr_exits_total": sum(1 for e in all_events if (e.reason or "").startswith("atr_")),
             "n_clean": len(clean),
             "n_excluded": len(excluded),
+            "n_sin_barra": n_sin_barra,
+            "period": period,
             "excluded": [(e.ticker, e.sell_date, why) for e, why in excluded],
             "initial_capital": initial_capital,
             "cap_days": cap_days,
@@ -152,7 +165,7 @@ def run(db_path: Path, account_id: int, cap_days: int, contam_tol: float):
 def render(reports, sims_by_variant, ctx, detail: bool) -> str:
     lines = [
         f"Recalibración stops ATR — {ctx['n_atr_exits_total']} exits ATR "
-        f"({ctx['n_clean']} limpios, {ctx['n_excluded']} excluidos) · "
+        f"({ctx['n_clean']} limpios, {ctx['n_excluded']} excluidos, {ctx['n_sin_barra']} de ellos sin barra en {ctx['period']}) · "
         f"cap {ctx['cap_days']}d · capital {ctx['initial_capital']:,.0f}",
         "",
     ]
@@ -211,6 +224,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--cap-days", type=int, default=20)
     p.add_argument("--contam-tol", type=float, default=0.5)
+    p.add_argument(
+        "--period",
+        default=DEFAULT_PERIOD,
+        help=f"period del frame Parquet a leer (default {DEFAULT_PERIOD})",
+    )
     p.add_argument("--detail", action="store_true")
     p.add_argument("--json", action="store_true")
     args = p.parse_args(argv)
@@ -220,7 +238,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"db no encontrada: {db_path}", file=sys.stderr)
         return 1
 
-    reports, sims_by_variant, ctx = run(db_path, args.account, args.cap_days, args.contam_tol)
+    try:
+        reports, sims_by_variant, ctx = run(
+            db_path, args.account, args.cap_days, args.contam_tol, period=args.period
+        )
+    except SinPrecios as exc:
+        print(exc, file=sys.stderr)
+        return 2
 
     if args.json:
         print(

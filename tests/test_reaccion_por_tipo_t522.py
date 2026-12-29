@@ -91,7 +91,7 @@ def test_el_backtest_entero_frena_salvo_que_se_lo_pida(tmp_path, monkeypatch, ca
     monkeypatch.setattr(v, "resolve_account_id", lambda con, a: 2)
     venta = SimpleNamespace(ticker="AAA", sell_date="2026-07-02")
     monkeypatch.setattr(v, "build_sell_events", lambda con, a: [venta])
-    monkeypatch.setattr(v, "make_bar_loader", lambda con: None)
+    monkeypatch.setattr(v, "make_bar_loader", lambda period: None)
     monkeypatch.setattr(v, "load_snapshots", lambda con, a: [])
 
     class _Siguio(Exception):
