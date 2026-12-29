@@ -29,11 +29,18 @@ se ignoraba: **cada venta entraba como una compra**. Ahora va en ``ImportRow.tip
 archivo con esa columna, una fila sin cantidad es un ticker de la cartera **sin lotes** (TSLA
 en el CSV de Chapa), no una watchlist: se omite, en vez de inventarle una compra de 1 acción
 al precio actual.
+
+La comisión (tarea 520)
+-----------------------
+Una comisión negativa se importa **como viene** y se avisa con su línea, su ticker y su valor: el
+export de Yahoo repite las que el usuario cargó mal, y hasta la 520 entraban sin decir nada. Una
+ilegible queda en 0.00, y también se avisa.
 """
 
 import contextlib
 import csv
 import io
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import date
@@ -272,8 +279,18 @@ def parse_csv(content: str) -> ImportResult:
         fee = 0.0
         if col_fee:
             fee_str = raw.get(col_fee, "0").replace(",", "").replace("$", "").strip()
-            with contextlib.suppress(ValueError):
-                fee = float(fee_str) if fee_str else 0.0
+            try:
+                leida = float(fee_str) if fee_str else 0.0
+            except ValueError:
+                leida = math.nan
+            if math.isfinite(leida):
+                fee = leida
+            else:
+                warnings.append(f"Línea {line_num} ({ticker}): comisión inválida '{fee_str}', se usará 0.00.")
+            if fee < 0:
+                warnings.append(
+                    f"Línea {line_num} ({ticker}): comisión negativa {fee_str}; se importa así, revisala."
+                )
 
         notes = raw.get(col_notes, "") if col_notes else ""
 

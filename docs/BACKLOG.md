@@ -20,7 +20,12 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 446 — Tarea 520 (CSV-COMISION-NEGATIVA-SIN-AVISO) CERRADA 2026-12-29 — el importador del CSV avisa de cada comisión negativa y de cada ilegible, y no cambia ninguna negativa** (`data/csv_importer.py`) (origen: la 327). Al abrirla, el CI de `fa3dad5` (la 528) VERDE; el de `39cb746` (su hash) todavía corría.
+  - **Qué hace.** `parse_csv` suma a `warnings` la línea, el ticker y el valor de cada comisión negativa, y la importa como viene. El aviso sale en el diálogo de importación y en `reemplazar_cartera_csv.py`, que ya mostraban `warnings`.
+  - **De paso, la ilegible:** un texto que no es un número entraba como 0 sin decir nada, y `nan` o `inf` entraban tal cual. Ahora quedan en 0,00 con su aviso.
+  - **Lo que no decide:** si las negativas se pasan a positivas solas. Era el (2) del alcance, lo contesta Chapa y pasa a la **529**, que entra con el hash.
+  - **Tests** (`tests/test_csv_comision_t520.py`). Kill-criteria, cumplido: con el parser de antes fallan 5 de 10. Cuatro mutaciones más, todas rojas: avisar con 0, avisar sólo desde −0,50, dejar pasar `inf` y guardar el valor absoluto.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
