@@ -20,7 +20,13 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 439 — Tarea 524 (WORKER-BORRADO-POR-QT-ROMPE-EL-TEARDOWN) CERRADA 2026-12-29 — `workers_corriendo()` saltea a los workers que Qt ya borró, y el teardown no revienta** (`tests/test_ci_segfault_workers_t330.py`) (origen: el done en tandas de la 518). Al abrirla, el CI de `f6effd5` (la 523) VERDE; el de `3b5d83c` (su hash) todavía corría.
+  - **El arreglo** (`ui/workers.py`): `sip.isdeleted(w)` antes de `w.isRunning()`. La app no usa esa función, sólo el `conftest`.
+  - **Kill-criteria, cumplidos:**
+    - los cuatro archivos del caso, en ese orden: antes 22 passed y 5 errors; ahora sin errores;
+    - `test_un_worker_que_Qt_borro_con_su_padre_no_rompe_la_espera` borra al padre con la referencia de Python viva, y exige además que un worker que sí corre siga figurando. **Mutación:** con la versión anterior de `ui/workers.py` da rojo.
+  - **Por qué no se veía:** en la suite entera, en orden alfabético y en un solo proceso, el recolector juntaba al worker antes del teardown siguiente. Partida en otras tandas, no.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 

@@ -48,6 +48,7 @@ from __future__ import annotations
 import weakref
 from typing import Any
 
+from PyQt6 import sip
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from config.logging_config import get_logger
@@ -61,8 +62,13 @@ _VIVOS: weakref.WeakSet = weakref.WeakSet()
 
 
 def workers_corriendo() -> list:
-    """Los ``BaseWorker`` cuyo hilo está corriendo ahora."""
-    return [w for w in list(_VIVOS) if w.isRunning()]
+    """Los ``BaseWorker`` cuyo hilo está corriendo ahora.
+
+    Un worker con padre muere con él: Qt borra el objeto C++ y el de Python sigue en ``_VIVOS``
+    hasta que lo junte el recolector. Ése ya no corre, y preguntarle levanta ``RuntimeError``
+    (tarea 524).
+    """
+    return [w for w in list(_VIVOS) if not sip.isdeleted(w) and w.isRunning()]
 
 
 def _es_cierre_de_la_app(exc: BaseException) -> bool:

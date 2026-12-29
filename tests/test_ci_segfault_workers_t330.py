@@ -15,6 +15,8 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PyQt6.QtWidgets")
 
+from PyQt6 import sip
+from PyQt6.QtCore import QObject
 from PyQt6.QtWidgets import QApplication
 
 from ui.workers import BaseWorker, workers_corriendo
@@ -52,3 +54,29 @@ def test_un_worker_que_ya_termino_no_figura():
     w.start()
     w.wait(5000)
     assert w not in workers_corriendo()
+
+
+def test_un_worker_que_Qt_borro_con_su_padre_no_rompe_la_espera():
+    """Tarea 524: la pestaña muere, Qt borra a su worker, y la referencia de Python sigue viva.
+
+    ``workers_corriendo()`` levantaba ``RuntimeError`` en el teardown de ese test y de todos los
+    que seguían: 763 errores en una tanda.
+    """
+    from tests.conftest import _sin_hilos_de_qt_sobre_la_db
+
+    class _Hijo(BaseWorker):
+        def do_work(self):
+            return None
+
+    padre = QObject()
+    hijo = _Hijo(padre)
+    corre = _Lento(threading.Event())
+    corre.start()
+    sip.delete(padre)
+    assert sip.isdeleted(hijo)  # CONTROL: el caso es el del defecto
+    try:
+        assert workers_corriendo() == [corre]  # el borrado no tapa al que sí corre
+    finally:
+        corre.soltar.set()
+    _sin_hilos_de_qt_sobre_la_db()
+    assert not corre.isRunning()
