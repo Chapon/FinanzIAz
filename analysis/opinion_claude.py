@@ -100,7 +100,9 @@ DIAS_NOTICIAS = 14
 #       cuánto erra ese clasificador en el tipo y en la relevancia, medido a mano (513).
 #  30 — el resumen va null cuando el contenido es del sitio y no de la nota: el titular del día de
 #       Trefis («Today's big story: …») llegaba como resumen de otra cosa (516).
-VERSION_DATOS = 30
+#  31 — la relevancia mide a la vez si la noticia es de la empresa y si le importa: el prompt lo dice,
+#       y las que no van se cuentan como descartadas_por_relevancia, no «de otras empresas» (518).
+VERSION_DATOS = 31
 RUEDAS_VOLUMEN = 20
 TRIMESTRES_SORPRESA = 4
 ANIOS_FUNDAMENTALES = 4
@@ -145,9 +147,10 @@ datos_faltantes (el volumen de esa barra es parcial y así lo dice el bloque vol
 de las noticias están en hora del Este de EE.UU. (ET). Los 8-K (fuente sec_8k) traen sólo su \
 fecha de presentación ante la SEC, sin hora («AAAA-MM-DD, sin hora»), y uno presentado después de \
 las 17:30 ET lleva la del día hábil siguiente: no supongas si se conoció antes o después de la rueda.
-- Cada noticia trae tipo y relevancia_0_a_1, del mismo clasificador que el tono, que erra: con \
-0,2 o menos de relevancia, la noticia trata de otra empresa o de otra cosa, aunque aparezca bajo \
-este ticker; no la tomes como un hecho de la empresa ni uses su tono. Con más de 0,2 también se \
+- Cada noticia trae tipo y relevancia_0_a_1, del mismo clasificador que el tono, que erra. La \
+relevancia mide a la vez si la noticia es de la empresa y si le importa: con 0,2 o menos casi \
+siempre trata de otra empresa o de otra cosa, aunque aparezca bajo este ticker; no la tomes como un \
+hecho de la empresa ni uses su tono. Con más de 0,2 también se \
 cuela alguna de otra empresa (el 7 % de una muestra rotulada a mano de 130): fijate en el título. \
 El tipo erra en el 18 % de esa muestra (33 % contando los dudosos): las columnas de opinión y los \
 rankings suelen venir como analyst_rating, que es la recomendación o el precio objetivo de un \
@@ -162,8 +165,10 @@ que el bloque se haya perdido. Si dice que el harvest estaba corriendo, las de h
 Las noticias que se mandan no son las más nuevas: son las más relevantes de cada día de la ventana, \
 repartidas entre los días, de la más nueva a la más vieja; a igual relevancia, de temas distintos. \
 Un día con muchas más noticias que el resto (como el del balance) manda hasta tres; si no alcanzan \
-los lugares, quedan afuera los días más viejos. Las de otras empresas (relevancia 0,2 o menos) no \
-van, y cobertura_noticias dice cuántas quedaron afuera por eso.
+los lugares, quedan afuera los días más viejos. Las de relevancia 0,2 o menos no van, y \
+cobertura_noticias dice cuántas quedaron afuera por eso (descartadas_por_relevancia): casi todas son \
+de otras empresas, y cerca del 3 % son de ésta, en su mayoría columnas o hechos menores (medido a \
+mano sobre 140).
 - pares trae los retornos de tickers de la misma industria que la app tiene guardados (no la \
 industria entera), del ETF del sector y de los índices (SPY, QQQ), para separar lo que le pasa a \
 la empresa de lo que le pasa al sector y al mercado; cada uno dice desde qué día y a qué día \
@@ -1368,7 +1373,7 @@ def noticias_y_cobertura(
 
 
 def _noticias_para_claude(filas: list, clasificar, zona) -> tuple[list[dict], int]:
-    """Las noticias elegidas, como las recibe Claude, y cuántas se descartaron por ser de otra empresa."""
+    """Las noticias elegidas, como las recibe Claude, y cuántas se descartaron por su relevancia."""
     from analysis.news_digest import classify_missing
 
     # Tarea 452: se elige de toda la ventana, así que se clasifica antes de elegir. Lo que qwen todavía
@@ -1424,7 +1429,8 @@ def completar_cotizacion(company: dict | None, fresca: dict | None) -> dict:
 
 # ── Qué noticias van (tarea 452) ─────────────────────────────────────────────
 
-# Con 0,2 o menos la noticia trata de otra empresa (lo dice el prompt): no va, y se cuenta.
+# Con 0,2 o menos la noticia casi siempre trata de otra empresa: no va, y se cuenta. qwen mide a la
+# vez pertenencia y peso, y cerca del 3 % de las descartadas son de la empresa (tarea 518).
 RELEVANCIA_DE_OTRA = 0.2
 # La que no midió un modelo (la heurística) no se descarta, ni le gana a una medida alta.
 _RELEVANCIA_DESCONOCIDA = 0.5
@@ -1440,7 +1446,7 @@ TIPOS_DE_POCA_SENAL = frozenset({"stock_movement", "macro_sector", "other"})
 
 
 def elegir_noticias(filas: list, zona=None, maximo: int = MAX_NOTICIAS) -> tuple[list, int]:
-    """Las ``maximo`` noticias para Claude, y cuántas se descartaron por ser de otra empresa. **Pura**.
+    """Las ``maximo`` noticias para Claude, y cuántas se descartaron por su relevancia. **Pura**.
 
     Iban las más nuevas: el 2026-11-23 NVDA tenía 933 en la ventana, las 15 salieron de ese día —7 de
     otras empresas— y quedaron afuera la renuncia del CEO y las investigaciones de los días previos,
@@ -1709,7 +1715,7 @@ def bloque_cobertura(
         "se_mandan": min(len(filas), MAX_NOTICIAS) if se_mandan is None else se_mandan,
     }
     if descartadas:
-        out["descartadas_de_otras_empresas"] = descartadas
+        out["descartadas_por_relevancia"] = descartadas
     if momentos:
         # Tarea 511: un 8-K cuenta en el día de su fecha, y la más vieja o la más nueva lo dicen sin hora.
         fechadas = sorted(
@@ -1726,8 +1732,8 @@ def bloque_cobertura(
         nota = (
             "se mandan las más relevantes de cada día, repartidas entre los días de la ventana (no las "
             "más nuevas), de temas distintos a igual relevancia, y hasta tres de un día con muchas más "
-            "noticias que el resto; sin las de otras empresas; un día sin noticias en la app no es un "
-            "día sin noticias"
+            "noticias que el resto; sin las de relevancia 0,2 o menos, casi todas de otras empresas; un día "
+            "sin noticias en la app no es un día sin noticias"
         )
     elif intento_bajar and bajadas is None and causa_bajar in (None, "sin_respuesta"):
         nota = (

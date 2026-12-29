@@ -20,7 +20,19 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 441 — Tarea 518 (RELEVANCIA-ES-TAMBIEN-MATERIALIDAD) CERRADA 2026-12-29 — de lo que la opinión descarta por relevancia, el 3,4 % es de la propia empresa; el clasificador y el umbral no se tocan, y la opinión dice lo que el número mide** (`docs/relevancia_materialidad_t518_2026-12-29.md`) (origen: la 516). Se armó en un clon del scratchpad mientras corría el CI de la 517. Al bajarla, el CI de `07071c8` (la 525) VERDE; el de `1788dc8` (su hash) todavía corría.
+  - **El pre-registro, escrito antes de sacar la muestra:**
+    - población: las 11.336 noticias con relevancia de qwen de 0,2 o menos, de 30 días del backup del 2026-12-29, sin las de Trefis de la 516;
+    - 100 con la empresa en el título y 40 sin ella (semilla 518), rotuladas a mano, ponderadas por el tamaño de cada estrato;
+    - con 10 % o más se probaba separar en qwen la pertenencia del peso.
+  - **El resultado** (`docs/t518_descartadas_rotuladas.json`): 20 de 100 y 0 de 40, **3,4 % ponderado**. La cota superior conservadora es 12 %, así que la muestra no excluye el 10 %.
+    - 13 de las 20 son columnas o hechos menores;
+    - 7 son hechos de peso que qwen puntuó mal (AT&T sube su objetivo de EBITDA, con 0,0): cerca del 1 % de lo descartado.
+  - **Lo que cambia** (VERSION_DATOS 31): el prompt dice que la relevancia mide las dos cosas y da la proporción, y `descartadas_de_otras_empresas` pasa a `descartadas_por_relevancia`. No cambia qué noticias van.
+  - **Kill-criteria, cumplidos:** se fijaron antes de medir, y el clasificador no cambió.
+    - `tests/test_opinion_relevancia_t518.py` recalcula la proporción y la compara con la del prompt y la del doc.
+    - **Mutaciones en rojo**, cada una restaurada con verificación byte a byte: la población de un estrato, el número del doc, el del prompt, el nombre viejo del campo y la rúbrica de qwen sin *«material to»*.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 

@@ -104,7 +104,7 @@ def test_la_cobertura_dice_cuantas_se_mandan_cuantas_se_descartaron_y_el_criteri
     monkeypatch.setattr("database.models.utcnow_naive", lambda: _HOY)
     noticias, cob = oc.noticias_y_cobertura("NVDA")
     assert cob["en_la_ventana"] == 64 and cob["se_mandan"] == len(noticias) == oc.MAX_NOTICIAS
-    assert cob["descartadas_de_otras_empresas"] == 32
+    assert cob["descartadas_por_relevancia"] == 32
     assert "más relevantes de cada día" in cob["nota"] and "otras empresas" in cob["nota"]
     assert all(n["relevancia_0_a_1"] > oc.RELEVANCIA_DE_OTRA for n in noticias)
 
