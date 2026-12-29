@@ -43,7 +43,7 @@ from paper_trading.models import (
     PaperPosition,
     PaperSplitAdjustment,
 )
-from tests.lock_real import TIMEOUT_S, FetchQueEscribeElCache
+from tests.lock_real import FetchQueEscribeElCache
 
 _DIVIDENDO = 1.25  # por acción de MO
 _ACCIONES = 100.0
@@ -110,7 +110,8 @@ def test_el_scan_pide_los_precios_SIN_el_lock_aunque_acredite_y_ajuste_antes(db_
 
     assert fetch.esperas, "el provider no se llamó: el test no probó nada"
     assert fetch.bloqueos == [], f"el fetch de precios esperó el lock del propio scan: {fetch.bloqueos}"
-    assert max(fetch.esperas) < TIMEOUT_S
+    # Tarea 527 (la 269 en otro archivo): acá se exigía además que la espera durara menos que el
+    # timeout. Medía tiempo de reloj: con la máquina cargada dio 0,91 s sin ningún bloqueo.
     # Y lo que el scan escribió antes del fetch quedó escrito: sin esto, un verde podía ser el de
     # un scan que no acreditó ni ajustó nada, y que por eso no tenía nada que flushear.
     with session_scope() as s:

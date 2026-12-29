@@ -20,7 +20,11 @@ _Última actualización: 2026-10-09 (**Tarea 338**: *En curso* vuelve al contrat
 
 Al arrancar una tarea, su registro va acá (máx 1); el cierre se escribe acá antes del done, y el commit del hash —con el CI en verde— lo mueve a *Hecho reciente* (tarea 338). Si el CI no contesta (tarea 431): *no se sabe* ⇒ el registro pasa igual a *Hecho reciente*, rotulado *«CI sin verificar»* con la causa, y la tarea siguiente relee ese sha con `python scripts/check_ci.py --sha <sha>` antes de cerrarse.
 
-Nada en marcha.
+- **WIP 444 — Tarea 527 (TEST-DEL-LOCK-MIDE-RELOJ) CERRADA 2026-12-29 — el test del lock ya no mide tiempo de reloj** (`tests/test_precios_despues_del_dividendo_t482.py`) (origen: el done del cierre de la 522). Al abrirla, el CI de `70ad49b` (la 526) VERDE; el de `315788e` (su hash) todavía corría.
+  - **El arreglo:** sale `assert max(fetch.esperas) < TIMEOUT_S`. El defecto que cuida el test termina siempre en `database is locked`, y eso lo ve `fetch.bloqueos == []`.
+  - **Kill-criteria, cumplidos:** con un `session.flush()` antes del fetch de precios en `paper_trading/engine.py`, el test da rojo sin esa línea (**mutación**, restaurada con verificación byte a byte).
+  - **Lo que queda como está:** `test_harvest_budget_t204.py` también dio rojo por carga (0,92 s contra 0,60 s), pero ahí el reloj es lo que se mide: el presupuesto de tiempo del harvest.
+  - **Los cuatro comandos corrieron después de escribir este registro.**
 
 ## Acciones manuales pendientes (Chapa, en Windows — fuera del repo)
 
